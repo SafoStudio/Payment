@@ -31,7 +31,7 @@ public class FeeCalculator {
       BigDecimal feeAmount = rule.calculate(request.getAmount());
 
       UUID toWalletId = rule.getToWalletId() != null ?
-              rule.getToWalletId() : systemWalletsProperties.getFeeWalletId();
+              rule.getToWalletId() : systemWalletsProperties.feeWalletId(request.getCurrency());
 
       UUID fromWalletId = rule.getFromWalletId() != null ?
               rule.getFromWalletId() : request.getFromWalletId();
@@ -59,18 +59,23 @@ public class FeeCalculator {
     var fromWalletRule = feeRuleRepository
             .findByTransactionTypeAndFromWalletIdAndIsActiveTrue(
                     request.getTransactionType(), request.getFromWalletId());
-    fromWalletRule.ifPresent(rules::add);
+    fromWalletRule.filter(rule -> matchesCurrency(rule, request.getCurrency())).ifPresent(rules::add);
 
     var toWalletRule = feeRuleRepository
             .findByTransactionTypeAndToWalletIdAndIsActiveTrue(
                     request.getTransactionType(), request.getToWalletId());
-    toWalletRule.ifPresent(rules::add);
+    toWalletRule.filter(rule -> matchesCurrency(rule, request.getCurrency())).ifPresent(rules::add);
 
     if (rules.isEmpty()) {
-      rules.addAll(feeRuleRepository
-              .findByTransactionTypeAndIsActiveTrue(request.getTransactionType()));
+      feeRuleRepository.findByTransactionTypeAndIsActiveTrue(request.getTransactionType()).stream()
+              .filter(rule -> matchesCurrency(rule, request.getCurrency()))
+              .forEach(rules::add);
     }
 
     return rules;
+  }
+
+  private boolean matchesCurrency(FeeRule rule, String currency) {
+    return rule.getCurrency() == null || rule.getCurrency().equals(currency);
   }
 }

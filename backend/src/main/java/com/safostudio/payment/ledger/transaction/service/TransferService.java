@@ -4,10 +4,8 @@ import com.safostudio.payment.fee.domain.Fee;
 import com.safostudio.payment.fee.dto.CalculateFeeRequest;
 import com.safostudio.payment.fee.service.FeeCalculator;
 import com.safostudio.payment.fee.service.FeeService;
-import com.safostudio.payment.ledger.audit.domain.AuditLog;
-import com.safostudio.payment.ledger.audit.repository.AuditLogRepository;
-import com.safostudio.payment.ledger.balance.domain.BalanceHistory;
-import com.safostudio.payment.ledger.balance.repository.BalanceHistoryRepository;
+import com.safostudio.payment.ledger.audit.service.AuditLogService;
+import com.safostudio.payment.ledger.balance.service.BalanceHistoryService;
 import com.safostudio.payment.ledger.idempotency.service.IdempotencyService;
 import com.safostudio.payment.ledger.transaction.domain.Transaction;
 import com.safostudio.payment.ledger.transaction.domain.TransactionReference;
@@ -20,9 +18,10 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.AppUserDetails;
 import com.safostudio.payment.shared.util.MoneyUtils;
 import com.safostudio.payment.wallet.domain.Wallet;
-import com.safostudio.payment.wallet.repository.WalletRepository;
+import com.safostudio.payment.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -42,14 +41,14 @@ public class TransferService {
   private static final String OPERATION_TRANSFER = "TRANSFER";
   private static final String OPERATION_ADJUSTMENT = "ADJUSTMENT";
 
-  private final WalletRepository walletRepository;
+  private final WalletService wallets;
   private final TransactionRepository transactionRepository;
-  private final BalanceHistoryRepository balanceHistoryRepository;
+  private final BalanceHistoryService balanceHistory;
   private final IdempotencyService idempotencyService;
   private final FeeCalculator feeCalculator;
   private final FeeService feeService;
   private final SystemWalletsProperties systemWalletsProperties;
-  private final AuditLogRepository auditLogRepository;
+  private final AuditLogService audit;
 
   @Transactional
   public TransactionResponse transfer(TransferRequest request, TransactionReference reference) {
@@ -83,11 +82,11 @@ public class TransferService {
       }
     }
 
-    Wallet fromWallet = walletRepository.findById(request.getFromWalletId())
+    Wallet fromWallet = wallets.findWallet(request.getFromWalletId())
             .orElseThrow(() ->
                     BusinessException.walletNotFound(request.getFromWalletId()));
 
-    Wallet toWallet = walletRepository.findById(request.getToWalletId())
+    Wallet toWallet = wallets.findWallet(request.getToWalletId())
             .orElseThrow(() ->
                     BusinessException.walletNotFound(request.getToWalletId()));
 
@@ -112,29 +111,29 @@ public class TransferService {
       fromWallet.debit(request.getAmount());
       toWallet.credit(request.getAmount());
 
-      walletRepository.save(fromWallet);
-      walletRepository.save(toWallet);
+      wallets.saveBalance(fromWallet);
+      wallets.saveBalance(toWallet);
 
       savedTransaction.complete();
       transactionRepository.save(savedTransaction);
 
-      balanceHistoryRepository.save(BalanceHistory.create(
+      balanceHistory.recordChange(
               fromWallet.getId(),
               fromPrevious,
               fromWallet.getBalance(),
               savedTransaction.getId(),
               "TRANSFER_DEBIT",
               fromWallet.getCurrency()
-      ));
+      );
 
-      balanceHistoryRepository.save(BalanceHistory.create(
+      balanceHistory.recordChange(
               toWallet.getId(),
               toPrevious,
               toWallet.getBalance(),
               savedTransaction.getId(),
               "TRANSFER_CREDIT",
               toWallet.getCurrency()
-      ));
+      );
 
       applyFees(savedTransaction, request);
 
@@ -144,12 +143,12 @@ public class TransferService {
       idempotencyService.complete(
               OPERATION_TRANSFER,
               key,
-              savedTransaction.getId().toString()
+              savedTransaction.getId()
       );
 
       return response;
 
-    } catch (BusinessException e) {
+    } catch (BusinessException | TransientDataAccessException e) {
       throw e;
     } catch (Exception e) {
       log.error(
@@ -204,7 +203,7 @@ public class TransferService {
       }
     }
 
-    Wallet wallet = walletRepository.findById(request.getWalletId())
+    Wallet wallet = wallets.findWallet(request.getWalletId())
             .orElseThrow(() ->
                     BusinessException.walletNotFound(request.getWalletId()));
 
@@ -212,14 +211,7 @@ public class TransferService {
       throw BusinessException.walletNotActiveById(wallet.getId());
     }
 
-    UUID systemWalletId =
-            systemWalletsProperties.getCustomerWalletId();
-
-    if (systemWalletId == null) {
-      throw BusinessException.internalError(
-              "Customer system wallet is not configured"
-      );
-    }
+    UUID systemWalletId = systemWalletsProperties.customerWalletId(wallet.getCurrency());
 
     if (isCredit) {
       // Credit: system wallet -> customer wallet
@@ -265,12 +257,12 @@ public class TransferService {
         wallet.debit(absAmount);
       }
 
-      walletRepository.save(wallet);
+      wallets.saveBalance(wallet);
 
       savedTransaction.complete();
       transactionRepository.save(savedTransaction);
 
-      balanceHistoryRepository.save(BalanceHistory.create(
+      balanceHistory.recordChange(
               wallet.getId(),
               previous,
               wallet.getBalance(),
@@ -279,9 +271,9 @@ public class TransferService {
                       ? "ADJUSTMENT_CREDIT"
                       : "ADJUSTMENT_DEBIT",
               wallet.getCurrency()
-      ));
+      );
 
-      auditLogRepository.save(AuditLog.create(
+      audit.record(
               "WALLET",
               wallet.getId(),
               "ADJUST_BALANCE",
@@ -289,9 +281,8 @@ public class TransferService {
               previous.toPlainString(),
               wallet.getBalance().toPlainString(),
               request.getIpAddress(),
-              request.getUserAgent(),
-              null
-      ));
+              request.getUserAgent()
+      );
 
       TransactionResponse response =
               TransactionResponse.fromDomain(savedTransaction);
@@ -299,7 +290,7 @@ public class TransferService {
       idempotencyService.complete(
               OPERATION_ADJUSTMENT,
               key,
-              savedTransaction.getId().toString()
+              savedTransaction.getId()
       );
 
       return response;
@@ -410,7 +401,7 @@ public class TransferService {
 
     if (fee.getFromWalletId() != null) {
 
-      Wallet from = walletRepository.findById(fee.getFromWalletId())
+      Wallet from = wallets.findWallet(fee.getFromWalletId())
               .orElseThrow(() ->
                       BusinessException.walletNotFound(
                               fee.getFromWalletId()
@@ -420,21 +411,21 @@ public class TransferService {
 
       from.debit(fee.getAmount());
 
-      walletRepository.save(from);
+      wallets.saveBalance(from);
 
-      balanceHistoryRepository.save(BalanceHistory.create(
+      balanceHistory.recordChange(
               from.getId(),
               previous,
               from.getBalance(),
               parentTransactionId,
               "FEE_DEBIT",
               from.getCurrency()
-      ));
+      );
     }
 
     if (fee.getToWalletId() != null) {
 
-      Wallet to = walletRepository.findById(fee.getToWalletId())
+      Wallet to = wallets.findWallet(fee.getToWalletId())
               .orElseThrow(() ->
                       BusinessException.walletNotFound(
                               fee.getToWalletId()
@@ -444,16 +435,16 @@ public class TransferService {
 
       to.credit(fee.getAmount());
 
-      walletRepository.save(to);
+      wallets.saveBalance(to);
 
-      balanceHistoryRepository.save(BalanceHistory.create(
+      balanceHistory.recordChange(
               to.getId(),
               previous,
               to.getBalance(),
               parentTransactionId,
               "FEE_CREDIT",
               to.getCurrency()
-      ));
+      );
     }
   }
 
@@ -610,7 +601,7 @@ public class TransferService {
           int limit
   ) {
 
-    if (!walletRepository.existsById(walletId)) {
+    if (!wallets.walletExists(walletId)) {
       throw BusinessException.walletNotFound(walletId);
     }
 

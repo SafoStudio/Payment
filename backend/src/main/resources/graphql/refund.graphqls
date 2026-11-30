@@ -48,6 +48,8 @@ extend type Query {
 }
 
 extend type Mutation {
+    """Stores a pending refund for explicit approval."""
     createRefund(input: CreateRefundInput!): Refund!
+    """Queues a pending refund for background processing and returns its current status."""
     processRefund(id: ID!): Refund!
 }

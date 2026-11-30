@@ -1,6 +1,7 @@
 package com.safostudio.payment.refund.repository;
 
 import com.safostudio.payment.refund.domain.Refund;
+import com.safostudio.payment.refund.domain.RefundStatus;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
@@ -15,7 +16,7 @@ public interface RefundRepository extends CrudRepository<Refund, UUID> {
 
   List<Refund> findByPaymentId(UUID paymentId);
 
-  boolean existsByProviderId(UUID providerId);
+  boolean existsByPaymentIdAndStatus(UUID paymentId, RefundStatus status);
 
   @Query("""
       SELECT * FROM refunds

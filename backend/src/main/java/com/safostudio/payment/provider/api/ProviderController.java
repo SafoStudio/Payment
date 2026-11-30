@@ -38,6 +38,12 @@ public class ProviderController {
   private final ProviderCapabilityService capabilityService;
   private final ProviderCredentialService credentialService;
 
+  @PreAuthorize("hasAuthority('provider:manage:all')")
+  @QueryMapping
+  public List<String> providerAdapterKeys() {
+    return providerService.registeredAdapterKeys();
+  }
+
   @PreAuthorize("hasAnyAuthority('provider:read:own','provider:manage:all')")
   @QueryMapping
   public ProviderPageResponse providers(@Argument ProviderStatus status,

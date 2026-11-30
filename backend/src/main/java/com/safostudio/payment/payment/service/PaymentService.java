@@ -8,11 +8,11 @@ import com.safostudio.payment.payment.dto.CreatePaymentRequest;
 import com.safostudio.payment.payment.dto.PaymentPageResponse;
 import com.safostudio.payment.payment.dto.PaymentResponse;
 import com.safostudio.payment.payment.repository.PaymentRepository;
-import com.safostudio.payment.saga.service.PaymentSagaService;
 import com.safostudio.payment.shared.cursor.CursorCodec;
 import com.safostudio.payment.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -70,21 +70,21 @@ public class PaymentService {
     ));
 
     payment = paymentRepository.save(payment);
-    payment = paymentSagaService.runPaymentSaga(payment);
+    paymentSagaService.start(payment);
 
     PaymentResponse response = PaymentResponse.from(payment);
     idempotencyService.complete(OPERATION, key, payment.getId());
     return response;
   }
 
+  @Transactional(readOnly = true)
   public PaymentResponse processPayment(UUID paymentId) {
-    Payment payment = paymentSagaService.resumePaymentSaga(paymentId);
-    return PaymentResponse.from(payment);
+    return getPayment(paymentId);
   }
 
   @Transactional
   public PaymentResponse cancelPayment(UUID paymentId) {
-    Payment payment = paymentRepository.findById(paymentId)
+    Payment payment = paymentRepository.findByIdForUpdate(paymentId)
             .orElseThrow(() -> BusinessException.paymentNotFound(paymentId));
 
     payment.cancel();
@@ -95,9 +95,25 @@ public class PaymentService {
 
   @Transactional(readOnly = true)
   public PaymentResponse getPayment(UUID paymentId) {
+    return PaymentResponse.from(findPayment(paymentId));
+  }
+
+  @Transactional(readOnly = true)
+  public Payment findPayment(UUID paymentId) {
     return paymentRepository.findById(paymentId)
-            .map(PaymentResponse::from)
             .orElseThrow(() -> BusinessException.paymentNotFound(paymentId));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Payment lockForRefund(UUID paymentId) {
+    return paymentRepository.findByIdForUpdate(paymentId)
+            .orElseThrow(() -> BusinessException.paymentNotFound(paymentId));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void markRefunded(Payment payment) {
+    payment.refund();
+    paymentRepository.save(payment);
   }
 
   @Transactional(readOnly = true)

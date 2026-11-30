@@ -23,6 +23,11 @@ public class ProviderCapabilityService {
     return capabilityRepository.findByProviderId(providerId);
   }
 
+  @Transactional(readOnly = true)
+  public List<ProviderCapability> findMatching(List<UUID> providerIds, String method, String currency) {
+    return capabilityRepository.findByProviderIdsAndMethodAndCurrency(providerIds, method, currency);
+  }
+
   @Transactional
   public ProviderCapability add(UUID providerId, PaymentMethod method, String currency,
                                 BigDecimal minAmount, BigDecimal maxAmount, Boolean enabled) {
@@ -62,8 +67,4 @@ public class ProviderCapabilityService {
     capabilityRepository.deleteById(capabilityId);
   }
 
-  @Transactional
-  public void deleteAll(UUID providerId) {
-    capabilityRepository.deleteByProviderId(providerId);
-  }
 }

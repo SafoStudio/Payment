@@ -71,8 +71,4 @@ public class ProviderCredentialService {
     return !credentialRepository.findByProviderId(providerId).isEmpty();
   }
 
-  @Transactional
-  public void deleteAll(UUID providerId) {
-    credentialRepository.deleteByProviderId(providerId);
-  }
 }

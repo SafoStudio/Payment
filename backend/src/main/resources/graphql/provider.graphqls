@@ -97,6 +97,7 @@ input RotateProviderCredentialInput {
 }
 
 extend type Query {
+    providerAdapterKeys: [String!]!
     providers(
         status: ProviderStatus
         type: ProviderType

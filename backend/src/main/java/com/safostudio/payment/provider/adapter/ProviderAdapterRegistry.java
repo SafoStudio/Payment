@@ -3,30 +3,44 @@ package com.safostudio.payment.provider.adapter;
 import com.safostudio.payment.shared.exception.BusinessException;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Component
 public class ProviderAdapterRegistry {
 
   private final Map<String, ProviderAdapter> adapters;
+  private final List<String> adapterKeys;
 
   public ProviderAdapterRegistry(List<ProviderAdapter> adapterList) {
-    this.adapters = adapterList.stream()
-            .collect(Collectors.toUnmodifiableMap(ProviderAdapter::adapterKey, Function.identity()));
+    Map<String, ProviderAdapter> registered = new HashMap<>();
+    for (ProviderAdapter adapter : adapterList) {
+      register(registered, adapter.adapterKey(), adapter);
+      for (String key : adapter.legacyKeys()) {
+        register(registered, key, adapter);
+      }
+    }
+    this.adapters = Map.copyOf(registered);
+    this.adapterKeys = adapterList.stream().map(ProviderAdapter::adapterKey).sorted().toList();
+  }
+
+  public List<String> adapterKeys() {
+    return adapterKeys;
+  }
+
+  private static void register(Map<String, ProviderAdapter> adapters, String key, ProviderAdapter adapter) {
+    if (adapters.putIfAbsent(key, adapter) != null) {
+      throw new IllegalStateException("Duplicate provider adapter key: " + key);
+    }
   }
 
   public ProviderAdapter get(String adapterKey) {
-    ProviderAdapter adapter = adapters.get(adapterKey);
+    ProviderAdapter adapter = adapterKey == null ? null : adapters.get(adapterKey);
     if (adapter == null) {
       throw BusinessException.validationError("Unknown provider adapter: " + adapterKey);
     }
     return adapter;
   }
 
-  public boolean contains(String adapterKey) {
-    return adapters.containsKey(adapterKey);
-  }
 }

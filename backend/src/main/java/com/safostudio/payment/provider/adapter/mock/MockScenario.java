@@ -32,6 +32,9 @@ final class MockScenario {
     }
     try {
       JsonNode node = MAPPER.readTree(config);
+      if (node == null || !node.isObject()) {
+        return Behavior.MALFORMED;
+      }
       JsonNode behavior = node.get("behavior");
       if (behavior == null || behavior.isNull()) {
         return Behavior.SUCCESS;
@@ -42,10 +45,10 @@ final class MockScenario {
     }
   }
 
-  static ProviderResult apply(String adapterKey, String operation, Behavior behavior) {
+  static ProviderResult apply(String adapterKey, String operation, UUID operationId, Behavior behavior) {
     return switch (behavior) {
       case SUCCESS -> ProviderResult.approved(
-              adapterKey + "-" + operation + "-" + UUID.randomUUID(),
+              adapterKey + "-" + operation + "-" + operationId,
               Map.of("provider", adapterKey, "operation", operation));
       case DECLINE -> ProviderResult.declined("MOCK_DECLINED",
               Map.of("provider", adapterKey, "operation", operation));

@@ -30,7 +30,7 @@ public class PaymentController {
   @MutationMapping
   public PaymentResponse createPayment(@Argument CreatePaymentInput input) {
     CreatePaymentRequest request = CreatePaymentRequest.builder()
-            .walletId(systemWalletsProperties.getCustomerWalletId())
+            .walletId(systemWalletsProperties.customerWalletId(input.currency()))
             .targetWalletId(input.targetWalletId())
             .amount(input.amount())
             .currency(input.currency())

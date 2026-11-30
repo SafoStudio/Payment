@@ -1,7 +1,7 @@
 package com.safostudio.payment.routing.service;
 
 import com.safostudio.payment.provider.domain.Provider;
-import com.safostudio.payment.provider.repository.ProviderRepository;
+import com.safostudio.payment.provider.service.ProviderQueryService;
 import com.safostudio.payment.routing.domain.RoutingRule;
 import com.safostudio.payment.routing.dto.CreateRoutingRuleRequest;
 import com.safostudio.payment.routing.dto.RoutingRulePageResponse;
@@ -18,8 +18,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 @Service
 @RequiredArgsConstructor
@@ -29,7 +27,7 @@ public class RoutingRuleService {
   private static final int DEFAULT_LIMIT = 20;
 
   private final RoutingRuleRepository routingRuleRepository;
-  private final ProviderRepository providerRepository;
+  private final ProviderQueryService providers;
 
   @Transactional(readOnly = true)
   public RoutingRulePageResponse getRoutingRules(String method, String currency,
@@ -54,13 +52,7 @@ public class RoutingRuleService {
       nextCursor = CursorCodec.encode(last.getCreatedAt(), last.getId());
     }
 
-    Map<UUID, Provider> providersById = page.isEmpty()
-            ? Map.of()
-            : StreamSupport.stream(
-                    providerRepository.findAllById(page.stream().map(RoutingRule::getProviderId).toList())
-                            .spliterator(),
-                    false)
-            .collect(Collectors.toMap(Provider::getId, p -> p));
+    Map<UUID, Provider> providersById = providers.findByIds(page.stream().map(RoutingRule::getProviderId).toList());
 
     return new RoutingRulePageResponse(
             page.stream()
@@ -76,13 +68,13 @@ public class RoutingRuleService {
   public RoutingRuleResponse getRoutingRule(UUID id) {
     RoutingRule rule = routingRuleRepository.findById(id)
             .orElseThrow(() -> BusinessException.routingRuleNotFound(id));
-    Provider provider = providerRepository.findById(rule.getProviderId()).orElse(null);
+    Provider provider = providers.findById(rule.getProviderId()).orElse(null);
     return RoutingRuleResponse.fromDomain(rule, provider);
   }
 
   @Transactional
   public RoutingRuleResponse create(CreateRoutingRuleRequest request) {
-    Provider provider = providerRepository.findById(request.providerId())
+    Provider provider = providers.findById(request.providerId())
             .orElseThrow(() -> BusinessException.providerNotFound(request.providerId()));
 
     String method = request.method().name();
@@ -109,7 +101,7 @@ public class RoutingRuleService {
     rule.update(request.priority(), request.weight(), request.enabled());
 
     RoutingRule saved = routingRuleRepository.save(rule);
-    Provider provider = providerRepository.findById(saved.getProviderId()).orElse(null);
+    Provider provider = providers.findById(saved.getProviderId()).orElse(null);
     return RoutingRuleResponse.fromDomain(saved, provider);
   }
 
@@ -137,7 +129,7 @@ public class RoutingRuleService {
             .orElseThrow(() -> BusinessException.routingRuleNotFound(id));
     action.accept(rule);
     RoutingRule saved = routingRuleRepository.save(rule);
-    Provider provider = providerRepository.findById(saved.getProviderId()).orElse(null);
+    Provider provider = providers.findById(saved.getProviderId()).orElse(null);
     return RoutingRuleResponse.fromDomain(saved, provider);
   }
 

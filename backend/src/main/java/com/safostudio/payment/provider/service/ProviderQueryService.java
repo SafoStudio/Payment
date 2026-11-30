@@ -15,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +30,18 @@ public class ProviderQueryService {
   private final ProviderRepository providerRepository;
   private final ProviderCapabilityRepository capabilityRepository;
   private final ProviderCredentialService credentialService;
+
+  @Transactional(readOnly = true)
+  public Optional<Provider> findById(UUID id) {
+    return providerRepository.findById(id);
+  }
+
+  @Transactional(readOnly = true)
+  public Map<UUID, Provider> findByIds(List<UUID> ids) {
+    return ids.isEmpty() ? Map.of()
+            : StreamSupport.stream(providerRepository.findAllById(ids).spliterator(), false)
+                    .collect(Collectors.toMap(Provider::getId, provider -> provider));
+  }
 
   @Transactional(readOnly = true)
   public ProviderPageResponse getProviders(String status, String type, Integer limit, String after) {

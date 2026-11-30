@@ -1,6 +1,7 @@
 package com.safostudio.payment.provider.repository;
 
 import com.safostudio.payment.provider.domain.Provider;
+import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.PagingAndSortingRepository;
@@ -17,6 +18,10 @@ public interface ProviderRepository extends CrudRepository<Provider, UUID>,
         PagingAndSortingRepository<Provider, UUID> {
 
   Optional<Provider> findByCode(String code);
+
+  @Modifying
+  @Query("DELETE FROM providers WHERE id = :id")
+  int deleteProvider(@Param("id") UUID id);
 
   @Query("""
       SELECT * FROM providers

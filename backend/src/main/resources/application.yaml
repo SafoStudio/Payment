@@ -1,6 +1,10 @@
 spring:
   application:
     name: payment
+  task:
+    scheduling:
+      pool:
+        size: 2
   config:
     import: optional:file:../.env[.properties]
   datasource:
@@ -86,7 +90,7 @@ payment:
     poll-interval: PT2S
   saga:
     timeout: PT2M
-    poll-interval: PT30S
+    poll-interval: PT1S
     batch-size: 50
   idempotency:
     ttl: 24h
@@ -96,5 +100,9 @@ payment:
   system:
     customer-wallet-id: 00000000-0000-0000-0000-000000000001
     fee-wallet-id: 00000000-0000-0000-0000-000000000002
+    customer-wallets:
+      EUR: 00000000-0000-0000-0000-000000000003
+    fee-wallets:
+      EUR: 00000000-0000-0000-0000-000000000004
   transaction:
     max-amount: 1000000

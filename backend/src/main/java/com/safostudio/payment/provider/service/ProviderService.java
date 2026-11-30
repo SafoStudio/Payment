@@ -1,15 +1,15 @@
 package com.safostudio.payment.provider.service;
 
-import com.safostudio.payment.payment.repository.PaymentRepository;
 import com.safostudio.payment.provider.adapter.ProviderAdapterRegistry;
 import com.safostudio.payment.provider.domain.Provider;
 import com.safostudio.payment.provider.dto.CreateProviderRequest;
 import com.safostudio.payment.provider.dto.ProviderResponse;
 import com.safostudio.payment.provider.dto.UpdateProviderRequest;
 import com.safostudio.payment.provider.repository.ProviderRepository;
-import com.safostudio.payment.refund.repository.RefundRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+import org.postgresql.util.PSQLException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,21 +24,21 @@ public class ProviderService {
   private final ProviderCapabilityService capabilityService;
   private final ProviderCredentialService credentialService;
   private final ProviderAdapterRegistry adapterRegistry;
-  private final PaymentRepository paymentRepository;
-  private final RefundRepository refundRepository;
+
+  public List<String> registeredAdapterKeys() {
+    return adapterRegistry.adapterKeys();
+  }
 
   @Transactional
   public ProviderResponse create(CreateProviderRequest request) {
-    if (!adapterRegistry.contains(request.adapterKey())) {
-      throw BusinessException.validationError("Unknown provider adapter: " + request.adapterKey());
-    }
+    String adapterKey = adapterRegistry.get(request.adapterKey()).adapterKey();
     if (providerRepository.findByCode(request.code()).isPresent()) {
       throw BusinessException.providerAlreadyExists("code", request.code());
     }
     Provider provider = Provider.create(
             request.code(),
             request.name(),
-            request.adapterKey(),
+            adapterKey,
             request.type(),
             request.config()
     );
@@ -50,10 +50,11 @@ public class ProviderService {
   public ProviderResponse update(UUID id, UpdateProviderRequest request) {
     Provider provider = providerRepository.findById(id)
             .orElseThrow(() -> BusinessException.providerNotFound(id));
-    if (!adapterRegistry.contains(request.adapterKey())) {
-      throw BusinessException.validationError("Unknown provider adapter: " + request.adapterKey());
+    String adapterKey = adapterRegistry.get(request.adapterKey()).adapterKey();
+    if (!adapterRegistry.get(provider.getAdapterKey()).adapterKey().equals(adapterKey)) {
+      throw BusinessException.validationError("Create a new provider to change adapters");
     }
-    provider.update(request.name(), request.adapterKey(), request.type(), request.config());
+    provider.update(request.name(), adapterKey, request.type(), request.config());
     Provider saved = providerRepository.save(provider);
     boolean hasCredentials = credentialService.hasCredentials(id);
     return ProviderResponse.fromDomain(saved, capabilityService.listByProvider(id), hasCredentials);
@@ -86,18 +87,21 @@ public class ProviderService {
 
   @Transactional
   public void delete(UUID id) {
-    if (providerRepository.findById(id).isEmpty()) {
-      throw BusinessException.providerNotFound(id);
+    try {
+      if (providerRepository.deleteProvider(id) == 0) {
+        throw BusinessException.providerNotFound(id);
+      }
+    } catch (DataIntegrityViolationException failure) {
+      if (failure.getMostSpecificCause() instanceof PSQLException postgres
+              && "23503".equals(postgres.getSQLState())
+              && postgres.getServerErrorMessage() != null) {
+        String referencedBy = postgres.getServerErrorMessage().getTable();
+        if ("payments".equals(referencedBy) || "refunds".equals(referencedBy)) {
+          throw BusinessException.providerInUse(id, referencedBy);
+        }
+      }
+      throw failure;
     }
-    if (paymentRepository.existsByProviderId(id)) {
-      throw BusinessException.providerInUse(id, "payments");
-    }
-    if (refundRepository.existsByProviderId(id)) {
-      throw BusinessException.providerInUse(id, "refunds");
-    }
-    capabilityService.deleteAll(id);
-    credentialService.deleteAll(id);
-    providerRepository.deleteById(id);
   }
 
   private ProviderResponse changeStatus(UUID id, java.util.function.Consumer<Provider> action) {

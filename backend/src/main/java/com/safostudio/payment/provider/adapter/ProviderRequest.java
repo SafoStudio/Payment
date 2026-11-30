@@ -6,6 +6,8 @@ import java.util.UUID;
 
 public record ProviderRequest(
         UUID paymentId,
+        UUID operationId,
+        String paymentReference,
         BigDecimal amount,
         String currency,
         String method,
@@ -16,6 +18,9 @@ public record ProviderRequest(
   public ProviderRequest {
     if (paymentId == null) {
       throw new IllegalArgumentException("paymentId is required");
+    }
+    if (operationId == null) {
+      throw new IllegalArgumentException("operationId is required");
     }
     if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new IllegalArgumentException("amount must be positive");

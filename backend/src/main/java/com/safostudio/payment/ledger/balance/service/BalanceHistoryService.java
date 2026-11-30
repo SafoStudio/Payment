@@ -7,8 +7,10 @@ import com.safostudio.payment.ledger.balance.repository.BalanceHistoryRepository
 import com.safostudio.payment.shared.cursor.CursorCodec;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +23,13 @@ public class BalanceHistoryService {
   private static final int DEFAULT_LIMIT = 20;
 
   private final BalanceHistoryRepository balanceHistoryRepository;
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void recordChange(UUID walletId, BigDecimal oldBalance, BigDecimal newBalance,
+                           UUID transactionId, String changeType, String currency) {
+    balanceHistoryRepository.save(BalanceHistory.create(walletId, oldBalance, newBalance,
+            transactionId, changeType, currency));
+  }
 
   @Transactional(readOnly = true)
   public BalanceHistoryPageResponse getBalanceHistory(

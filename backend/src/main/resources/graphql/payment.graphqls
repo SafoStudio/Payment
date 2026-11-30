@@ -63,7 +63,9 @@ extend type Query {
 }
 
 extend type Mutation {
+    """Stores a pending payment and queues background processing."""
     createPayment(input: CreatePaymentInput!): Payment!
+    """Returns the current payment status. Payment processing is queued on creation."""
     processPayment(id: ID!): Payment!
     cancelPayment(id: ID!): Payment!
 }

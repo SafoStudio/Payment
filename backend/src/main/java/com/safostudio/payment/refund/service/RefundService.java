@@ -1,12 +1,11 @@
 package com.safostudio.payment.refund.service;
 
 import com.safostudio.payment.ledger.idempotency.service.IdempotencyService;
-import com.safostudio.payment.payment.repository.PaymentRepository;
+import com.safostudio.payment.payment.service.PaymentService;
 import com.safostudio.payment.refund.domain.Refund;
 import com.safostudio.payment.refund.dto.CreateRefundRequest;
 import com.safostudio.payment.refund.dto.RefundResponse;
 import com.safostudio.payment.refund.repository.RefundRepository;
-import com.safostudio.payment.saga.service.RefundSagaService;
 import com.safostudio.payment.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,23 +24,13 @@ public class RefundService {
   private static final String OPERATION = "REFUND";
 
   private final RefundRepository refundRepository;
-  private final PaymentRepository paymentRepository;
-  private final RefundProcessor refundProcessor;
+  private final PaymentService payments;
   private final RefundSagaService refundSagaService;
   private final IdempotencyService idempotencyService;
 
   @Transactional
   public RefundResponse createRefund(CreateRefundRequest request) {
-    var payment = paymentRepository.findById(request.getPaymentId())
-            .orElseThrow(() -> BusinessException.paymentNotFound(request.getPaymentId()));
-
-    if (!payment.isSucceeded()) {
-      throw BusinessException.paymentCannotRefund(payment.getStatus());
-    }
-
-    if (request.getAmount().compareTo(payment.getAmount()) > 0) {
-      throw BusinessException.refundExceedsPayment(request.getAmount(), payment.getAmount());
-    }
+    var payment = payments.findPayment(request.getPaymentId());
 
     String key = request.getIdempotencyKey();
     String fingerprint = idempotencyService.fingerprint(new RefundFingerprint(
@@ -60,6 +49,16 @@ public class RefundService {
       case PROCEED -> { /* continue */ }
     }
 
+    if (!payment.isSucceeded()) {
+      throw BusinessException.paymentCannotRefund(payment.getStatus());
+    }
+    if (request.getAmount().compareTo(payment.getAmount()) > 0) {
+      throw BusinessException.refundExceedsPayment(request.getAmount(), payment.getAmount());
+    }
+    if (!payment.getCurrency().equals(request.getCurrency())) {
+      throw BusinessException.currencyMismatch(payment.getCurrency(), request.getCurrency());
+    }
+
     Refund refund = Refund.create(
             request.getPaymentId(),
             request.getAmount(),
@@ -69,16 +68,16 @@ public class RefundService {
     );
 
     refund = refundRepository.save(refund);
-    refundSagaService.startRefundSaga(refund);
+    refundSagaService.start(refund);
 
     RefundResponse response = RefundResponse.from(refund);
-    idempotencyService.complete(OPERATION, key, refund.getId().toString());
+    idempotencyService.complete(OPERATION, key, refund.getId());
     return response;
   }
 
   @Transactional
   public RefundResponse processRefund(UUID refundId) {
-    Refund refund = refundSagaService.runRefundSaga(refundId);
+    Refund refund = refundSagaService.requestProcessing(refundId);
     return RefundResponse.from(refund);
   }
 

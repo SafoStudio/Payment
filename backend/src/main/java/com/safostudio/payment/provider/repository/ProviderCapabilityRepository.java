@@ -1,7 +1,6 @@
 package com.safostudio.payment.provider.repository;
 
 import com.safostudio.payment.provider.domain.ProviderCapability;
-import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
@@ -36,7 +35,4 @@ public interface ProviderCapabilityRepository extends CrudRepository<ProviderCap
           @Param("currency") String currency
   );
 
-  @Modifying
-  @Query("DELETE FROM provider_capabilities WHERE provider_id = :providerId")
-  void deleteByProviderId(@Param("providerId") UUID providerId);
 }

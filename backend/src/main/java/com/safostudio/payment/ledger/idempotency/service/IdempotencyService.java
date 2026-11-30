@@ -17,6 +17,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -64,21 +65,18 @@ public class IdempotencyService {
       return new Result(Outcome.IN_PROGRESS, null);
     }
 
-    return new Result(Outcome.REPLAY, existing.getResponse());
+    String response = existing.getResponse();
+    // Earlier versions stored UUIDs as JSON strings.
+    if (response != null && response.length() == 38 && response.startsWith("\"") && response.endsWith("\"")) {
+      response = response.substring(1, 37);
+    }
+    return new Result(Outcome.REPLAY, response);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void complete(String operation, String key, Object response) {
-    try {
-      String json = jsonMapper.writeValueAsString(response);
-      int updated = idempotencyRepository.complete(operation, key, json);
-      if (updated != 1) {
-        throw BusinessException.internalError("Failed to complete idempotency record");
-      }
-    } catch (BusinessException e) {
-      throw e;
-    } catch (Exception e) {
-      throw BusinessException.internalError("Failed to serialize idempotency response");
+  public void complete(String operation, String key, UUID response) {
+    if (idempotencyRepository.complete(operation, key, response.toString()) != 1) {
+      throw BusinessException.internalError("Failed to complete idempotency record");
     }
   }
 
