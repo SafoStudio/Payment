@@ -1,36 +1,88 @@
-# Payment
+# Payment Platform
 
-Double-entry ledger system with GraphQL API.
+Payment Platform orchestrates payments and records how funds move between wallets. The backend selects a provider using routing rules, processes payments and refunds, and records balance changes in the ledger. The web application gives users access to payments, wallets, and settings according to their permissions.
 
-## 📌 About
+In the local database, migrations seed mock providers for card payments, bank transfers, and wallet payments. All three use the same mock adapter. See the [backend integration guide](backend/README.md#mock-providers-and-integration-setup) for seed limits, scenarios, and how to switch routing to another provider.
 
-Financial engine that stores money, processes transfers, and guarantees that no transaction is lost or duplicated.
+## Features
 
-### Features:
-- ✅ Creates wallets for users
-- ✅ Processes transfers with double-entry accounting
-- ✅ Maintains an immutable journal of all operations
-- ✅ Protects against double spending (idempotency)
-- ✅ Provides full transaction audit trail
+- Wallets, debit and credit transactions, and balance history.
+- Payment and refund processing with idempotency keys to protect against duplicate requests.
+- Provider routing by payment method and currency, fee rules, and provider configuration.
+- Audit logs and notifications delivered through a PostgreSQL outbox.
+- Password and passkey sign-in, application roles and permissions, and PostgreSQL row-level security.
 
-### Tech Stack:
-- Java 21
-- Spring Boot 4.0.3
-- Spring GraphQL
-- Spring Data JDBC
-- PostgreSQL 17
-- Flyway migrations
-- Docker & Docker Compose
+## Repository layout
 
+| Path | Purpose |
+| --- | --- |
+| [backend/](backend/README.md) | Java 21, Spring Boot 4.0.6, Spring GraphQL, Spring Data JDBC, and Flyway. The backend guide covers architecture, database relationships, and data flows. |
+| [client/](client/README.md) | Angular 22, TypeScript, urql, and GraphQL Code Generator. The frontend guide covers routes, sessions, generated types, and builds. |
+| [docker-compose.yml](docker-compose.yml) | PostgreSQL 17 and pgAdmin 8 for local development. |
+| [pom.xml](pom.xml) | Parent Maven POM with the `backend` module. |
+| [.env.example](.env.example) | Local configuration template for PostgreSQL, pgAdmin, and provider credential encryption. |
 
-## ⚡ Quick Start
+## Local setup
 
-```bash
-# Copy .env file
-cp .env.example .env
+Install JDK 21, Docker with Compose, a compatible Node.js version such as 24.15.0 or later in the 24.x line, and npm. The client declares npm 11.12.1. The commands below use PowerShell.
 
-# Start database
-docker-compose up -d
+### 1. Configure the environment
 
-# Run application
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+From the repository root, create `.env` if it does not already exist.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Set your local passwords and keep `POSTGRES_APP_USER=app_user`. Rename the template's `APP_PROVIDER_CREDENTIALS_KEY` variable to `PROVIDER_CREDENTIALS_KEY` to match the Spring configuration. Set it to a Base64 string containing 32 random bytes. The following commands print a value to put in `.env`.
+
+```powershell
+$providerKeyBytes = [byte[]]::new(32)
+$providerKeyGenerator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$providerKeyGenerator.GetBytes($providerKeyBytes)
+$providerKeyGenerator.Dispose()
+[Convert]::ToBase64String($providerKeyBytes)
+```
+
+### 2. Start PostgreSQL and set the application password
+
+```powershell
+docker compose up -d --wait
+docker compose exec postgres psql -U postgres -d payment_db
+```
+
+Substitute your `POSTGRES_USER` and `POSTGRES_DB` values if you changed them in `.env`. In `psql`, run the commands below for a fresh database. If the role already exists, start with `\password`. Enter the value of `POSTGRES_APP_PASSWORD` when prompted.
+
+```sql
+CREATE ROLE app_user NOSUPERUSER NOBYPASSRLS NOINHERIT LOGIN;
+\password app_user
+\q
+```
+
+Flyway creates the tables and grants privileges to the application role when the backend starts. Compose keeps PostgreSQL data in a named volume. The PostgreSQL image uses `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` when it first initializes the volume. For an existing volume, use the credentials and database name already configured in PostgreSQL.
+
+### 3. Start the API and frontend
+
+In the first terminal, run the backend from the repository root. Spring imports `../.env` relative to the `backend/` working directory. On Linux and macOS, use `./mvnw` in place of `.\mvnw.cmd`.
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+In a second terminal, start the frontend from the repository root.
+
+```powershell
+cd client
+npm ci
+npm start
+```
+
+| Address | Purpose |
+| --- | --- |
+| `http://localhost:4200` | Web application. Create an account on the sign-in page. Self-registration assigns the `MERCHANT` role. |
+| `http://localhost:8080/graphql` | GraphQL API. The frontend accesses it through the Angular dev proxy. |
+| `http://localhost:8080/graphiql` | Interactive GraphQL editor. Protected operations require an authenticated session and the relevant permissions. |
+| `http://localhost:5050` | pgAdmin with the default `PGADMIN_PORT`. From pgAdmin, connect to PostgreSQL at host `postgres` and port `5432`. |
+
+Press Ctrl+C in each terminal to stop the API and frontend. Run `docker compose down` from the root to stop Compose services and keep the named volumes.
