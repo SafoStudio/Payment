@@ -12,6 +12,8 @@
 
   &__main {
     flex: 1 1 auto;
-    min-width: 0;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding: var(--workspace-gutter);
   }
 }

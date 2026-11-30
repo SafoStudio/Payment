@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '@core/auth/auth.guard';
 import { permissionGuard } from '@core/auth/permission.guard';
+import { PAGE_PERMISSIONS } from '@core/auth/page-permissions';
 
 export const routes: Routes = [
   {
@@ -11,7 +12,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'dashboard',
-        canActivate: [permissionGuard(['dashboard:read'])],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.dashboard)],
         loadComponent: () =>
           import('@features/dashboard/dashboard-page.component').then(
             (m) => m.DashboardPageComponent,
@@ -19,7 +20,7 @@ export const routes: Routes = [
       },
       {
         path: 'wallets',
-        canActivate: [permissionGuard(['wallet:manage:own', 'wallet:read:all'])],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.wallets)],
         children: [
           {
             path: '',
@@ -39,13 +40,7 @@ export const routes: Routes = [
       },
       {
         path: 'payments',
-        canActivate: [
-          permissionGuard([
-            'payment:read:own',
-            'payment:read:all',
-            'payment:manage:own',
-          ]),
-        ],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.payments)],
         children: [
           {
             path: '',
@@ -65,9 +60,7 @@ export const routes: Routes = [
       },
       {
         path: 'transactions',
-        canActivate: [
-          permissionGuard(['transaction:read:own', 'transaction:read:all']),
-        ],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.transactions)],
         children: [
           {
             path: '',
@@ -87,9 +80,7 @@ export const routes: Routes = [
       },
       {
         path: 'refunds',
-        canActivate: [
-          permissionGuard(['refund:read:own', 'refund:read:all']),
-        ],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.refunds)],
         children: [
           {
             path: '',
@@ -109,7 +100,7 @@ export const routes: Routes = [
       },
       {
         path: 'users',
-        canActivate: [permissionGuard(['user:read:all'])],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.users)],
         children: [
           {
             path: '',
@@ -129,9 +120,7 @@ export const routes: Routes = [
       },
       {
         path: 'providers',
-        canActivate: [
-          permissionGuard(['provider:read:own', 'provider:manage:all']),
-        ],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS.providers)],
         children: [
           {
             path: '',
@@ -151,9 +140,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/fees',
-        canActivate: [
-          permissionGuard(['fee:read', 'fee_rule:manage']),
-        ],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS['admin/fees'])],
         loadComponent: () =>
           import('@features/admin/fees/fees-page.component').then(
             (m) => m.FeesPageComponent,
@@ -161,7 +148,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/audit',
-        canActivate: [permissionGuard(['audit:read:all'])],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS['admin/audit'])],
         loadComponent: () =>
           import('@features/admin/audit/audit-log-page.component').then(
             (m) => m.AuditLogPageComponent,
@@ -169,9 +156,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/routing',
-        canActivate: [
-          permissionGuard(['routing:read:all', 'routing:manage:all']),
-        ],
+        canActivate: [permissionGuard(PAGE_PERMISSIONS['admin/routing'])],
         loadComponent: () =>
           import('@features/admin/routing/routing-page.component').then(
             (m) => m.RoutingPageComponent,

@@ -1,13 +1,14 @@
 <button
   [type]="type()"
-  [class]="'btn btn--' + variant()"
+  class="ui-button"
+  [class.ui-button--secondary]="variant() === 'secondary'"
+  [class.ui-button--danger]="variant() === 'danger'"
   [class.btn--full]="fullWidth()"
-  [class.btn--loading]="loading()"
   [disabled]="disabled() || loading()"
   (click)="onClick($event)"
 >
   @if (loading()) {
-  <span class="btn__spinner" aria-hidden="true"></span>
+    <span class="btn__spinner" aria-hidden="true"></span>
   }
   <ng-content></ng-content>
 </button>

@@ -1,13 +1,17 @@
-.status--succeeded {
-  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-  color: var(--color-primary);
+.status {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
 }
 
-.status--completed {
-  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-  color: var(--color-primary);
-}
-
+.status--succeeded,
+.status--completed,
 .status--active {
   background: color-mix(in srgb, var(--color-primary) 15%, transparent);
   color: var(--color-primary);
@@ -18,21 +22,14 @@
   color: var(--color-primary);
 }
 
-.status--pending {
+.status--pending,
+.status--degraded {
   background: var(--color-warning-bg);
   color: var(--color-warning);
 }
 
-.status--failed {
-  background: color-mix(in srgb, var(--color-danger) 15%, transparent);
-  color: var(--color-danger);
-}
-
-.status--rejected {
-  background: color-mix(in srgb, var(--color-danger) 15%, transparent);
-  color: var(--color-danger);
-}
-
+.status--failed,
+.status--rejected,
 .status--blocked {
   background: color-mix(in srgb, var(--color-danger) 15%, transparent);
   color: var(--color-danger);
@@ -41,17 +38,8 @@
 .status--refunded,
 .status--cancelled,
 .status--deleted,
-.status--closed {
+.status--closed,
+.status--disabled {
   background: color-mix(in srgb, var(--color-text-muted) 15%, transparent);
   color: var(--color-text-muted);
-}
-
-.status--degraded {
-  color: var(--color-warning);
-  background: var(--color-warning-bg);
-}
-
-.status--disabled {
-  color: var(--color-text-muted);
-  background: var(--color-subtle);
 }

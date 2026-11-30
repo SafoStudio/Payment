@@ -1,11 +1,12 @@
-<form class="register-form" (submit)="onSubmit($event)">
+<form class="ui-form" (submit)="onSubmit($event)">
   <app-form-field label="First Name" forId="register-firstname">
     <app-input
       id="register-firstname"
       type="text"
       autocomplete="given-name"
       [value]="firstName()"
-      (valueChange)="onFirstNameChange($event)"></app-input>
+      (valueChange)="onFirstNameChange($event)"
+    ></app-input>
   </app-form-field>
 
   <app-form-field label="Last Name" forId="register-lastname">
@@ -14,7 +15,8 @@
       type="text"
       autocomplete="family-name"
       [value]="lastName()"
-      (valueChange)="onLastNameChange($event)"></app-input>
+      (valueChange)="onLastNameChange($event)"
+    ></app-input>
   </app-form-field>
 
   <app-form-field label="Email" forId="register-email">
@@ -24,7 +26,8 @@
       autocomplete="email"
       placeholder="you@example.com"
       [value]="email()"
-      (valueChange)="onEmailChange($event)"></app-input>
+      (valueChange)="onEmailChange($event)"
+    ></app-input>
   </app-form-field>
 
   <app-form-field label="Password" forId="register-password" hint="At least 8 characters">
@@ -33,11 +36,12 @@
       type="password"
       autocomplete="new-password"
       [value]="password()"
-      (valueChange)="onPasswordChange($event)"></app-input>
+      (valueChange)="onPasswordChange($event)"
+    ></app-input>
   </app-form-field>
 
   @if (error()) {
-  <p class="register-form__error" role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() }}</p>
   }
 
   <app-button type="submit" variant="primary" [fullWidth]="true" [loading]="loading()">

@@ -14,7 +14,7 @@ export interface NavItem {
   id: string;
   label: string;
   icon: string;
-  permissions: readonly string[];
+  permissions?: readonly string[];
   link?: string;
   sections?: NavSection[];
 }
@@ -24,21 +24,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'dashboard',
     label: 'Dashboard',
     icon: '⊞',
-    permissions: ['dashboard:read'],
     link: '/dashboard',
   },
   {
     id: 'notifications',
     label: 'Notifications',
     icon: '🔔',
-    permissions: ['notification:read:own'],
     link: '/notifications',
   },
   {
     id: 'payments',
     label: 'Payments',
     icon: '⇄',
-    permissions: ['payment:manage:own', 'payment:read:all'],
     sections: [
       {
         title: 'Payments',
@@ -54,14 +51,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'transactions',
     label: 'Transactions',
     icon: '⇆',
-    permissions: ['transaction:read:own', 'transaction:read:all'],
     link: '/transactions',
   },
   {
     id: 'wallets',
     label: 'Wallets',
     icon: '◈',
-    permissions: ['wallet:manage:own', 'wallet:read:all'],
     sections: [
       {
         title: 'Balances',
@@ -77,14 +72,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'users',
     label: 'Users',
     icon: '☷',
-    permissions: ['user:read:all'],
     link: '/users',
   },
   {
     id: 'providers',
     label: 'Providers',
     icon: '⇋',
-    permissions: ['provider:read:own', 'provider:manage:all'],
     link: '/providers',
   },
   {
@@ -115,7 +108,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'admin',
     label: 'Admin',
     icon: '☰',
-    permissions: ['fee:manage:all', 'audit:read:all'],
     sections: [
       {
         title: 'Configuration',
@@ -132,7 +124,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings',
     label: 'Settings',
     icon: '⚙',
-    permissions: ['user:read:own'],
     link: '/settings',
   },
 ];

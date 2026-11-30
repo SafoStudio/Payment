@@ -180,7 +180,7 @@
   }
 }
 
-@media (max-width: 1023px) {
+@media (width < 85rem) {
   .nav {
     &__burger {
       display: inline-flex;

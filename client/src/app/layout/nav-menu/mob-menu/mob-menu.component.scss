@@ -106,7 +106,7 @@
 .mob__group-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-sm);
   width: 100%;
   padding: var(--space-sm) var(--space-md);
@@ -115,7 +115,7 @@
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--font-size-md);
-  text-align: left;
+  text-align: start;
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--transition-fast), color var(--transition-fast);
@@ -139,11 +139,14 @@
 }
 
 .mob__icon {
+  flex: none;
   font-size: var(--font-size-md);
   line-height: 1;
 }
 
 .mob__chevron {
+  flex: none;
+  margin-inline-start: auto;
   transition: transform var(--transition-fast);
 }
 
@@ -184,7 +187,7 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (width >= 85rem) {
   .mob {
     display: none;
   }

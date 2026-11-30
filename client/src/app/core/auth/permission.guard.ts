@@ -3,13 +3,7 @@ import { Router, type CanActivateFn } from '@angular/router';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { firstValueFrom, filter } from 'rxjs';
 import { AuthService } from './auth.service';
-
-export function permissionGuard(
-  required: string | readonly string[],
-): CanActivateFn {
-  const requiredList: readonly string[] =
-    typeof required === 'string' ? [required] : required;
-
+export function permissionGuard(required: readonly string[]): CanActivateFn {
   return async () => {
     const auth = inject(AuthService);
     const router = inject(Router);
@@ -19,15 +13,11 @@ export function permissionGuard(
         toObservable(auth.loading).pipe(filter((loading) => !loading)),
       );
     }
-
     if (!auth.isAuthenticated()) {
       return router.createUrlTree(['/auth']);
     }
-
-    if (!auth.hasAnyPermission([...requiredList])) {
-      return router.createUrlTree(['/forbidden']);
-    }
-
-    return true;
+    return !auth.hasAnyPermission([...required])
+      ? router.createUrlTree(['/forbidden'])
+      : true;
   };
 }

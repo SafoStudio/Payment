@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { permissionsForLink } from '@core/auth/page-permissions';
 import { NAV_ITEMS, type NavItem } from './config/nav.config';
 import { MobMenuComponent } from './mob-menu/mob-menu.component';
 
@@ -22,13 +23,23 @@ import { MobMenuComponent } from './mob-menu/mob-menu.component';
 export class NavMenuComponent {
   private readonly auth = inject(AuthService);
 
-  readonly items = computed<readonly NavItem[]>(() =>
-    NAV_ITEMS.filter(
-      (item) =>
-        item.permissions.length === 0 ||
-        this.auth.hasAnyPermission([...item.permissions]),
-    ),
-  );
+  readonly items = computed<readonly NavItem[]>(() => {
+    const canAccess = (permissions: readonly string[] = []) =>
+      permissions.length === 0 || this.auth.hasAnyPermission([...permissions]);
+    return NAV_ITEMS.flatMap((item) => {
+      if (!canAccess(item.permissions)) return [];
+      if (!item.sections) {
+        return item.link && canAccess(permissionsForLink(item.link)) ? [item] : [];
+      }
+      const sections = item.sections
+        .map((section) => ({
+          ...section,
+          links: section.links.filter((link) => canAccess(permissionsForLink(link.link))),
+        }))
+        .filter((section) => section.links.length > 0);
+      return sections.length ? [{ ...item, sections }] : [];
+    });
+  });
 
   readonly activeMenu = signal<string | null>(null);
   readonly mobileOpen = signal(false);

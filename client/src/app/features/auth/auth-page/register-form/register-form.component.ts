@@ -6,7 +6,6 @@ import { InputComponent } from '@shared/ui/input/input.component';
 import { FormFieldComponent } from '@shared/ui/form-field/form-field.component';
 import { toErrorMessage } from '@shared/utils/error';
 
-
 interface RegisterResponse {
   userId: string;
   email: string;
@@ -17,7 +16,6 @@ interface RegisterResponse {
   selector: 'app-register-form',
   imports: [ButtonComponent, InputComponent, FormFieldComponent],
   templateUrl: './register-form.component.html',
-  styleUrl: './register-form.component.scss',
 })
 export class RegisterFormComponent {
   private readonly auth: AuthService = inject(AuthService);
@@ -30,10 +28,18 @@ export class RegisterFormComponent {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected onEmailChange(v: string): void { this.email.set(v); }
-  protected onFirstNameChange(v: string): void { this.firstName.set(v); }
-  protected onLastNameChange(v: string): void { this.lastName.set(v); }
-  protected onPasswordChange(v: string): void { this.password.set(v); }
+  protected onEmailChange(v: string): void {
+    this.email.set(v);
+  }
+  protected onFirstNameChange(v: string): void {
+    this.firstName.set(v);
+  }
+  protected onLastNameChange(v: string): void {
+    this.lastName.set(v);
+  }
+  protected onPasswordChange(v: string): void {
+    this.password.set(v);
+  }
 
   protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
@@ -61,7 +67,7 @@ export class RegisterFormComponent {
         throw new Error(message);
       }
 
-      await response.json() as RegisterResponse;
+      (await response.json()) as RegisterResponse;
 
       await this.auth.loadSession();
 

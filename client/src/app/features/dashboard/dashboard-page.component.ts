@@ -5,7 +5,6 @@ import { AuthService } from '@core/auth/auth.service';
   selector: 'app-dashboard-page',
   standalone: true,
   templateUrl: './dashboard-page.component.html',
-  styleUrl: './dashboard-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent {
