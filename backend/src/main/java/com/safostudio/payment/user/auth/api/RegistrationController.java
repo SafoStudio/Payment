@@ -9,9 +9,8 @@ import com.safostudio.payment.user.domain.UserStatus;
 import com.safostudio.payment.user.repository.RoleRepository;
 import com.safostudio.payment.user.repository.UserRepository;
 import com.safostudio.payment.user.repository.UserRoleRepository;
-import com.safostudio.payment.wallet.domain.Wallet;
-import com.safostudio.payment.wallet.domain.WalletStatus;
-import com.safostudio.payment.wallet.repository.WalletRepository;
+import com.safostudio.payment.wallet.dto.CreateWalletRequest;
+import com.safostudio.payment.wallet.service.WalletService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +50,7 @@ public class RegistrationController {
   private final UserRepository userRepository;
   private final RoleRepository roleRepository;
   private final UserRoleRepository userRoleRepository;
-  private final WalletRepository walletRepository;
+  private final WalletService wallets;
   private final PasswordEncoder passwordEncoder;
   private final SecurityContextRepository securityContextRepository;
 
@@ -109,17 +107,11 @@ public class RegistrationController {
     SecurityContext context = securityContextHolderStrategy.createEmptyContext();
     context.setAuthentication(authentication);
     securityContextHolderStrategy.setContext(context);
-    securityContextRepository.saveContext(context, httpRequest, httpResponse);
-
-    Wallet wallet = Wallet.builder()
+    wallets.createWallet(CreateWalletRequest.builder()
             .userId(saved.getId())
-            .balance(BigDecimal.ZERO)
             .currency(DEFAULT_CURRENCY)
-            .status(WalletStatus.ACTIVE)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
-    walletRepository.save(wallet);
+            .build());
+    securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
     return ResponseEntity.status(HttpStatus.CREATED)
             .body(Map.of(

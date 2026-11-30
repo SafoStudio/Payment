@@ -9,6 +9,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthentication;
@@ -29,10 +30,10 @@ import java.io.IOException;
  */
 public class AppUserDetailsNormalizingFilter extends OncePerRequestFilter {
 
-  private final DatabaseUserDetailsService userDetailsService;
+  private final UserDetailsService userDetailsService;
   private final SecurityContextRepository securityContextRepository;
 
-  public AppUserDetailsNormalizingFilter(DatabaseUserDetailsService userDetailsService,
+  public AppUserDetailsNormalizingFilter(UserDetailsService userDetailsService,
                                          SecurityContextRepository securityContextRepository) {
     this.userDetailsService = userDetailsService;
     this.securityContextRepository = securityContextRepository;
@@ -47,17 +48,15 @@ public class AppUserDetailsNormalizingFilter extends OncePerRequestFilter {
             && auth.isAuthenticated()
             && !(auth.getPrincipal() instanceof AppUserDetails)) {
       try {
-        AppUserDetails appUser = (AppUserDetails) userDetailsService.loadUserByUsername(webAuthnAuth.getName());
-        UsernamePasswordAuthenticationToken replacement =
-                UsernamePasswordAuthenticationToken.authenticated(
-                        appUser,
-                        null,
-                        appUser.getAuthorities());
+        if (userDetailsService.loadUserByUsername(webAuthnAuth.getName()) instanceof AppUserDetails appUser) {
+          var replacement = UsernamePasswordAuthenticationToken.authenticated(
+                  appUser, null, appUser.getAuthorities());
 
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(replacement);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);
+          SecurityContext context = SecurityContextHolder.createEmptyContext();
+          context.setAuthentication(replacement);
+          SecurityContextHolder.setContext(context);
+          securityContextRepository.saveContext(context, request, response);
+        }
       } catch (UsernameNotFoundException ignored) {
         // No matching local user: leave as-is; downstream RLS fails closed.
       }

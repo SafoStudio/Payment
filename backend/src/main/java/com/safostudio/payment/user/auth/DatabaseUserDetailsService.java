@@ -1,4 +1,6 @@
-package com.safostudio.payment.shared.security;
+package com.safostudio.payment.user.auth;
+
+import com.safostudio.payment.shared.security.AppUserDetails;
 
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.domain.UserStatus;

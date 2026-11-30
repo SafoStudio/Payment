@@ -1,8 +1,8 @@
-package com.safostudio.payment.wallet.api;
+package com.safostudio.payment.user.api;
 
 import com.safostudio.payment.user.dto.UserResponse;
 import com.safostudio.payment.wallet.domain.Wallet;
-import com.safostudio.payment.wallet.repository.WalletRepository;
+import com.safostudio.payment.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.graphql.data.method.annotation.BatchMapping;
 import org.springframework.stereotype.Controller;
@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class WalletDataLoader {
 
-  private final WalletRepository walletRepository;
+  private final WalletService walletService;
 
   @BatchMapping(field = "wallets", typeName = "User")
   public Map<UserResponse, List<Wallet>> wallets(List<UserResponse> users) {
@@ -26,7 +26,7 @@ public class WalletDataLoader {
             .map(UserResponse::getId)
             .collect(Collectors.toSet());
 
-    List<Wallet> wallets = walletRepository.findAllByUserIdIn(userIds);
+    List<Wallet> wallets = walletService.findForOwners(userIds);
 
     Map<UUID, List<Wallet>> walletsByUserId = wallets.stream()
             .collect(Collectors.groupingBy(Wallet::getUserId));

@@ -11,7 +11,7 @@ import com.safostudio.payment.user.dto.UserResponse;
 import com.safostudio.payment.user.repository.RoleRepository;
 import com.safostudio.payment.user.repository.UserRepository;
 import com.safostudio.payment.user.repository.UserRoleRepository;
-import com.safostudio.payment.wallet.repository.WalletRepository;
+import com.safostudio.payment.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -33,7 +33,7 @@ public class UserService {
   private final UserRepository userRepository;
   private final RoleRepository roleRepository;
   private final UserRoleRepository userRoleRepository;
-  private final WalletRepository walletRepository;
+  private final WalletService wallets;
   private final PublicKeyCredentialUserEntityRepository userEntities;
   private final UserCredentialRepository userCredentials;
 
@@ -200,7 +200,7 @@ public class UserService {
   public UserResponse deleteUser(UUID userId) {
     User user = findUserById(userId);
 
-    boolean hasWallets = walletRepository.existsByUserId(userId);
+    boolean hasWallets = wallets.hasWallets(userId);
     if (hasWallets) {
       throw BusinessException.userCannotDeleteWithWallets(userId);
     }

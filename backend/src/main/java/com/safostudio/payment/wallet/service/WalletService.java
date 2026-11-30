@@ -3,8 +3,6 @@ package com.safostudio.payment.wallet.service;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.AppUserDetails;
 import com.safostudio.payment.shared.util.MoneyUtils;
-import com.safostudio.payment.user.repository.UserRepository;
-import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.wallet.domain.Wallet;
 import com.safostudio.payment.wallet.domain.WalletStatus;
 import com.safostudio.payment.wallet.repository.WalletRepository;
@@ -16,11 +14,14 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -31,7 +32,7 @@ public class WalletService {
   private static final String ADMIN_ROLE = "ROLE_ADMIN";
 
   private final WalletRepository walletRepository;
-  private final UserRepository userRepository;
+  private final WalletOwnerDirectory owners;
 
   @Transactional
   public WalletResponse createWallet(CreateWalletRequest request) {
@@ -44,12 +45,7 @@ public class WalletService {
       }
     }
 
-    User user = userRepository.findById(request.getUserId())
-            .orElseThrow(() -> BusinessException.userNotFound(request.getUserId()));
-
-    if (!user.isActive()) {
-      throw BusinessException.userNotActive(request.getUserId(), user.getStatus());
-    }
+    owners.requireActive(request.getUserId());
 
     if (walletRepository.existsByUserIdAndCurrency(request.getUserId(), request.getCurrency())) {
       throw BusinessException.walletAlreadyExists(request.getUserId(), request.getCurrency());
@@ -76,7 +72,7 @@ public class WalletService {
 
   @Transactional(readOnly = true)
   public List<WalletResponse> getWalletsByUserId(UUID userId) {
-    if (!userRepository.existsById(userId)) {
+    if (!owners.exists(userId)) {
       throw BusinessException.userNotFound(userId);
     }
 
@@ -136,18 +132,38 @@ public class WalletService {
             .orElseThrow(() -> BusinessException.walletNotFound(walletId));
   }
 
+  @Transactional(readOnly = true)
+  public boolean hasWallets(UUID userId) {
+    return walletRepository.existsByUserId(userId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Wallet> findForOwners(Set<UUID> userIds) {
+    return userIds.isEmpty() ? List.of() : walletRepository.findAllByUserIdIn(userIds);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean walletExists(UUID walletId) {
+    return walletRepository.existsById(walletId);
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<Wallet> findWallet(UUID walletId) {
+    return walletRepository.findById(walletId);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void saveBalance(Wallet wallet) {
+    walletRepository.save(wallet);
+  }
+
   private void validateUserForWallet(UUID userId) {
     if (userId == null) {
       log.debug("Skipping user validation for system wallet (userId is null)");
       return;
     }
 
-    User user = userRepository.findById(userId)
-            .orElseThrow(() -> BusinessException.userNotFound(userId));
-
-    if (!user.isActive()) {
-      throw BusinessException.userNotActive(userId, user.getStatus());
-    }
+    owners.requireActive(userId);
   }
 
   private boolean currentUserIsAdmin() {
