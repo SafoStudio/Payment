@@ -1,6 +1,7 @@
 package com.safostudio.payment.ledger.audit.repository;
 
 import com.safostudio.payment.ledger.audit.domain.AuditLog;
+import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +13,18 @@ import java.util.UUID;
 
 @Repository
 public interface AuditLogRepository extends CrudRepository<AuditLog, UUID> {
+
+  @Modifying
+  @Query("""
+      INSERT INTO audit_log (entity_type, record_id, action, new_data, outbox_event_id)
+      VALUES (:entityType, :recordId, :action, :payload, :eventId)
+      ON CONFLICT (outbox_event_id) WHERE outbox_event_id IS NOT NULL DO NOTHING
+      """)
+  void insertOutboxEntry(@Param("entityType") String entityType,
+                         @Param("recordId") UUID recordId,
+                         @Param("action") String action,
+                         @Param("payload") String payload,
+                         @Param("eventId") UUID eventId);
 
   @Query("""
             SELECT * FROM audit_log

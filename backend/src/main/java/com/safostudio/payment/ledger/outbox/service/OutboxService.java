@@ -5,6 +5,7 @@ import com.safostudio.payment.ledger.outbox.repository.OutboxEventRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -19,7 +20,7 @@ public class OutboxService {
 
   private final OutboxEventRepository outboxEventRepository;
 
-  @Transactional
+  @Transactional(propagation = Propagation.MANDATORY)
   public void append(String aggregateType, UUID aggregateId, String eventType, Map<String, Object> payload) {
     UUID eventId = UUID.randomUUID();
     String json;

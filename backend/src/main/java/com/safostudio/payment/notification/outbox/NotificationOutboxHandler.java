@@ -5,10 +5,8 @@ import com.safostudio.payment.ledger.outbox.handler.OutboxEventHandler;
 import com.safostudio.payment.notification.domain.Notification;
 import com.safostudio.payment.notification.repository.NotificationRepository;
 import com.safostudio.payment.wallet.domain.Wallet;
-import com.safostudio.payment.wallet.repository.WalletRepository;
+import com.safostudio.payment.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -18,7 +16,6 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class NotificationOutboxHandler implements OutboxEventHandler {
@@ -26,7 +23,7 @@ public class NotificationOutboxHandler implements OutboxEventHandler {
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
   private final NotificationRepository notificationRepository;
-  private final WalletRepository walletRepository;
+  private final WalletService wallets;
 
   @Override
   public List<String> supportedEventTypes() {
@@ -42,8 +39,14 @@ public class NotificationOutboxHandler implements OutboxEventHandler {
       throw new IllegalStateException("Invalid outbox payload for event " + event.getEventId(), e);
     }
 
-    UUID walletId = uuidOrNull(payload);
-    UUID userId = resolveUserId(walletId);
+    if (payload == null || !payload.isObject()) {
+      throw new IllegalArgumentException("Outbox payload must be a JSON object");
+    }
+
+    UUID targetWalletId = uuidOrNull(payload);
+    Wallet wallet = targetWalletId == null ? null : wallets.findWallet(targetWalletId).orElse(null);
+    UUID walletId = wallet == null ? null : wallet.getId();
+    UUID userId = wallet == null ? null : wallet.getUserId();
 
     Notification notification = switch (event.getEventType()) {
       case "PaymentSucceeded" -> Notification.create(
@@ -97,20 +100,8 @@ public class NotificationOutboxHandler implements OutboxEventHandler {
       return;
     }
 
-    try {
-      notificationRepository.save(notification);
-    } catch (DuplicateKeyException e) {
-      log.debug("Notification for outbox event {} already exists, skipping", event.getEventId());
-    }
-  }
-
-  private UUID resolveUserId(UUID walletId) {
-    if (walletId == null) {
-      return null;
-    }
-    return walletRepository.findById(walletId)
-            .map(Wallet::getUserId)
-            .orElse(null);
+    notificationRepository.insertOutboxNotification(notification.getWalletId(), notification.getUserId(),
+            notification.getType().name(), notification.getTitle(), notification.getContent(), notification.getOutboxEventId());
   }
 
   private static String text(JsonNode node, String field) {
@@ -137,10 +128,6 @@ public class NotificationOutboxHandler implements OutboxEventHandler {
     if (value == null || value.isNull()) {
       return null;
     }
-    try {
-      return UUID.fromString(value.asString());
-    } catch (IllegalArgumentException e) {
-      return null;
-    }
+    return UUID.fromString(value.asString());
   }
 }

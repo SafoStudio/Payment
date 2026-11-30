@@ -3,10 +3,8 @@ package com.safostudio.payment.ledger.outbox.repository;
 import com.safostudio.payment.ledger.outbox.domain.OutboxEvent;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
-import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,9 +17,9 @@ public interface OutboxEventRepository extends CrudRepository<OutboxEvent, UUID>
       SELECT * FROM outbox_events
       WHERE status IN ('PENDING', 'FAILED')
         AND next_attempt_at <= now()
-      ORDER BY next_attempt_at ASC, created_at ASC
-      LIMIT :limit
+      ORDER BY next_attempt_at, created_at, id
+      LIMIT 1
       FOR UPDATE SKIP LOCKED
       """)
-  List<OutboxEvent> findDispatchable(@Param("limit") int limit);
+  Optional<OutboxEvent> claimNext();
 }
