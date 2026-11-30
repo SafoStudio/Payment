@@ -1,0 +1,135 @@
+<section class="ui-section">
+  <header class="ui-section-header">
+    <h2 class="ui-section-title">Capabilities</h2>
+    @if (canManage()) {
+      <button type="button" class="ui-button" (click)="openCapabilityForm()">
+        {{ capFormOpen() && !editingCapabilityId() ? 'Cancel' : 'Add capability' }}
+      </button>
+    }
+  </header>
+
+  @if (actionError(); as error) {
+    <p class="ui-error" role="alert">{{ error }}</p>
+  }
+
+  @if (capFormOpen() && canManage()) {
+    <form class="ui-panel ui-form" (submit)="$event.preventDefault(); saveCapability()">
+      <h3 class="ui-section-title">
+        {{ editingCapabilityId() ? 'Edit capability' : 'New capability' }}
+      </h3>
+      <div class="ui-grid">
+        <label class="ui-field">
+          <span class="ui-summary__label">Method</span>
+          <select class="ui-control" (change)="capMethod.set($any($event.target).value)">
+            @for (m of methodOptions; track m) {
+              <option [value]="m" [selected]="capMethod() === m">{{ m }}</option>
+            }
+          </select>
+        </label>
+        <label class="ui-field">
+          <span class="ui-summary__label">Currency</span>
+          <input
+            class="ui-control"
+            type="text"
+            maxlength="3"
+            [value]="capCurrency()"
+            (input)="capCurrency.set($any($event.target).value)"
+            required
+          />
+        </label>
+        <label class="ui-field">
+          <span class="ui-summary__label">Min amount</span>
+          <input
+            class="ui-control"
+            type="text"
+            [value]="capMin()"
+            (input)="capMin.set($any($event.target).value)"
+            required
+          />
+        </label>
+        <label class="ui-field">
+          <span class="ui-summary__label">Max amount</span>
+          <input
+            class="ui-control"
+            type="text"
+            [value]="capMax()"
+            (input)="capMax.set($any($event.target).value)"
+            required
+          />
+        </label>
+        <label class="ui-field ui-field--checkbox">
+          <input
+            type="checkbox"
+            [checked]="capEnabled()"
+            (change)="capEnabled.set($any($event.target).checked)"
+          />
+          <span class="ui-summary__label">Enabled</span>
+        </label>
+      </div>
+      <div class="ui-actions">
+        <button type="submit" class="ui-button" [disabled]="actionBusy()">
+          {{ actionBusy() ? 'Saving…' : 'Save' }}
+        </button>
+        <button
+          type="button"
+          class="ui-button ui-button--secondary"
+          (click)="closeCapabilityForm()"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (capabilities().length === 0) {
+    <p class="ui-state">No capabilities configured.</p>
+  } @else {
+    <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Provider capabilities">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">Method</th>
+            <th scope="col">Currency</th>
+            <th scope="col">Min</th>
+            <th scope="col">Max</th>
+            <th scope="col">Enabled</th>
+            <th scope="col">Updated</th>
+            @if (canManage()) {
+              <th scope="col"></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of capabilities(); track c.id) {
+            <tr>
+              <td>{{ c.method }}</td>
+              <td>{{ c.currency }}</td>
+              <td>{{ c.minAmount }}</td>
+              <td>{{ c.maxAmount }}</td>
+              <td>{{ c.enabled ? 'yes' : 'no' }}</td>
+              <td>{{ formatDate(c.updatedAt) }}</td>
+              @if (canManage()) {
+                <td class="ui-cell--actions">
+                  <button
+                    type="button"
+                    class="ui-button ui-button--secondary"
+                    (click)="openCapabilityForm(c)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="ui-button ui-button--danger"
+                    (click)="removeCapability(c)"
+                  >
+                    Remove
+                  </button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

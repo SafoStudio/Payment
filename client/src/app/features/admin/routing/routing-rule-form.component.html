@@ -1,0 +1,104 @@
+<form class="ui-panel ui-form" (submit)="$event.preventDefault(); save()">
+  <h2>{{ rule() ? 'Edit rule' : 'Create rule' }}</h2>
+  <div class="ui-grid">
+    @if (!rule()) {
+      <label class="ui-field">
+        Method
+        <select class="ui-control" (change)="method.set($any($event.target).value)">
+          @for (option of methods; track option.value) {
+            <option [value]="option.value" [selected]="method() === option.value">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="ui-field">
+        Currency
+        <input
+          class="ui-control"
+          maxlength="3"
+          minlength="3"
+          required
+          [value]="currency()"
+          (input)="currency.set($any($event.target).value)"
+        />
+      </label>
+      <label class="ui-field">
+        Provider
+        <select
+          class="ui-control"
+          required
+          [disabled]="loading()"
+          (change)="providerId.set($any($event.target).value)"
+        >
+          @if (!providers().length) {
+            <option value="" [selected]="providerId() === ''">
+              {{ loading() ? 'Loading…' : 'No providers available' }}
+            </option>
+          }
+          @for (provider of providers(); track provider.value) {
+            <option [value]="provider.value" [selected]="providerId() === provider.value">
+              {{ provider.label }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+    <label class="ui-field">
+      Priority
+      <input
+        class="ui-control"
+        type="number"
+        min="0"
+        required
+        [value]="priority()"
+        (input)="priority.set($any($event.target).value)"
+      />
+    </label>
+    <label class="ui-field">
+      Weight
+      <input
+        class="ui-control"
+        type="number"
+        min="1"
+        required
+        [value]="weight()"
+        (input)="weight.set($any($event.target).value)"
+      />
+    </label>
+    @if (rule()) {
+      <label class="ui-field">
+        Enabled
+        <select class="ui-control" (change)="enabled.set($any($event.target).value === 'true')">
+          <option value="true" [selected]="(enabled() ? 'true' : 'false') === 'true'">
+            Enabled
+          </option>
+          <option value="false" [selected]="(enabled() ? 'true' : 'false') === 'false'">
+            Disabled
+          </option>
+        </select>
+      </label>
+    }
+  </div>
+  @if (error(); as message) {
+    <p class="ui-error" role="alert">{{ message }}</p>
+    @if (!rule() && !providers().length) {
+      <button class="ui-button ui-button--secondary" type="button" (click)="loadProviders()">
+        Retry providers
+      </button>
+    }
+  }
+  <div class="ui-actions">
+    <button class="ui-button" type="submit" [disabled]="saving() || (!rule() && !providerId())">
+      {{ saving() ? 'Saving…' : rule() ? 'Save' : 'Create' }}
+    </button>
+    <button
+      class="ui-button ui-button--secondary"
+      type="button"
+      [disabled]="saving()"
+      (click)="cancelled.emit()"
+    >
+      Cancel
+    </button>
+  </div>
+</form>

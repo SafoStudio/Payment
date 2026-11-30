@@ -1,364 +1,165 @@
-<section class="provider-detail">
-  <header class="provider-detail__header">
-    <a class="provider-detail__back" routerLink="/providers">← Providers</a>
-    <h1 class="provider-detail__title">
+<section class="workspace">
+  <header class="workspace__header workspace__header--detail">
+    <a class="ui-button ui-button--secondary" routerLink="/providers">← Providers</a>
+    <h1 class="workspace__title">
       @if (provider(); as p) {
-      {{ p.name }}
+        {{ p.name }}
       } @else {
-      Provider
+        Provider
       }
     </h1>
   </header>
 
   @if (loading()) {
-  <p class="provider-detail__loading">Loading…</p>
+    <p class="ui-state" role="status">Loading…</p>
   } @else if (error(); as err) {
-  <div class="provider-detail__error-block">
-    <p class="provider-detail__error">{{ err.message }}</p>
-    <button type="button" class="provider-detail__action" (click)="load()">Retry</button>
-  </div>
+    <div class="ui-alert" role="alert">
+      <p>{{ err.message }}</p>
+      <button type="button" class="ui-button" (click)="load()">Retry</button>
+    </div>
   } @else if (provider(); as p) {
-  <div class="provider-detail__summary">
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Code</span>
-      <span class="provider-detail__value provider-detail__mono">{{ p.code }}</span>
+    <div class="ui-panel ui-summary">
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Code</span>
+        <span class="ui-mono">{{ p.code }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Status</span>
+        <span class="status" [class]="statusClass(p.status)">{{ p.status }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Type</span>
+        <span>{{ p.type }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Adapter</span>
+        <span class="ui-mono">{{ p.adapterKey }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Credentials</span>
+        <span>{{ p.hasCredentials ? 'configured' : 'none' }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Last checked</span>
+        <span>{{ p.lastCheckedAt ? formatDate(p.lastCheckedAt) : '—' }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Created</span>
+        <span>{{ formatDate(p.createdAt) }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Updated</span>
+        <span>{{ formatDate(p.updatedAt) }}</span>
+      </div>
     </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Status</span>
-      <span [class]="'status ' + statusClass(p.status)">{{ p.status }}</span>
-    </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Type</span>
-      <span class="provider-detail__value">{{ p.type }}</span>
-    </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Adapter</span>
-      <span class="provider-detail__value provider-detail__mono">{{ p.adapterKey }}</span>
-    </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Credentials</span>
-      <span class="provider-detail__value">{{ p.hasCredentials ? 'configured' : 'none' }}</span>
-    </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Last checked</span>
-      <span class="provider-detail__value">{{ p.lastCheckedAt ? formatDate(p.lastCheckedAt) : '—' }}</span>
-    </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Created</span>
-      <span class="provider-detail__value">{{ formatDate(p.createdAt) }}</span>
-    </div>
-    <div class="provider-detail__summary-cell">
-      <span class="provider-detail__label">Updated</span>
-      <span class="provider-detail__value">{{ formatDate(p.updatedAt) }}</span>
-    </div>
-    <div class="provider-detail__summary-cell provider-detail__summary-cell--wide">
-      <span class="provider-detail__label">Config</span>
-      <span class="provider-detail__value provider-detail__mono">{{ p.config ?? '—' }}</span>
-    </div>
-  </div>
 
-  @if (canManage()) {
-  <div class="provider-detail__actions">
-    <button type="button" class="provider-detail__action" (click)="toggleEdit()" [disabled]="actionBusy()">
-      {{ editOpen() ? 'Cancel edit' : 'Edit' }}
-    </button>
-    @if (p.status !== 'ACTIVE') {
-    <button type="button" class="provider-detail__action" (click)="activate()" [disabled]="actionBusy()">Activate</button>
-    }
-    @if (p.status !== 'DEGRADED') {
-    <button type="button" class="provider-detail__action" (click)="degrade()" [disabled]="actionBusy()">Degrade</button>
-    }
-    @if (p.status !== 'DISABLED') {
-    <button type="button" class="provider-detail__action" (click)="disable()" [disabled]="actionBusy()">Disable</button>
-    }
-    <button type="button" class="provider-detail__action" (click)="markChecked()" [disabled]="actionBusy()">
-      Mark checked
-    </button>
-    <button
-      type="button"
-      class="provider-detail__action provider-detail__action--danger"
-      (click)="deleteProvider()"
-      [disabled]="actionBusy()"
-    >
-      Delete
-    </button>
-  </div>
-  }
-
-  @if (actionError(); as err) {
-  <p class="provider-detail__error">{{ err }}</p>
-  }
-
-  @if (editOpen()) {
-  <form class="provider-detail__form" (submit)="$event.preventDefault(); saveEdit()">
-    <h2 class="provider-detail__section-title">Edit provider</h2>
-    <div class="provider-detail__form-row">
-      <label class="provider-detail__field">
-        <span class="provider-detail__label">Name</span>
-        <input
-          class="provider-detail__input"
-          type="text"
-          [value]="editName()"
-          (input)="onEditNameInput($any($event.target).value)"
-          required
-        />
-      </label>
-      <label class="provider-detail__field">
-        <span class="provider-detail__label">Adapter</span>
-        <select
-          class="provider-detail__input"
-          [value]="editAdapterKey()"
-          (change)="onEditAdapterChange($any($event.target).value)"
+    @if (canManage()) {
+      <div class="ui-actions">
+        <button type="button" class="ui-button" (click)="toggleEdit()" [disabled]="actionBusy()">
+          {{ editOpen() ? 'Cancel edit' : 'Edit' }}
+        </button>
+        @if (p.status !== 'ACTIVE') {
+          <button
+            type="button"
+            class="ui-button"
+            (click)="setStatus('ACTIVE')"
+            [disabled]="actionBusy()"
+          >
+            Activate
+          </button>
+        }
+        @if (p.status !== 'DEGRADED') {
+          <button
+            type="button"
+            class="ui-button"
+            (click)="setStatus('DEGRADED')"
+            [disabled]="actionBusy()"
+          >
+            Degrade
+          </button>
+        }
+        @if (p.status !== 'DISABLED') {
+          <button
+            type="button"
+            class="ui-button"
+            (click)="setStatus('DISABLED')"
+            [disabled]="actionBusy()"
+          >
+            Disable
+          </button>
+        }
+        <button type="button" class="ui-button" (click)="markChecked()" [disabled]="actionBusy()">
+          Mark checked
+        </button>
+        <button
+          type="button"
+          class="ui-button ui-button--danger"
+          (click)="deleteProvider()"
+          [disabled]="actionBusy()"
         >
-          @for (a of adapterOptions; track a) {
-          <option [value]="a">{{ a }}</option>
-          }
-        </select>
-      </label>
-      <label class="provider-detail__field">
-        <span class="provider-detail__label">Type</span>
-        <select
-          class="provider-detail__input"
-          [value]="editType()"
-          (change)="onEditTypeChange($any($event.target).value)"
-        >
-          @for (t of typeOptions; track t) {
-          <option [value]="t">{{ t }}</option>
-          }
-        </select>
-      </label>
-    </div>
-    <label class="provider-detail__field">
-      <span class="provider-detail__label">Config (JSON)</span>
-      <textarea
-        class="provider-detail__input provider-detail__textarea"
-        [value]="editConfig()"
-        (input)="onEditConfigInput($any($event.target).value)"
-        rows="3"
-      ></textarea>
-    </label>
-    <div class="provider-detail__form-actions">
-      <button type="submit" class="provider-detail__action" [disabled]="actionBusy()">
-        {{ actionBusy() ? 'Saving…' : 'Save' }}
-      </button>
-      <button type="button" class="provider-detail__action provider-detail__action--ghost" (click)="toggleEdit()">
-        Cancel
-      </button>
-    </div>
-  </form>
-  }
-
-  <section class="provider-detail__section">
-    <header class="provider-detail__section-header">
-      <h2 class="provider-detail__section-title">Capabilities</h2>
-      @if (canManage()) {
-      <button type="button" class="provider-detail__action" (click)="openCapabilityForm()">
-        {{ capFormOpen() && !editingCapabilityId() ? 'Cancel' : 'Add capability' }}
-      </button>
-      }
-    </header>
-
-    @if (capFormOpen() && canManage()) {
-    <form class="provider-detail__form" (submit)="$event.preventDefault(); saveCapability()">
-      <h3 class="provider-detail__section-subtitle">
-        {{ editingCapabilityId() ? 'Edit capability' : 'New capability' }}
-      </h3>
-      <div class="provider-detail__form-row">
-        <label class="provider-detail__field">
-          <span class="provider-detail__label">Method</span>
-          <select class="provider-detail__input" [value]="capMethod()" (change)="onCapMethodChange($any($event.target).value)">
-            @for (m of methodOptions; track m) {
-            <option [value]="m">{{ m }}</option>
-            }
-          </select>
-        </label>
-        <label class="provider-detail__field">
-          <span class="provider-detail__label">Currency</span>
-          <input
-            class="provider-detail__input"
-            type="text"
-            maxlength="3"
-            [value]="capCurrency()"
-            (input)="onCapCurrencyInput($any($event.target).value)"
-            required
-          />
-        </label>
-        <label class="provider-detail__field">
-          <span class="provider-detail__label">Min amount</span>
-          <input
-            class="provider-detail__input"
-            type="text"
-            [value]="capMin()"
-            (input)="onCapMinInput($any($event.target).value)"
-            required
-          />
-        </label>
-        <label class="provider-detail__field">
-          <span class="provider-detail__label">Max amount</span>
-          <input
-            class="provider-detail__input"
-            type="text"
-            [value]="capMax()"
-            (input)="onCapMaxInput($any($event.target).value)"
-            required
-          />
-        </label>
-        <label class="provider-detail__field provider-detail__field--check">
-          <input
-            type="checkbox"
-            [checked]="capEnabled()"
-            (change)="onCapEnabledChange($any($event.target).checked)"
-          />
-          <span class="provider-detail__label">Enabled</span>
-        </label>
-      </div>
-      <div class="provider-detail__form-actions">
-        <button type="submit" class="provider-detail__action" [disabled]="actionBusy()">
-          {{ actionBusy() ? 'Saving…' : 'Save' }}
-        </button>
-        <button type="button" class="provider-detail__action provider-detail__action--ghost" (click)="closeCapabilityForm()">
-          Cancel
+          Delete
         </button>
       </div>
-    </form>
     }
 
-    @if (p.capabilities.length === 0) {
-    <p class="provider-detail__empty">No capabilities configured.</p>
-    } @else {
-    <div class="provider-detail__table-wrap">
-      <table class="provider-detail__table">
-        <thead>
-        <tr>
-          <th>Method</th>
-          <th>Currency</th>
-          <th>Min</th>
-          <th>Max</th>
-          <th>Enabled</th>
-          <th>Updated</th>
-          @if (canManage()) {
-          <th></th>
-          }
-        </tr>
-        </thead>
-        <tbody>
-        @for (c of p.capabilities; track c.id) {
-        <tr>
-          <td>{{ c.method }}</td>
-          <td>{{ c.currency }}</td>
-          <td>{{ c.minAmount }}</td>
-          <td>{{ c.maxAmount }}</td>
-          <td>{{ c.enabled ? 'yes' : 'no' }}</td>
-          <td>{{ formatDate(c.updatedAt) }}</td>
-          @if (canManage()) {
-          <td class="provider-detail__row-actions">
-            <button type="button" class="provider-detail__link-button" (click)="openCapabilityForm(c)">Edit</button>
-            <button type="button" class="provider-detail__link-button provider-detail__link-button--danger" (click)="removeCapability(c)">Remove</button>
-          </td>
-          }
-        </tr>
-        }
-        </tbody>
-      </table>
-    </div>
-    }
-  </section>
-
-  @if (canManage()) {
-  <section class="provider-detail__section">
-    <header class="provider-detail__section-header">
-      <h2 class="provider-detail__section-title">Credentials</h2>
-    </header>
-
-    @if (credentials().length === 0) {
-    <p class="provider-detail__empty">No credentials configured.</p>
-    } @else {
-    <div class="provider-detail__table-wrap">
-      <table class="provider-detail__table">
-        <thead>
-        <tr>
-          <th>Key</th>
-          <th>Created</th>
-          <th>Rotated</th>
-          <th></th>
-        </tr>
-        </thead>
-        <tbody>
-        @for (c of credentials(); track c.id) {
-        <tr>
-          <td class="provider-detail__mono">{{ c.credentialKey }}</td>
-          <td>{{ formatDate(c.createdAt) }}</td>
-          <td>{{ c.rotatedAt ? formatDate(c.rotatedAt) : '—' }}</td>
-          <td class="provider-detail__row-actions">
-            <button type="button" class="provider-detail__link-button" (click)="startRotate(c.credentialKey)">
-              Rotate
-            </button>
-          </td>
-        </tr>
-        @if (rotatingKey() === c.credentialKey) {
-        <tr>
-          <td colspan="4">
-            <form class="provider-detail__rotate-form" (submit)="$event.preventDefault(); rotateCredential()">
-              <label class="provider-detail__field">
-                <span class="provider-detail__label">New value for {{ c.credentialKey }}</span>
-                <input
-                  class="provider-detail__input"
-                  type="password"
-                  [value]="rotateValue()"
-                  (input)="onRotateValueInput($any($event.target).value)"
-                  required
-                />
-              </label>
-              <div class="provider-detail__form-actions">
-                <button type="submit" class="provider-detail__action" [disabled]="actionBusy()">
-                  {{ actionBusy() ? 'Rotating…' : 'Rotate' }}
-                </button>
-                <button type="button" class="provider-detail__action provider-detail__action--ghost" (click)="cancelRotate()">
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </td>
-        </tr>
-        }
-        }
-        </tbody>
-      </table>
-    </div>
+    @if (actionError(); as err) {
+      <p class="ui-error" role="alert">{{ err }}</p>
     }
 
-    <form class="provider-detail__form" (submit)="$event.preventDefault(); setCredential()">
-      <h3 class="provider-detail__section-subtitle">Add credential</h3>
-      <div class="provider-detail__form-row">
-        <label class="provider-detail__field">
-          <span class="provider-detail__label">Key</span>
-          <input
-            class="provider-detail__input"
-            type="text"
-            [value]="newCredentialKey()"
-            (input)="onNewCredentialKeyInput($any($event.target).value)"
-            placeholder="api_key"
-            required
-          />
+    @if (editOpen()) {
+      <form class="ui-panel ui-form" (submit)="$event.preventDefault(); saveEdit()">
+        <h2 class="ui-section-title">Edit provider</h2>
+        <div class="ui-grid">
+          <label class="ui-field">
+            <span class="ui-summary__label">Name</span>
+            <input
+              class="ui-control"
+              type="text"
+              [value]="editName()"
+              (input)="editName.set($any($event.target).value)"
+              required
+            />
+          </label>
+          <label class="ui-field">
+            <span class="ui-summary__label">Type</span>
+            <select class="ui-control" (change)="editType.set($any($event.target).value)">
+              @for (t of typeOptions; track t) {
+                <option [value]="t" [selected]="editType() === t">{{ t }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <label class="ui-field">
+          <span class="ui-summary__label">Config (JSON)</span>
+          <textarea
+            class="ui-control"
+            [value]="editConfig()"
+            (input)="editConfig.set($any($event.target).value)"
+            rows="3"
+          ></textarea>
         </label>
-        <label class="provider-detail__field">
-          <span class="provider-detail__label">Value</span>
-          <input
-            class="provider-detail__input"
-            type="password"
-            [value]="newCredentialValue()"
-            (input)="onNewCredentialValueInput($any($event.target).value)"
-            required
-          />
-        </label>
-      </div>
-      <div class="provider-detail__form-actions">
-        <button type="submit" class="provider-detail__action" [disabled]="actionBusy()">
-          {{ actionBusy() ? 'Saving…' : 'Add' }}
-        </button>
-      </div>
-    </form>
-  </section>
-  }
+        <div class="ui-actions">
+          <button type="submit" class="ui-button" [disabled]="actionBusy()">
+            {{ actionBusy() ? 'Saving…' : 'Save' }}
+          </button>
+          <button type="button" class="ui-button ui-button--secondary" (click)="toggleEdit()">
+            Cancel
+          </button>
+        </div>
+      </form>
+    }
+
+    <app-provider-capabilities
+      [providerId]="p.id"
+      [capabilities]="p.capabilities"
+      [canManage]="canManage()"
+      (changed)="reloadProvider()"
+    ></app-provider-capabilities>
+    @if (canManage()) {
+      <app-provider-credentials
+        [providerId]="p.id"
+        (changed)="reloadProvider()"
+      ></app-provider-credentials>
+    }
   }
 </section>

@@ -1,3 +1,7 @@
+query ProviderAdapterKeys {
+  providerAdapterKeys
+}
+
 query Providers($status: ProviderStatus, $type: ProviderType, $limit: Int, $after: String) {
   providers(status: $status, type: $type, limit: $limit, after: $after) {
     items {
