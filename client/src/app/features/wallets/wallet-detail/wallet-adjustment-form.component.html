@@ -1,0 +1,53 @@
+<form class="ui-panel ui-form" (submit)="$event.preventDefault(); submitAdjust()">
+  <h2 class="ui-section-title">Adjust balance</h2>
+  <p class="ui-muted">Positive amount credits, negative debits. Reason is required.</p>
+  <div class="ui-grid">
+    <label class="ui-field">
+      <span class="ui-label">Amount ({{ currency() }})</span>
+      <input
+        class="ui-control"
+        type="text"
+        inputmode="decimal"
+        [value]="adjustAmount()"
+        #amount
+        (input)="adjustAmount.set(amount.value)"
+        [disabled]="adjustBusy()"
+        placeholder="100.00 or -100.00"
+        autocomplete="off"
+      />
+    </label>
+    <label class="ui-field">
+      <span class="ui-label">Reason</span>
+      <input
+        class="ui-control"
+        type="text"
+        [value]="adjustReason()"
+        #reason
+        (input)="adjustReason.set(reason.value)"
+        [disabled]="adjustBusy()"
+        placeholder="Compensation, correction, ..."
+        autocomplete="off"
+      />
+    </label>
+  </div>
+  <div class="ui-actions">
+    <button
+      type="submit"
+      class="ui-button"
+      [disabled]="adjustBusy() || !adjustAmount() || !adjustReason()"
+    >
+      {{ adjustBusy() ? 'Adjusting…' : 'Adjust' }}
+    </button>
+    <button
+      type="button"
+      class="ui-button ui-button--secondary"
+      (click)="cancelled.emit()"
+      [disabled]="adjustBusy()"
+    >
+      Cancel
+    </button>
+  </div>
+  @if (adjustError(); as ae) {
+    <p class="ui-error" role="alert">{{ ae }}</p>
+  }
+</form>

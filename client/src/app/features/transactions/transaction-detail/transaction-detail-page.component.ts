@@ -28,7 +28,6 @@ type FeeRow = NonNullable<TransactionFeesQuery['feesByTransaction']>[number];
   standalone: true,
   imports: [RouterLink],
   templateUrl: './transaction-detail-page.component.html',
-  styleUrl: './transaction-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionDetailPageComponent implements OnInit {
@@ -48,9 +47,7 @@ export class TransactionDetailPageComponent implements OnInit {
   readonly loading = this._loading.asReadonly();
   readonly error = this._error.asReadonly();
 
-  readonly canReadAllWallets = computed(() =>
-    this.auth.hasAnyPermission(['wallet:read:all']),
-  );
+  readonly canReadAllWallets = computed(() => this.auth.hasAnyPermission(['wallet:read:all']));
 
   protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;

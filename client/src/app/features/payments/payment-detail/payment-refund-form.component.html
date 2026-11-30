@@ -1,0 +1,45 @@
+<form class="ui-panel ui-form" (submit)="$event.preventDefault(); submit()">
+  <h2>Create refund</h2>
+  <div class="ui-grid">
+    <label class="ui-field">
+      Amount ({{ payment().currency }})
+      <input
+        class="ui-control"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        required
+        [value]="amount()"
+        [disabled]="submitting()"
+        (input)="amount.set($any($event.target).value)"
+      />
+    </label>
+    <label class="ui-field">
+      Reason (optional)
+      <textarea
+        class="ui-control"
+        maxlength="500"
+        rows="2"
+        [value]="reason()"
+        [disabled]="submitting()"
+        (input)="reason.set($any($event.target).value)"
+      ></textarea>
+    </label>
+  </div>
+  @if (error(); as message) {
+    <p class="ui-error" role="alert">{{ message }}</p>
+  }
+  <div class="ui-actions">
+    <button class="ui-button" type="submit" [disabled]="submitting() || !amount()">
+      {{ submitting() ? 'Submitting…' : 'Submit refund' }}
+    </button>
+    <button
+      class="ui-button ui-button--secondary"
+      type="button"
+      [disabled]="submitting()"
+      (click)="cancelled.emit()"
+    >
+      Cancel
+    </button>
+  </div>
+</form>

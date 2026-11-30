@@ -1,104 +1,96 @@
-<section class="payments">
-  <header class="payments__header">
-    <h1 class="payments__title">Payments</h1>
-    <div class="payments__controls">
-      <label class="payments__filter">
-        <span class="payments__filter-label">Status</span>
-        <select
-          class="payments__filter-select"
-          [value]="status()"
-          (change)="onStatusChange($any($event.target).value)"
-        >
+<section class="workspace">
+  <header class="workspace__header">
+    <h1 class="workspace__title">Payments</h1>
+    <div class="ui-filters">
+      <label class="ui-field">
+        <span class="ui-label">Status</span>
+        <select class="ui-control" (change)="onStatusChange($any($event.target).value)">
           @for (opt of statusOptions; track opt.value) {
-          <option [value]="opt.value">{{ opt.label }}</option>
+            <option [value]="opt.value" [selected]="status() === opt.value">{{ opt.label }}</option>
           }
         </select>
       </label>
       <button
         type="button"
-        class="payments__refresh"
-        (click)="reload()"
-        [disabled]="loading()"
+        class="ui-button ui-button--secondary"
+        (click)="page.reload()"
+        [disabled]="page.loading()"
       >
-        {{ loading() ? 'Loading…' : 'Refresh' }}
+        {{ page.loading() ? 'Loading…' : 'Refresh' }}
       </button>
     </div>
   </header>
 
-  @if (error(); as err) {
-  <div class="payments__error" role="alert">
-    <p>{{ err.message }}</p>
-    <button type="button" class="payments__retry" (click)="reload()">
-      Try again
-    </button>
-  </div>
-  } @else if (loading()) {
-  <div class="payments__loading">
-    Loading payments…
-  </div>
-  } @else if (isEmpty()) {
-  <div class="payments__empty">
-    <p>No payments found.</p>
-  </div>
+  @if (page.error(); as err) {
+    <div class="ui-alert" role="alert">
+      <p>{{ err.message }}</p>
+      <button type="button" class="ui-button ui-button--secondary" (click)="page.reload()">
+        Try again
+      </button>
+    </div>
+  } @else if (page.loading()) {
+    <div class="ui-state" role="status">Loading payments…</div>
+  } @else if (page.items().length === 0) {
+    <div class="ui-state">
+      <p>No payments found.</p>
+    </div>
   } @else {
-  <div class="payments__table-wrap">
-    <table class="payments__table">
-      <thead>
-      <tr>
-        <th scope="col">Created</th>
-        <th scope="col" class="payments__cell--right">Amount</th>
-        <th scope="col">Method</th>
-        <th scope="col">Type</th>
-        <th scope="col">Status</th>
-        <th scope="col">Description</th>
-        <th scope="col" class="payments__cell--chevron" aria-label="Open"></th>
-      </tr>
-      </thead>
-      <tbody>
-      @for (payment of items(); track payment.id) {
-      <tr class="payments__row">
-        <td class="payments__created">
-          <a
-            class="payments__link"
-            [routerLink]="['/payments', payment.id]"
-          >
-            {{ formatDate(payment.createdAt) }}
-          </a>
-        </td>
-        <td class="payments__cell--right">
-          {{ formatAmount(payment.amount, payment.currency) }}
-        </td>
-        <td>{{ payment.method }}</td>
-        <td>{{ payment.type }}</td>
-        <td>
-                <span
-                  class="payments__status"
-                  [class]="statusClass(payment.status)"
-                >
+    <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Payments">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">Created</th>
+            <th scope="col" class="ui-cell--numeric">Amount</th>
+            <th scope="col">Method</th>
+            <th scope="col">Type</th>
+            <th scope="col">Status</th>
+            <th scope="col">Description</th>
+            <th scope="col" class="ui-cell--chevron" aria-label="Open"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (payment of page.items(); track payment.id) {
+            <tr class="ui-clickable-row">
+              <td>
+                <a class="ui-row-link" [routerLink]="['/payments', payment.id]">
+                  {{ formatDate(payment.createdAt) }}
+                </a>
+              </td>
+              <td class="ui-cell--numeric">
+                {{ formatAmount(payment.amount, payment.currency) }}
+              </td>
+              <td>{{ payment.method }}</td>
+              <td>{{ payment.type }}</td>
+              <td>
+                <span class="status" [class]="statusClass(payment.status)">
                   {{ payment.status }}
                 </span>
-        </td>
-        <td class="payments__description" [title]="payment.description ?? ''">
-          {{ payment.description || '—' }}
-        </td>
-        <td class="payments__cell--chevron">›</td>
-      </tr>
-      }
-      </tbody>
-    </table>
-  </div>
+              </td>
+              <td class="ui-cell--truncate" [title]="payment.description ?? ''">
+                {{ payment.description || '—' }}
+              </td>
+              <td class="ui-cell--chevron">›</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
 
-  @if (hasMore()) {
-  <div class="payments__more">
-    <button
-      type="button"
-      class="payments__load-more"
-      (click)="loadMore()"
-      [disabled]="loadingMore()"
-    >
-      {{ loadingMore() ? 'Loading…' : 'Load more' }}
-    </button>
-  </div>
-  }
+    @if (page.paginationError(); as err) {
+      <p class="ui-error" role="alert">{{ err.message }}</p>
+    }
+
+    @if (page.hasMore()) {
+      <div class="ui-more">
+        <button
+          type="button"
+          class="ui-button ui-button--secondary"
+          (click)="page.loadMore()"
+          [disabled]="page.loadingMore()"
+        >
+          {{ page.loadingMore() ? 'Loading…' : 'Load more' }}
+        </button>
+      </div>
+    }
   }
 </section>

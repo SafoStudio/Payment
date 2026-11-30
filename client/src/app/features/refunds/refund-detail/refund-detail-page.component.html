@@ -1,132 +1,114 @@
-<section class="refund-detail">
-  <header class="refund-detail__header">
-    <button
-      type="button"
-      class="refund-detail__back"
-      (click)="back()"
-    >
+<section class="workspace">
+  <header class="workspace__header workspace__header--detail">
+    <button type="button" class="ui-button ui-button--secondary" (click)="back()">
       ‹ Back to refunds
     </button>
-    <h1 class="refund-detail__title">Refund</h1>
+    <h1 class="workspace__title">Refund</h1>
   </header>
 
   @if (error(); as err) {
-  <div class="refund-detail__error" role="alert">
-    <p>{{ err.message }}</p>
-    <button type="button" class="refund-detail__retry" (click)="load()">
-      Try again
-    </button>
-  </div>
+    <div class="ui-alert" role="alert">
+      <p>{{ err.message }}</p>
+      <button type="button" class="ui-button ui-button--secondary" (click)="load()">
+        Try again
+      </button>
+    </div>
   } @else if (loading()) {
-  <div class="refund-detail__loading">Loading refund…</div>
+    <div class="ui-state" role="status">Loading refund…</div>
   } @else if (refund(); as r) {
-  <div class="refund-detail__summary">
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Amount</span>
-      <span class="refund-detail__amount">
+    <div class="ui-panel ui-summary">
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Amount</span>
+        <span class="ui-summary__amount">
           {{ formatAmount(r.amount, r.currency) }}
         </span>
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Status</span>
-      <span class="refund-detail__status" [class]="statusClass(r.status)">
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Status</span>
+        <span class="status" [class]="statusClass(r.status)">
           {{ r.status }}
         </span>
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Currency</span>
-      <span class="refund-detail__value">{{ r.currency }}</span>
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Created</span>
-      <span class="refund-detail__value">{{ formatDate(r.createdAt) }}</span>
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Updated</span>
-      <span class="refund-detail__value">{{ formatDate(r.updatedAt) }}</span>
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Payment</span>
-      <a class="refund-detail__link" [routerLink]="['/payments', r.paymentId]">
-        {{ r.paymentId }}
-      </a>
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Provider</span>
-      @if (r.providerId) {
-      <a class="refund-detail__link" [routerLink]="['/providers', r.providerId]">
-        {{ r.providerId }}
-      </a>
-      } @else {
-      <span class="refund-detail__value refund-detail__muted">—</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Currency</span>
+        <span>{{ r.currency }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Created</span>
+        <span>{{ formatDate(r.createdAt) }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Updated</span>
+        <span>{{ formatDate(r.updatedAt) }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Payment</span>
+        <a [routerLink]="['/payments', r.paymentId]">View payment</a>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Provider</span>
+        @if (r.providerId) {
+          <a [routerLink]="['/providers', r.providerId]">View provider</a>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Provider reference</span>
+        @if (r.providerReference) {
+          <span class="ui-mono">{{ r.providerReference }}</span>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Original transaction</span>
+        @if (r.originalTransactionId) {
+          <a [routerLink]="['/transactions', r.originalTransactionId]">View original transaction</a>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Refund transaction</span>
+        @if (r.refundTransactionId) {
+          <a [routerLink]="['/transactions', r.refundTransactionId]">View refund transaction</a>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      @if (r.failureReason) {
+        <div class="ui-summary__item">
+          <span class="ui-summary__label">Failure reason</span>
+          <span class="ui-error">{{ r.failureReason }}</span>
+        </div>
       }
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Provider reference</span>
-      @if (r.providerReference) {
-      <span class="refund-detail__mono">{{ r.providerReference }}</span>
-      } @else {
-      <span class="refund-detail__value refund-detail__muted">—</span>
-      }
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Original transaction</span>
-      @if (r.originalTransactionId) {
-      <a
-        class="refund-detail__link"
-        [routerLink]="['/transactions', r.originalTransactionId]"
-      >
-        {{ r.originalTransactionId }}
-      </a>
-      } @else {
-      <span class="refund-detail__value refund-detail__muted">—</span>
-      }
-    </div>
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Refund transaction</span>
-      @if (r.refundTransactionId) {
-      <a
-        class="refund-detail__link"
-        [routerLink]="['/transactions', r.refundTransactionId]"
-      >
-        {{ r.refundTransactionId }}
-      </a>
-      } @else {
-      <span class="refund-detail__value refund-detail__muted">—</span>
-      }
-    </div>
-    @if (r.failureReason) {
-    <div class="refund-detail__summary-cell">
-      <span class="refund-detail__label">Failure reason</span>
-      <span class="refund-detail__value refund-detail__failure">{{ r.failureReason }}</span>
-    </div>
-    }
-    <div class="refund-detail__summary-cell refund-detail__summary-cell--wide">
-      <span class="refund-detail__label">Reason</span>
-      <span class="refund-detail__value refund-detail__reason">
+      <div class="ui-summary__item ui-grid__wide">
+        <span class="ui-summary__label">Reason</span>
+        <span class="refund-detail__reason">
           @if (r.reason) {
-          {{ r.reason }}
+            {{ r.reason }}
           } @else {
-          <span class="refund-detail__muted">—</span>
+            <span class="ui-muted">—</span>
           }
         </span>
+      </div>
     </div>
-  </div>
 
-  @if (canProcessRefund()) {
-  <div class="refund-detail__actions">
-    <button
-      type="button"
-      class="refund-detail__action"
-      (click)="processRefund()"
-      [disabled]="actionBusy()"
-    >
-      {{ actionBusy() ? 'Processing…' : 'Process refund' }}
-    </button>
-    @if (actionError(); as ae) {
-    <p class="refund-detail__action-error">{{ ae }}</p>
+    @if (canProcessRefund()) {
+      <div class="ui-actions">
+        <button
+          type="button"
+          class="ui-button"
+          (click)="processRefund()"
+          [disabled]="actionBusy() || queued()"
+        >
+          {{ queued() ? 'Queued' : actionBusy() ? 'Queuing…' : 'Process refund' }}
+        </button>
+        @if (actionError(); as ae) {
+          <p class="ui-error" role="alert">{{ ae }}</p>
+        }
+      </div>
     }
-  </div>
-  }
   }
 </section>

@@ -1,0 +1,84 @@
+<section class="ui-section">
+  <header class="ui-section-header">
+    <h2 class="ui-section-title">Balance history</h2>
+    <button
+      type="button"
+      class="ui-button ui-button--secondary"
+      (click)="reload()"
+      [disabled]="page.loading()"
+    >
+      {{ page.loading() ? 'Loading…' : 'Refresh' }}
+    </button>
+  </header>
+
+  @if (page.error(); as herr) {
+    <div class="ui-alert" role="alert">
+      <p>{{ herr.message }}</p>
+      <button type="button" class="ui-button ui-button--secondary" (click)="reload()">
+        Try again
+      </button>
+    </div>
+  } @else if (page.loading()) {
+    <div class="ui-state" role="status">Loading history…</div>
+  } @else if (page.items().length === 0) {
+    <div class="ui-state">No movements yet.</div>
+  } @else {
+    <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Balance history">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">Created</th>
+            <th scope="col">Operation</th>
+            <th scope="col" class="ui-cell--numeric">Delta</th>
+            <th scope="col" class="ui-cell--numeric">Previous</th>
+            <th scope="col" class="ui-cell--numeric">New</th>
+            <th scope="col" class="ui-cell--chevron" aria-label="Transaction"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of page.items(); track row.id) {
+            <tr class="ui-clickable-row">
+              <td>
+                <a class="ui-row-link" [routerLink]="['/transactions', row.transactionId]">
+                  {{ formatDate(row.createdAt) }}
+                </a>
+              </td>
+              <td>{{ operationLabel(row.operationType) }}</td>
+              <td class="ui-cell--numeric">
+                <span class="wallet-history__delta" [class]="operationClass(row.operationType)">
+                  {{ formatDelta(row.delta, row.currency) }}
+                </span>
+              </td>
+              <td class="ui-cell--numeric ui-muted">
+                {{ formatAmount(row.previousBalance, row.currency) }}
+              </td>
+              <td class="ui-cell--numeric">
+                {{ formatAmount(row.newBalance, row.currency) }}
+              </td>
+              <td class="ui-cell--chevron">
+                <span aria-hidden="true">›</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (page.paginationError(); as err) {
+      <p class="ui-error" role="alert">{{ err.message }}</p>
+    }
+
+    @if (page.hasMore()) {
+      <div class="ui-more">
+        <button
+          type="button"
+          class="ui-button ui-button--secondary"
+          (click)="page.loadMore()"
+          [disabled]="page.loadingMore()"
+        >
+          {{ page.loadingMore() ? 'Loading…' : 'Load more' }}
+        </button>
+      </div>
+    }
+  }
+</section>

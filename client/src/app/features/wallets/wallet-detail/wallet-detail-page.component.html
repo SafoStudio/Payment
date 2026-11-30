@@ -1,233 +1,99 @@
-<section class="wallet-detail">
-  <header class="wallet-detail__header">
-    <button type="button" class="wallet-detail__back" (click)="goBack()">
-      ‹ Back to wallets
-    </button>
-    <h1 class="wallet-detail__title">Wallet</h1>
+<section class="workspace">
+  <header class="workspace__header workspace__header--detail">
+    <a class="ui-button ui-button--secondary" routerLink="/wallets"> ‹ Back to wallets </a>
+    <h1 class="workspace__title">Wallet</h1>
   </header>
 
   @if (walletError(); as err) {
-  <div class="wallet-detail__error" role="alert">
-    <p>{{ err.message }}</p>
-    <button type="button" class="wallet-detail__retry" (click)="reloadWallet()">
-      Try again
-    </button>
-  </div>
-  } @else if (walletLoading()) {
-  <div class="wallet-detail__loading">Loading wallet…</div>
-  } @else if (wallet(); as w) {
-  <div class="wallet-detail__summary">
-    <div class="wallet-detail__summary-cell">
-      <span class="wallet-detail__label">Currency</span>
-      <span class="wallet-detail__value">{{ w.currency }}</span>
-    </div>
-    <div class="wallet-detail__summary-cell">
-      <span class="wallet-detail__label">Balance</span>
-      <span class="wallet-detail__balance">
-          {{ formatAmount(w.balance, w.currency) }}
-        </span>
-    </div>
-    <div class="wallet-detail__summary-cell">
-      <span class="wallet-detail__label">Status</span>
-      <span class="wallet-detail__status" [class]="statusClass(w.status)">
-          {{ w.status }}
-        </span>
-    </div>
-    <div class="wallet-detail__summary-cell">
-      <span class="wallet-detail__label">Updated</span>
-      <span class="wallet-detail__value">{{ formatDate(w.updatedAt) }}</span>
-    </div>
-  </div>
-
-  @if (canManage() || canAdjust()) {
-  <div class="wallet-detail__actions">
-    @if (canManage()) {
-    @if (isActive()) {
-    <button
-      type="button"
-      class="wallet-detail__action wallet-detail__action--danger"
-      (click)="changeStatus('block')"
-      [disabled]="statusBusy()"
-    >
-      Block
-    </button>
-    <button
-      type="button"
-      class="wallet-detail__action wallet-detail__action--danger"
-      (click)="changeStatus('close')"
-      [disabled]="statusBusy()"
-    >
-      Close
-    </button>
-    }
-    @if (isBlocked()) {
-    <button
-      type="button"
-      class="wallet-detail__action"
-      (click)="changeStatus('unblock')"
-      [disabled]="statusBusy()"
-    >
-      Unblock
-    </button>
-    }
-    }
-    @if (canAdjust() && !isClosed()) {
-    <button
-      type="button"
-      class="wallet-detail__action wallet-detail__action--danger"
-      (click)="openAdjust()"
-    >
-      Adjust balance
-    </button>
-    }
-    @if (statusError(); as se) {
-    <p class="wallet-detail__action-error">{{ se }}</p>
-    }
-  </div>
-  }
-
-  @if (adjustOpen()) {
-  <form class="wallet-detail__adjust" (submit)="$event.preventDefault(); submitAdjust()">
-    <h3 class="wallet-detail__adjust-title">Adjust balance</h3>
-    <p class="wallet-detail__adjust-hint">
-      Positive amount credits, negative debits. Reason is required.
-    </p>
-    <div class="wallet-detail__adjust-row">
-      <label class="wallet-detail__adjust-field wallet-detail__adjust-field--grow">
-        <span class="wallet-detail__adjust-label">Amount ({{ w.currency }})</span>
-        <input
-          class="wallet-detail__adjust-input"
-          type="text"
-          inputmode="decimal"
-          [value]="adjustAmount()"
-          (input)="onAdjustAmountInput($any($event.target).value)"
-          [disabled]="adjustBusy()"
-          placeholder="100.00 or -100.00"
-          autocomplete="off"
-        />
-      </label>
-      <label class="wallet-detail__adjust-field wallet-detail__adjust-field--grow">
-        <span class="wallet-detail__adjust-label">Reason</span>
-        <input
-          class="wallet-detail__adjust-input"
-          type="text"
-          [value]="adjustReason()"
-          (input)="onAdjustReasonInput($any($event.target).value)"
-          [disabled]="adjustBusy()"
-          placeholder="Compensation, correction, ..."
-          autocomplete="off"
-        />
-      </label>
-    </div>
-    <div class="wallet-detail__adjust-actions">
-      <button
-        type="submit"
-        class="wallet-detail__adjust-submit"
-        [disabled]="adjustBusy() || !adjustAmount() || !adjustReason()"
-      >
-        {{ adjustBusy() ? 'Adjusting…' : 'Adjust' }}
-      </button>
-      <button
-        type="button"
-        class="wallet-detail__action"
-        (click)="closeAdjust()"
-        [disabled]="adjustBusy()"
-      >
-        Cancel
-      </button>
-    </div>
-    @if (adjustError(); as ae) {
-    <p class="wallet-detail__action-error">{{ ae }}</p>
-    }
-  </form>
-  }
-
-  <section class="wallet-detail__history">
-    <header class="wallet-detail__history-header">
-      <h2 class="wallet-detail__history-title">Balance history</h2>
-      <button
-        type="button"
-        class="wallet-detail__history-refresh"
-        (click)="reloadHistory()"
-        [disabled]="historyLoading()"
-      >
-        {{ historyLoading() ? 'Loading…' : 'Refresh' }}
-      </button>
-    </header>
-
-    @if (historyError(); as herr) {
-    <div class="wallet-detail__error" role="alert">
-      <p>{{ herr.message }}</p>
-      <button
-        type="button"
-        class="wallet-detail__retry"
-        (click)="reloadHistory()"
-      >
+    <div class="ui-alert" role="alert">
+      <p>{{ err.message }}</p>
+      <button type="button" class="ui-button ui-button--secondary" (click)="reloadWallet()">
         Try again
       </button>
     </div>
-    } @else if (historyLoading()) {
-    <div class="wallet-detail__loading">Loading history…</div>
-    } @else if (historyEmpty()) {
-    <div class="wallet-detail__empty">No movements yet.</div>
-    } @else {
-    <div class="wallet-detail__table-wrap">
-      <table class="wallet-detail__table">
-        <thead>
-        <tr>
-          <th scope="col">Created</th>
-          <th scope="col">Operation</th>
-          <th scope="col" class="wallet-detail__cell--right">Delta</th>
-          <th scope="col" class="wallet-detail__cell--right">Previous</th>
-          <th scope="col" class="wallet-detail__cell--right">New</th>
-          <th scope="col" class="wallet-detail__cell--chevron" aria-label="Transaction"></th>
-        </tr>
-        </thead>
-        <tbody>
-        @for (row of history(); track row.id) {
-        <tr class="wallet-detail__row">
-          <td class="wallet-detail__created">
-            <a
-              class="wallet-detail__link"
-              [routerLink]="['/transactions', row.transactionId]"
-            >
-              {{ formatDate(row.createdAt) }}
-            </a>
-          </td>
-          <td>{{ operationLabel(row.operationType) }}</td>
-          <td class="wallet-detail__cell--right">
-                    <span class="wallet-detail__delta" [class]="operationClass(row.operationType)">
-                      {{ formatDelta(row.delta, row.currency) }}
-                    </span>
-          </td>
-          <td class="wallet-detail__cell--right wallet-detail__muted">
-            {{ formatAmount(row.previousBalance, row.currency) }}
-          </td>
-          <td class="wallet-detail__cell--right">
-            {{ formatAmount(row.newBalance, row.currency) }}
-          </td>
-          <td class="wallet-detail__cell--chevron">
-            <span aria-hidden="true">›</span>
-          </td>
-        </tr>
-        }
-        </tbody>
-      </table>
+  } @else if (walletLoading()) {
+    <div class="ui-state" role="status">Loading wallet…</div>
+  } @else if (wallet(); as w) {
+    <div class="ui-panel ui-summary">
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Currency</span>
+        <span>{{ w.currency }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Balance</span>
+        <span class="ui-summary__amount">
+          {{ formatAmount(w.balance, w.currency) }}
+        </span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Status</span>
+        <span class="status" [class]="statusClass(w.status)">
+          {{ w.status }}
+        </span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Updated</span>
+        <span>{{ formatDate(w.updatedAt) }}</span>
+      </div>
     </div>
 
-    @if (historyHasMore()) {
-    <div class="wallet-detail__more">
-      <button
-        type="button"
-        class="wallet-detail__load-more"
-        (click)="loadMoreHistory()"
-        [disabled]="historyLoadingMore()"
-      >
-        {{ historyLoadingMore() ? 'Loading…' : 'Load more' }}
-      </button>
-    </div>
+    @if (canManage() || canAdjust()) {
+      <div class="ui-actions">
+        @if (canManage()) {
+          @if (w.status === 'ACTIVE') {
+            <button
+              type="button"
+              class="ui-button ui-button--danger"
+              (click)="changeStatus('block')"
+              [disabled]="statusBusy() || adjustOpen()"
+            >
+              Block
+            </button>
+            <button
+              type="button"
+              class="ui-button ui-button--danger"
+              (click)="changeStatus('close')"
+              [disabled]="statusBusy() || adjustOpen()"
+            >
+              Close
+            </button>
+          }
+          @if (w.status === 'BLOCKED') {
+            <button
+              type="button"
+              class="ui-button ui-button--secondary"
+              (click)="changeStatus('unblock')"
+              [disabled]="statusBusy() || adjustOpen()"
+            >
+              Unblock
+            </button>
+          }
+        }
+        @if (canAdjust() && w.status !== 'CLOSED') {
+          <button
+            type="button"
+            class="ui-button ui-button--danger"
+            (click)="adjustOpen.set(true)"
+            [disabled]="adjustOpen() || statusBusy()"
+          >
+            Adjust balance
+          </button>
+        }
+        @if (statusError(); as se) {
+          <p class="ui-error" role="alert">{{ se }}</p>
+        }
+      </div>
     }
+
+    @if (adjustOpen() && canAdjust() && w.status !== 'CLOSED') {
+      <app-wallet-adjustment-form
+        [walletId]="w.id"
+        [currency]="w.currency"
+        (saved)="adjustmentSaved()"
+        (cancelled)="adjustOpen.set(false)"
+      />
     }
-  </section>
+
+    <app-wallet-balance-history [walletId]="w.id" />
   }
 </section>

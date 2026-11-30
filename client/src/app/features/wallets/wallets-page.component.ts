@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  type OnInit,
-  computed,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, type OnInit, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { gqlClient } from '@core/graphql/client';
 import { WalletsDocument, type WalletsQuery } from '@core/graphql/graphql';
@@ -20,7 +14,6 @@ type WalletRow = NonNullable<WalletsQuery['wallets']>[number];
   standalone: true,
   imports: [RouterLink],
   templateUrl: './wallets-page.component.html',
-  styleUrl: './wallets-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WalletsPageComponent implements OnInit {

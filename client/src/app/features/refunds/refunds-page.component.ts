@@ -1,19 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  type OnInit,
-  computed,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, type OnInit, signal } from '@angular/core';
+import { CursorList } from '@core/graphql/cursor-list';
+import { queryFromNetwork } from '@core/graphql/request';
 import { RouterLink } from '@angular/router';
-import { gqlClient } from '@core/graphql/client';
 import {
   RefundsDocument,
   type RefundStatus,
   type RefundsQuery,
   type RefundsQueryVariables,
 } from '@core/graphql/graphql';
-import { toAppError, type AppError } from '@core/graphql/error-handler';
 import { refundStatusClass } from '@shared/utils/status';
 import { formatAmount } from '@shared/utils/money';
 import { formatDate } from '@shared/utils/date';
@@ -30,25 +24,13 @@ interface StatusOption {
   standalone: true,
   imports: [RouterLink],
   templateUrl: './refunds-page.component.html',
-  styleUrl: './refunds-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RefundsPageComponent implements OnInit {
   private readonly pageSize = 20;
 
-  private readonly _loading = signal(true);
-  private readonly _loadingMore = signal(false);
-  private readonly _error = signal<AppError | null>(null);
-  private readonly _items = signal<readonly RefundRow[]>([]);
-  private readonly _hasMore = signal(false);
-  private readonly _nextCursor = signal<string | null>(null);
   private readonly _status = signal<RefundStatus | ''>('');
 
-  readonly loading = this._loading.asReadonly();
-  readonly loadingMore = this._loadingMore.asReadonly();
-  readonly error = this._error.asReadonly();
-  readonly items = this._items.asReadonly();
-  readonly hasMore = this._hasMore.asReadonly();
   readonly status = this._status.asReadonly();
 
   readonly statusOptions: readonly StatusOption[] = [
@@ -60,80 +42,21 @@ export class RefundsPageComponent implements OnInit {
     { value: 'REJECTED', label: 'Rejected' },
   ];
 
-  readonly isEmpty = computed(
-    () =>
-      !this._loading() &&
-      !this._error() &&
-      this._items().length === 0,
-  );
+  protected readonly page = new CursorList(async (after) => {
+    const data = await queryFromNetwork(RefundsDocument, this.buildVariables(after));
+    return data.refunds;
+  });
 
   protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;
 
   ngOnInit(): void {
-    void this.reload();
-  }
-
-  async reload(): Promise<void> {
-    this._loading.set(true);
-    this._error.set(null);
-    this._items.set([]);
-    this._hasMore.set(false);
-    this._nextCursor.set(null);
-
-    try {
-      const result = await gqlClient
-        .query(RefundsDocument, this.buildVariables(null), {
-          requestPolicy: 'network-only',
-        })
-        .toPromise();
-
-      if (result.error) {
-        this._error.set(toAppError(result.error));
-      } else if (result.data?.refunds) {
-        this._items.set(result.data.refunds.items);
-        this._hasMore.set(result.data.refunds.hasMore);
-        this._nextCursor.set(result.data.refunds.nextCursor ?? null);
-      }
-    } catch (e) {
-      this._error.set(toAppError(e));
-    } finally {
-      this._loading.set(false);
-    }
-  }
-
-  async loadMore(): Promise<void> {
-    const cursor = this._nextCursor();
-    if (!cursor || this._loadingMore() || this._loading()) return;
-
-    this._loadingMore.set(true);
-    try {
-      const result = await gqlClient
-        .query(RefundsDocument, this.buildVariables(cursor), {
-          requestPolicy: 'network-only',
-        })
-        .toPromise();
-
-      if (result.error) {
-        this._error.set(toAppError(result.error));
-      } else if (result.data?.refunds) {
-        this._items.update((current) => [
-          ...current,
-          ...result.data!.refunds.items,
-        ]);
-        this._hasMore.set(result.data.refunds.hasMore);
-        this._nextCursor.set(result.data.refunds.nextCursor ?? null);
-      }
-    } catch (e) {
-      this._error.set(toAppError(e));
-    } finally {
-      this._loadingMore.set(false);
-    }
+    void this.page.reload();
   }
 
   onStatusChange(value: string): void {
     this._status.set(value as RefundStatus | '');
-    void this.reload();
+    void this.page.reload();
   }
 
   statusClass(status: RefundRow['status']): string {

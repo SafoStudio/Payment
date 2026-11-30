@@ -1,290 +1,132 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  type OnInit,
+  DestroyRef,
   computed,
   inject,
   signal,
+  type OnInit,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { gqlClient } from '@core/graphql/client';
-import {
-  CancelPaymentDocument,
-  CreateRefundDocument,
-  PaymentDetailDocument,
-  PaymentRefundsDocument,
-  ProcessPaymentDocument,
-  type CreateRefundInput,
-  type PaymentDetailQuery,
-  type PaymentRefundsQuery,
-} from '@core/graphql/graphql';
-import { toAppError, type AppError } from '@core/graphql/error-handler';
+import { exhaustMap, filter, timer } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
-import { paymentStatusClass, refundStatusClass as refundStatusCssClass } from '@shared/utils/status';
-import { formatAmount } from '@shared/utils/money';
+import { PAGE_PERMISSIONS } from '@core/auth/page-permissions';
+import { toAppError, type AppError } from '@core/graphql/error-handler';
 import { formatDate } from '@shared/utils/date';
-
-type Payment = PaymentDetailQuery['payment'];
-type RefundRow = NonNullable<PaymentRefundsQuery['refundsByPayment']>[number];
+import { formatAmount } from '@shared/utils/money';
+import { paymentStatusClass, refundStatusClass } from '@shared/utils/status';
+import { paymentDetailsApi, type PaymentDetails, type PaymentRefund } from './payment-detail.api';
+import { PaymentRefundFormComponent } from './payment-refund-form.component';
 
 @Component({
   selector: 'app-payment-detail-page',
-  standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, PaymentRefundFormComponent],
   templateUrl: './payment-detail-page.component.html',
-  styleUrl: './payment-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentDetailPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly paymentId = this.route.snapshot.paramMap.get('id') ?? '';
+  private paymentRequest = 0;
+  private refundsRequest = 0;
 
-  readonly paymentId = this.route.snapshot.paramMap.get('id') ?? '';
+  protected readonly payment = signal<PaymentDetails | null>(null);
+  protected readonly refunds = signal<readonly PaymentRefund[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<AppError | null>(null);
+  protected readonly refundsLoading = signal(true);
+  protected readonly refundsError = signal<AppError | null>(null);
+  protected readonly actionBusy = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+  protected readonly refundFormOpen = signal(false);
 
-  private readonly _payment = signal<Payment | null>(null);
-  private readonly _refunds = signal<readonly RefundRow[]>([]);
-  private readonly _loading = signal(true);
-  private readonly _error = signal<AppError | null>(null);
-
-  private readonly _actionBusy = signal(false);
-  private readonly _actionError = signal<string | null>(null);
-
-  private readonly _refundFormOpen = signal(false);
-  private readonly _refundAmount = signal('');
-  private readonly _refundReason = signal('');
-  private readonly _refundError = signal<string | null>(null);
-
-  readonly payment = this._payment.asReadonly();
-  readonly refunds = this._refunds.asReadonly();
-  readonly loading = this._loading.asReadonly();
-  readonly error = this._error.asReadonly();
-
-  readonly actionBusy = this._actionBusy.asReadonly();
-  readonly actionError = this._actionError.asReadonly();
-
-  readonly refundFormOpen = this._refundFormOpen.asReadonly();
-  readonly refundAmount = this._refundAmount.asReadonly();
-  readonly refundReason = this._refundReason.asReadonly();
-  readonly refundError = this._refundError.asReadonly();
-
-  readonly canManage = computed(() => this.auth.hasPermission('payment:manage:own'));
-  readonly canRefund = computed(() => this.auth.hasPermission('refund:create'));
-
-  readonly canProcess = computed(
-    () => this.canManage() && this._payment()?.status === 'PENDING',
+  protected readonly canCancel = computed(
+    () => this.auth.hasPermission('payment:cancel') && this.payment()?.status === 'PENDING',
   );
-  readonly canCancel = computed(() => {
-    const status = this._payment()?.status;
-    return this.canManage() && (status === 'PENDING' || status === 'PROCESSING');
-  });
-  readonly canCreateRefund = computed(
-    () => this.canRefund() && this._payment()?.status === 'SUCCEEDED',
+  protected readonly canCreateRefund = computed(
+    () => this.auth.hasPermission('refund:create') && this.payment()?.status === 'SUCCEEDED',
   );
-
-  readonly refundsEmpty = computed(
-    () => !this._loading() && !this._error() && this._refunds().length === 0,
+  protected readonly canReadRefunds = computed(() =>
+    this.auth.hasAnyPermission([...PAGE_PERMISSIONS.refunds]),
   );
-
+  protected readonly refundsEmpty = computed(() => this.refunds().length === 0);
   protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;
+  protected readonly statusClass = paymentStatusClass;
+  protected readonly refundStatusClass = refundStatusClass;
 
   ngOnInit(): void {
     void this.load();
+    if (this.canReadRefunds()) void this.reloadRefunds();
+    timer(2000, 2000)
+      .pipe(
+        filter(
+          () =>
+            !this.loading() &&
+            !this.actionBusy() &&
+            (this.isInProgress(this.payment()?.status) ||
+              this.refunds().some((row) => this.isInProgress(row.status))),
+        ),
+        exhaustMap(() => this.refresh(true)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
-  async load(): Promise<void> {
-    this._loading.set(true);
-    this._error.set(null);
+  protected async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
     try {
-      const [paymentResult, refundsResult] = await Promise.all([
-        gqlClient
-          .query(PaymentDetailDocument, { id: this.paymentId }, { requestPolicy: 'network-only' })
-          .toPromise(),
-        gqlClient
-          .query(PaymentRefundsDocument, { paymentId: this.paymentId }, { requestPolicy: 'network-only' })
-          .toPromise(),
-      ]);
-
-      if (paymentResult.error) {
-        this._error.set(toAppError(paymentResult.error));
-        return;
-      }
-      if (refundsResult.error) {
-        this._error.set(toAppError(refundsResult.error));
-        return;
-      }
-
-      if (paymentResult.data?.payment) {
-        this._payment.set(paymentResult.data.payment);
-      }
-      if (refundsResult.data?.refundsByPayment) {
-        this._refunds.set(refundsResult.data.refundsByPayment);
-      }
-    } catch (e) {
-      this._error.set(toAppError(e));
+      await this.readPayment();
+    } catch (error) {
+      this.error.set(toAppError(error));
     } finally {
-      this._loading.set(false);
+      this.loading.set(false);
     }
   }
 
-  async reloadPayment(): Promise<void> {
-    try {
-      const result = await gqlClient
-        .query(PaymentDetailDocument, { id: this.paymentId }, { requestPolicy: 'network-only' })
-        .toPromise();
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else if (result.data?.payment) {
-        this._payment.set(result.data.payment);
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
+  protected async reloadRefunds(silent = false): Promise<void> {
+    if (!this.canReadRefunds() || (silent && this.refundsLoading())) return;
+    const request = ++this.refundsRequest;
+    if (!silent) {
+      this.refundsLoading.set(true);
+      this.refundsError.set(null);
     }
-  }
-
-  async reloadRefunds(): Promise<void> {
     try {
-      const result = await gqlClient
-        .query(PaymentRefundsDocument, { paymentId: this.paymentId }, { requestPolicy: 'network-only' })
-        .toPromise();
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else if (result.data?.refundsByPayment) {
-        this._refunds.set(result.data.refundsByPayment);
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
-    }
-  }
-
-  async process(): Promise<void> {
-    if (this._actionBusy()) return;
-    this._actionBusy.set(true);
-    this._actionError.set(null);
-    try {
-      const result = await gqlClient
-        .mutation(ProcessPaymentDocument, { id: this.paymentId })
-        .toPromise();
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else {
-        await this.reloadPayment();
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
+      const refunds = await paymentDetailsApi.refunds(this.paymentId);
+      if (request === this.refundsRequest) this.refunds.set(refunds);
+    } catch (error) {
+      if (!silent && request === this.refundsRequest) this.refundsError.set(toAppError(error));
     } finally {
-      this._actionBusy.set(false);
+      if (!silent && request === this.refundsRequest) this.refundsLoading.set(false);
     }
   }
 
-  async cancel(): Promise<void> {
-    if (this._actionBusy()) return;
-    this._actionBusy.set(true);
-    this._actionError.set(null);
+  protected async cancel(): Promise<void> {
+    if (!this.canCancel() || this.actionBusy()) return;
+    this.actionBusy.set(true);
+    this.actionError.set(null);
     try {
-      const result = await gqlClient
-        .mutation(CancelPaymentDocument, { id: this.paymentId })
-        .toPromise();
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else {
-        await this.reloadPayment();
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
+      await paymentDetailsApi.cancel(this.paymentId);
+      await this.refresh();
+    } catch (error) {
+      this.actionError.set(toAppError(error).message);
     } finally {
-      this._actionBusy.set(false);
+      this.actionBusy.set(false);
     }
   }
 
-  openRefundForm(): void {
-    const payment = this._payment();
-    if (!payment) return;
-    this._refundFormOpen.set(true);
-    this._refundAmount.set(payment.amount);
-    this._refundReason.set('');
-    this._refundError.set(null);
+  protected async refundSaved(): Promise<void> {
+    this.refundFormOpen.set(false);
+    this.actionError.set(null);
+    await this.refresh();
   }
 
-  closeRefundForm(): void {
-    if (this._actionBusy()) return;
-    this._refundFormOpen.set(false);
-    this._refundError.set(null);
-  }
-
-  onRefundAmountInput(value: string): void {
-    this._refundAmount.set(value);
-  }
-
-  onRefundReasonInput(value: string): void {
-    this._refundReason.set(value);
-  }
-
-  async submitRefund(): Promise<void> {
-    const payment = this._payment();
-    if (!payment || this._actionBusy()) return;
-
-    const raw = this._refundAmount().trim().replace(',', '.');
-    if (!raw || !/^\d+(\.\d{1,4})?$/.test(raw)) {
-      this._refundError.set('Enter a positive amount with up to 4 decimals.');
-      return;
-    }
-    const amount = Number(raw);
-    if (amount <= 0) {
-      this._refundError.set('Amount must be greater than zero.');
-      return;
-    }
-    if (amount > Number(payment.amount)) {
-      this._refundError.set('Refund amount cannot exceed the payment amount.');
-      return;
-    }
-
-    const reason = this._refundReason().trim();
-    if (reason.length > 500) {
-      this._refundError.set('Reason is too long (max 500 characters).');
-      return;
-    }
-
-    const input: CreateRefundInput = {
-      paymentId: payment.id,
-      amount: raw,
-      currency: payment.currency,
-      reason: reason || null,
-      idempotencyKey: crypto.randomUUID(),
-    };
-
-    this._actionBusy.set(true);
-    this._refundError.set(null);
-    this._actionError.set(null);
-    try {
-      const result = await gqlClient
-        .mutation(CreateRefundDocument, { input })
-        .toPromise();
-      if (result.error) {
-        this._refundError.set(toAppError(result.error).message);
-      } else {
-        this._refundFormOpen.set(false);
-        this._refundAmount.set('');
-        this._refundReason.set('');
-        await Promise.all([this.reloadPayment(), this.reloadRefunds()]);
-      }
-    } catch (e) {
-      this._refundError.set(toAppError(e).message);
-    } finally {
-      this._actionBusy.set(false);
-    }
-  }
-
-  statusClass(status: string): string {
-    return paymentStatusClass(status);
-  }
-
-  refundStatusClass(status: string): string {
-    return refundStatusCssClass(status);
-  }
-
-  typeLabel(type: string): string {
+  protected typeLabel(type: string): string {
     switch (type) {
       case 'TRANSFER':
         return 'Transfer';
@@ -301,7 +143,29 @@ export class PaymentDetailPageComponent implements OnInit {
     }
   }
 
-  back(): void {
+  protected back(): void {
     void this.router.navigate(['/payments']);
+  }
+
+  private async refresh(silent = false): Promise<void> {
+    await Promise.all([this.refreshPayment(silent), this.reloadRefunds(silent)]);
+  }
+
+  private async refreshPayment(silent: boolean): Promise<void> {
+    try {
+      await this.readPayment();
+    } catch (error) {
+      if (!silent) this.actionError.set(toAppError(error).message);
+    }
+  }
+
+  private async readPayment(): Promise<void> {
+    const request = ++this.paymentRequest;
+    const payment = await paymentDetailsApi.get(this.paymentId);
+    if (request === this.paymentRequest) this.payment.set(payment);
+  }
+
+  private isInProgress(status: string | undefined): boolean {
+    return status === 'PENDING' || status === 'PROCESSING';
   }
 }

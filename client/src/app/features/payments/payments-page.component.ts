@@ -1,19 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  type OnInit,
-  computed,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, type OnInit, signal } from '@angular/core';
+import { CursorList } from '@core/graphql/cursor-list';
+import { queryFromNetwork } from '@core/graphql/request';
 import { RouterLink } from '@angular/router';
-import { gqlClient } from '@core/graphql/client';
 import {
   PaymentsDocument,
   type PaymentStatus,
   type PaymentsQuery,
   type PaymentsQueryVariables,
 } from '@core/graphql/graphql';
-import { toAppError, type AppError } from '@core/graphql/error-handler';
 import { paymentStatusClass } from '@shared/utils/status';
 import { formatAmount } from '@shared/utils/money';
 import { formatDate } from '@shared/utils/date';
@@ -30,25 +24,13 @@ interface StatusOption {
   standalone: true,
   imports: [RouterLink],
   templateUrl: './payments-page.component.html',
-  styleUrl: './payments-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentsPageComponent implements OnInit {
   private readonly pageSize = 20;
 
-  private readonly _loading = signal(true);
-  private readonly _loadingMore = signal(false);
-  private readonly _error = signal<AppError | null>(null);
-  private readonly _items = signal<readonly PaymentRow[]>([]);
-  private readonly _hasMore = signal(false);
-  private readonly _nextCursor = signal<string | null>(null);
   private readonly _status = signal<PaymentStatus | ''>('');
 
-  readonly loading = this._loading.asReadonly();
-  readonly loadingMore = this._loadingMore.asReadonly();
-  readonly error = this._error.asReadonly();
-  readonly items = this._items.asReadonly();
-  readonly hasMore = this._hasMore.asReadonly();
   readonly status = this._status.asReadonly();
 
   readonly statusOptions: readonly StatusOption[] = [
@@ -61,80 +43,21 @@ export class PaymentsPageComponent implements OnInit {
     { value: 'CANCELLED', label: 'Cancelled' },
   ];
 
-  readonly isEmpty = computed(
-    () =>
-      !this._loading() &&
-      !this._error() &&
-      this._items().length === 0,
-  );
+  protected readonly page = new CursorList(async (after) => {
+    const data = await queryFromNetwork(PaymentsDocument, this.buildVariables(after));
+    return data.payments;
+  });
 
   protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;
 
   ngOnInit(): void {
-    void this.reload();
-  }
-
-  async reload(): Promise<void> {
-    this._loading.set(true);
-    this._error.set(null);
-    this._items.set([]);
-    this._hasMore.set(false);
-    this._nextCursor.set(null);
-
-    try {
-      const result = await gqlClient
-        .query(PaymentsDocument, this.buildVariables(null), {
-          requestPolicy: 'network-only',
-        })
-        .toPromise();
-
-      if (result.error) {
-        this._error.set(toAppError(result.error));
-      } else if (result.data?.payments) {
-        this._items.set(result.data.payments.items);
-        this._hasMore.set(result.data.payments.hasMore);
-        this._nextCursor.set(result.data.payments.nextCursor ?? null);
-      }
-    } catch (e) {
-      this._error.set(toAppError(e));
-    } finally {
-      this._loading.set(false);
-    }
-  }
-
-  async loadMore(): Promise<void> {
-    const cursor = this._nextCursor();
-    if (!cursor || this._loadingMore() || this._loading()) return;
-
-    this._loadingMore.set(true);
-    try {
-      const result = await gqlClient
-        .query(PaymentsDocument, this.buildVariables(cursor), {
-          requestPolicy: 'network-only',
-        })
-        .toPromise();
-
-      if (result.error) {
-        this._error.set(toAppError(result.error));
-      } else if (result.data?.payments) {
-        this._items.update((current) => [
-          ...current,
-          ...result.data!.payments.items,
-        ]);
-        this._hasMore.set(result.data.payments.hasMore);
-        this._nextCursor.set(result.data.payments.nextCursor ?? null);
-      }
-    } catch (e) {
-      this._error.set(toAppError(e));
-    } finally {
-      this._loadingMore.set(false);
-    }
+    void this.page.reload();
   }
 
   onStatusChange(value: string): void {
     this._status.set(value as PaymentStatus | '');
-    void this.reload();
+    void this.page.reload();
   }
 
   statusClass(status: PaymentRow['status']): string {

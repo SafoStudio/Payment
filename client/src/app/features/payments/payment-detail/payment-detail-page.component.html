@@ -1,288 +1,224 @@
-<section class="payment-detail">
-  <header class="payment-detail__header">
-    <button type="button" class="payment-detail__back" (click)="back()">
+<section class="workspace">
+  <header class="workspace__header workspace__header--detail">
+    <button type="button" class="ui-button ui-button--secondary" (click)="back()">
       ‹ Back to payments
     </button>
-    <h1 class="payment-detail__title">Payment</h1>
+    <h1 class="workspace__title">Payment</h1>
   </header>
 
   @if (error(); as err) {
-  <div class="payment-detail__error" role="alert">
-    <p>{{ err.message }}</p>
-    <button type="button" class="payment-detail__retry" (click)="load()">
-      Try again
-    </button>
-  </div>
+    <div class="ui-alert" role="alert">
+      <p>{{ err.message }}</p>
+      <button type="button" class="ui-button ui-button--secondary" (click)="load()">
+        Try again
+      </button>
+    </div>
   } @else if (loading()) {
-  <div class="payment-detail__loading">Loading payment…</div>
+    <div class="ui-state" role="status">Loading payment…</div>
   } @else if (payment(); as p) {
-  <div class="payment-detail__summary">
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Amount</span>
-      <span class="payment-detail__amount">
+    <div class="ui-panel ui-summary">
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Amount</span>
+        <span class="ui-summary__amount">
           {{ formatAmount(p.amount, p.currency) }}
         </span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Status</span>
-      <span class="payment-detail__status" [class]="statusClass(p.status)">
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Status</span>
+        <span class="status" [class]="statusClass(p.status)">
           {{ p.status }}
         </span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Method</span>
-      <span class="payment-detail__value">{{ p.method }}</span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Type</span>
-      <span class="payment-detail__value">{{ typeLabel(p.type) }}</span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Currency</span>
-      <span class="payment-detail__value">{{ p.currency }}</span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Created</span>
-      <span class="payment-detail__value">{{ formatDate(p.createdAt) }}</span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Updated</span>
-      <span class="payment-detail__value">{{ formatDate(p.updatedAt) }}</span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Source wallet (system)</span>
-      <span class="payment-detail__mono">{{ p.walletId }}</span>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Target wallet</span>
-      <a class="payment-detail__link" [routerLink]="['/wallets', p.targetWalletId]">
-        {{ p.targetWalletId }}
-      </a>
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Provider</span>
-      @if (p.providerId) {
-      <a class="payment-detail__link" [routerLink]="['/providers', p.providerId]">
-        {{ p.providerId }}
-      </a>
-      } @else {
-      <span class="payment-detail__value payment-detail__muted">—</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Method</span>
+        <span>{{ p.method }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Type</span>
+        <span>{{ typeLabel(p.type) }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Currency</span>
+        <span>{{ p.currency }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Created</span>
+        <span>{{ formatDate(p.createdAt) }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Updated</span>
+        <span>{{ formatDate(p.updatedAt) }}</span>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Target wallet</span>
+        <a [routerLink]="['/wallets', p.targetWalletId]">View recipient wallet</a>
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Provider</span>
+        @if (p.providerId) {
+          <a [routerLink]="['/providers', p.providerId]">View provider</a>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Provider reference</span>
+        @if (p.providerReference) {
+          <span class="ui-mono">{{ p.providerReference }}</span>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      @if (p.failureReason) {
+        <div class="ui-summary__item">
+          <span class="ui-summary__label">Failure reason</span>
+          <span class="ui-error">{{ p.failureReason }}</span>
+        </div>
       }
-    </div>
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Provider reference</span>
-      @if (p.providerReference) {
-      <span class="payment-detail__mono">{{ p.providerReference }}</span>
-      } @else {
-      <span class="payment-detail__value payment-detail__muted">—</span>
-      }
-    </div>
-    @if (p.failureReason) {
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Failure reason</span>
-      <span class="payment-detail__value payment-detail__failure">{{ p.failureReason }}</span>
-    </div>
-    }
-    <div class="payment-detail__summary-cell">
-      <span class="payment-detail__label">Transaction</span>
-      @if (p.transactionId) {
-      <a class="payment-detail__link" [routerLink]="['/transactions', p.transactionId]">
-        {{ p.transactionId }}
-      </a>
-      } @else {
-      <span class="payment-detail__value payment-detail__muted">—</span>
-      }
-    </div>
-    <div class="payment-detail__summary-cell payment-detail__summary-cell--wide">
-      <span class="payment-detail__label">Idempotency key</span>
-      <span class="payment-detail__mono">{{ p.idempotencyKey }}</span>
-    </div>
-    <div class="payment-detail__summary-cell payment-detail__summary-cell--wide">
-      <span class="payment-detail__label">Description</span>
-      <span class="payment-detail__value">
+      <div class="ui-summary__item">
+        <span class="ui-summary__label">Transaction</span>
+        @if (p.transactionId) {
+          <a [routerLink]="['/transactions', p.transactionId]">View transaction</a>
+        } @else {
+          <span class="ui-muted">—</span>
+        }
+      </div>
+      <div class="ui-summary__item ui-grid__wide">
+        <span class="ui-summary__label">Description</span>
+        <span>
           @if (p.description) {
-          {{ p.description }}
+            {{ p.description }}
           } @else {
-          <span class="payment-detail__muted">—</span>
+            <span class="ui-muted">—</span>
           }
         </span>
+      </div>
     </div>
-  </div>
 
-  @if (canProcess() || canCancel() || canCreateRefund()) {
-  <div class="payment-detail__actions">
-    @if (canProcess()) {
-    <button
-      type="button"
-      class="payment-detail__action"
-      (click)="process()"
-      [disabled]="actionBusy()"
-    >
-      {{ actionBusy() ? 'Processing…' : 'Process' }}
-    </button>
-    }
-    @if (canCancel()) {
-    <button
-      type="button"
-      class="payment-detail__action payment-detail__action--danger"
-      (click)="cancel()"
-      [disabled]="actionBusy()"
-    >
-      Cancel
-    </button>
-    }
-    @if (canCreateRefund()) {
-    <button
-      type="button"
-      class="payment-detail__action"
-      (click)="openRefundForm()"
-      [disabled]="actionBusy() || refundFormOpen()"
-    >
-      Refund
-    </button>
-    }
-    @if (actionError(); as ae) {
-    <p class="payment-detail__action-error">{{ ae }}</p>
-    }
-  </div>
-  }
-
-  @if (refundFormOpen()) {
-  <form
-    class="payment-detail__refund-form"
-    (submit)="$event.preventDefault(); submitRefund()"
-  >
-    <p class="payment-detail__refund-title">Create refund</p>
-    <label class="payment-detail__refund-label" for="refund-amount">
-      Amount ({{ p.currency }})
-    </label>
-    <input
-      id="refund-amount"
-      type="text"
-      inputmode="decimal"
-      class="payment-detail__refund-input"
-      [value]="refundAmount()"
-      (input)="onRefundAmountInput($any($event.target).value)"
-      [disabled]="actionBusy()"
-      placeholder="0.00"
-      autocomplete="off"
-    />
-    <label class="payment-detail__refund-label" for="refund-reason">
-      Reason (optional)
-    </label>
-    <textarea
-      id="refund-reason"
-      class="payment-detail__refund-input payment-detail__refund-textarea"
-      [value]="refundReason()"
-      (input)="onRefundReasonInput($any($event.target).value)"
-      [disabled]="actionBusy()"
-      maxlength="500"
-      rows="2"
-      placeholder="Why is this refund being issued?"
-    ></textarea>
-    <div class="payment-detail__refund-actions">
-      <button
-        type="submit"
-        class="payment-detail__refund-submit"
-        [disabled]="actionBusy() || !refundAmount()"
-      >
-        {{ actionBusy() ? 'Submitting…' : 'Submit refund' }}
-      </button>
-      <button
-        type="button"
-        class="payment-detail__refund-cancel"
-        (click)="closeRefundForm()"
-        [disabled]="actionBusy()"
-      >
-        Cancel
-      </button>
-    </div>
-    @if (refundError(); as re) {
-    <p class="payment-detail__refund-error">{{ re }}</p>
-    }
-  </form>
-  }
-
-  <section class="payment-detail__refunds">
-    <header class="payment-detail__refunds-header">
-      <h2 class="payment-detail__refunds-title">Refunds</h2>
-      <button
-        type="button"
-        class="payment-detail__refunds-refresh"
-        (click)="reloadRefunds()"
-        [disabled]="loading()"
-      >
-        Refresh
-      </button>
-    </header>
-
-    @if (refundsEmpty()) {
-    <div class="payment-detail__empty">No refunds yet.</div>
-    } @else {
-    <div class="payment-detail__table-wrap">
-      <table class="payment-detail__table">
-        <thead>
-        <tr>
-          <th scope="col">Created</th>
-          <th scope="col" class="payment-detail__cell--right">Amount</th>
-          <th scope="col">Status</th>
-          <th scope="col">Reason</th>
-          <th scope="col">Provider ref</th>
-          <th scope="col">Refund tx</th>
-          <th scope="col" class="payment-detail__cell--chevron" aria-label="Refund"></th>
-        </tr>
-        </thead>
-        <tbody>
-        @for (row of refunds(); track row.id) {
-        <tr class="payment-detail__row">
-          <td>
-            <a class="payment-detail__link" [routerLink]="['/refunds', row.id]">
-              {{ formatDate(row.createdAt) }}
-            </a>
-          </td>
-          <td class="payment-detail__cell--right">
-            {{ formatAmount(row.amount, row.currency) }}
-          </td>
-          <td>
-            <span class="payment-detail__status" [class]="refundStatusClass(row.status)">
-              {{ row.status }}
-            </span>
-          </td>
-          <td class="payment-detail__reason">
-            @if (row.reason) {
-            {{ row.reason }}
-            } @else {
-            <span class="payment-detail__muted">—</span>
-            }
-          </td>
-          <td>
-            @if (row.providerReference) {
-            <span class="payment-detail__mono">{{ row.providerReference }}</span>
-            } @else {
-            <span class="payment-detail__muted">—</span>
-            }
-          </td>
-          <td>
-            @if (row.refundTransactionId) {
-            <a
-              class="payment-detail__link"
-              [routerLink]="['/transactions', row.refundTransactionId]"
-            >
-              {{ row.refundTransactionId }}
-            </a>
-            } @else {
-            <span class="payment-detail__muted">—</span>
-            }
-          </td>
-          <td class="payment-detail__cell--chevron">
-            <span aria-hidden="true">›</span>
-          </td>
-        </tr>
+    @if (canCancel() || canCreateRefund() || actionError()) {
+      <div class="ui-actions">
+        @if (canCancel()) {
+          <button
+            type="button"
+            class="ui-button ui-button--danger"
+            (click)="cancel()"
+            [disabled]="actionBusy()"
+          >
+            Cancel
+          </button>
         }
-        </tbody>
-      </table>
-    </div>
+        @if (canCreateRefund()) {
+          <button
+            type="button"
+            class="ui-button"
+            (click)="refundFormOpen.set(true)"
+            [disabled]="actionBusy() || refundFormOpen()"
+          >
+            Refund
+          </button>
+        }
+        @if (actionError(); as ae) {
+          <p class="ui-error" role="alert">{{ ae }}</p>
+        }
+      </div>
     }
-  </section>
+
+    @if (refundFormOpen() && canCreateRefund()) {
+      <app-payment-refund-form
+        [payment]="p"
+        (saved)="refundSaved()"
+        (cancelled)="refundFormOpen.set(false)"
+      ></app-payment-refund-form>
+    }
+
+    @if (canReadRefunds()) {
+      <section class="ui-section">
+        <header class="ui-section-header">
+          <h2 class="ui-section-title">Refunds</h2>
+          <button
+            type="button"
+            class="ui-button ui-button--secondary"
+            (click)="reloadRefunds()"
+            [disabled]="refundsLoading()"
+          >
+            Refresh
+          </button>
+        </header>
+
+        @if (refundsError(); as err) {
+          <div class="ui-alert" role="alert">
+            <p>{{ err.message }}</p>
+            <button type="button" class="ui-button ui-button--secondary" (click)="reloadRefunds()">
+              Try again
+            </button>
+          </div>
+        } @else if (refundsLoading()) {
+          <div class="ui-state" role="status">Loading refunds…</div>
+        } @else if (refundsEmpty()) {
+          <div class="ui-state">No refunds yet.</div>
+        } @else {
+          <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Payment refunds">
+            <table class="ui-table">
+              <thead>
+                <tr>
+                  <th scope="col">Created</th>
+                  <th scope="col" class="ui-cell--numeric">Amount</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Provider ref</th>
+                  <th scope="col">Refund tx</th>
+                  <th scope="col" class="ui-cell--chevron" aria-label="Refund"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of refunds(); track row.id) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/refunds', row.id]">
+                        {{ formatDate(row.createdAt) }}
+                      </a>
+                    </td>
+                    <td class="ui-cell--numeric">
+                      {{ formatAmount(row.amount, row.currency) }}
+                    </td>
+                    <td>
+                      <span class="status" [class]="refundStatusClass(row.status)">
+                        {{ row.status }}
+                      </span>
+                    </td>
+                    <td class="ui-cell--truncate">
+                      @if (row.reason) {
+                        {{ row.reason }}
+                      } @else {
+                        <span class="ui-muted">—</span>
+                      }
+                    </td>
+                    <td>
+                      @if (row.providerReference) {
+                        <span class="ui-mono">{{ row.providerReference }}</span>
+                      } @else {
+                        <span class="ui-muted">—</span>
+                      }
+                    </td>
+                    <td>
+                      @if (row.refundTransactionId) {
+                        <a [routerLink]="['/transactions', row.refundTransactionId]"
+                          >View transaction</a
+                        >
+                      } @else {
+                        <span class="ui-muted">—</span>
+                      }
+                    </td>
+                    <td class="ui-cell--chevron">
+                      <span aria-hidden="true">›</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   }
 </section>
