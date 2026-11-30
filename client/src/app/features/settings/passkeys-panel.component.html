@@ -1,0 +1,63 @@
+<section class="ui-section">
+  <header class="ui-section-header">
+    <div>
+      <h2 class="ui-section-title">Passkeys</h2>
+      <p class="workspace__subtitle">Manage the passkeys you use for passwordless sign-in.</p>
+    </div>
+    <button
+      type="button"
+      class="ui-button"
+      (click)="addPasskey()"
+      [disabled]="passkeyAddBusy() || passkeysLoading() || !!passkeyBusyId()"
+    >
+      {{ passkeyAddBusy() ? 'Adding…' : 'Add passkey' }}
+    </button>
+  </header>
+
+  @if (passkeysError(); as pe) {
+    <div class="ui-alert" role="alert">
+      <p>{{ pe }}</p>
+      <button type="button" class="ui-button ui-button--secondary" (click)="loadPasskeys()">
+        Refresh passkeys
+      </button>
+    </div>
+  }
+
+  @if (passkeysLoading()) {
+    <div class="ui-state" role="status">Loading passkeys…</div>
+  } @else if (passkeys().length === 0) {
+    <div class="ui-state">No passkeys registered.</div>
+  } @else {
+    <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Passkeys">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">Label</th>
+            <th scope="col">Created</th>
+            <th scope="col">Last used</th>
+            <th scope="col" class="ui-cell--actions" aria-label="Actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (pk of passkeys(); track pk.credentialId) {
+            <tr>
+              <td>{{ pk.label }}</td>
+              <td>{{ pk.created ? formatDate(pk.created) : '—' }}</td>
+              <td>{{ pk.lastUsed ? formatDate(pk.lastUsed) : '—' }}</td>
+              <td class="ui-cell--actions">
+                <button
+                  type="button"
+                  class="ui-button ui-button--danger"
+                  (click)="revokePasskey(pk.credentialId)"
+                  [disabled]="!!passkeyBusyId() || passkeyAddBusy()"
+                >
+                  {{ passkeyBusyId() === pk.credentialId ? 'Revoking…' : 'Revoke' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

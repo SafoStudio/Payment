@@ -1,14 +1,14 @@
-import {
+﻿import {
   ChangeDetectionStrategy,
   Component,
-  type OnInit,
   computed,
   inject,
   signal,
+  type OnInit,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type DocumentNode } from 'graphql';
-import { gqlClient } from '@core/graphql/client';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '@core/auth/auth.service';
+import { toAppError, type AppError } from '@core/graphql/error-handler';
 import {
   ActivateUserDocument,
   AssignRolesDocument,
@@ -16,235 +16,108 @@ import {
   DeleteUserDocument,
   UpdateUserDocument,
   UserDocument,
+  type UpdateUserInput,
   type UserQuery,
 } from '@core/graphql/graphql';
-import { toAppError, type AppError } from '@core/graphql/error-handler';
-import { AuthService } from '@core/auth/auth.service';
-import { userStatusClass } from '@shared/utils/status';
+import { mutate, queryFromNetwork } from '@core/graphql/request';
 import { formatAmount } from '@shared/utils/money';
 import { formatDate } from '@shared/utils/date';
+import { userStatusClass, walletStatusClass } from '@shared/utils/status';
+import { UserProfileFormComponent } from './user-profile-form.component';
 
-type UserDetail = UserQuery['user'];
-
-const ALL_ROLES = ['ADMIN', 'MERCHANT', 'SUPPORT'] as const;
+const userActions = {
+  block: (id: string) => mutate(BlockUserDocument, { id }),
+  activate: (id: string) => mutate(ActivateUserDocument, { id }),
+  delete: (id: string) => mutate(DeleteUserDocument, { id }),
+};
 
 @Component({
   selector: 'app-user-detail-page',
-  standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, UserProfileFormComponent],
   templateUrl: './user-detail-page.component.html',
   styleUrl: './user-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UserDetailPageComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly userId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
   private readonly auth = inject(AuthService);
 
-  readonly userId = this.route.snapshot.paramMap.get('id') ?? '';
-  readonly allRoles = ALL_ROLES;
-
-  private readonly _user = signal<UserDetail | null>(null);
-  private readonly _loading = signal(true);
-  private readonly _error = signal<AppError | null>(null);
-
-  private readonly _busy = signal(false);
-  private readonly _actionError = signal<string | null>(null);
-
-  private readonly _emailDraft = signal('');
-  private readonly _phoneDraft = signal('');
-  private readonly _firstNameDraft = signal('');
-  private readonly _lastNameDraft = signal('');
-  private readonly _editDirty = signal(false);
-
-  readonly user = this._user.asReadonly();
-  readonly loading = this._loading.asReadonly();
-  readonly error = this._error.asReadonly();
-  readonly busy = this._busy.asReadonly();
-  readonly actionError = this._actionError.asReadonly();
-  readonly emailDraft = this._emailDraft.asReadonly();
-  readonly phoneDraft = this._phoneDraft.asReadonly();
-  readonly firstNameDraft = this._firstNameDraft.asReadonly();
-  readonly lastNameDraft = this._lastNameDraft.asReadonly();
-  readonly editDirty = this._editDirty.asReadonly();
-
-  readonly canUpdate = computed(() => this.auth.hasPermission('user:update'));
-  readonly canBlock = computed(() => this.auth.hasPermission('user:block'));
-  readonly canAssignRole = computed(() => this.auth.hasPermission('user:assign_role'));
-  readonly isActive = computed(() => this._user()?.status === 'ACTIVE');
-  readonly isBlocked = computed(() => this._user()?.status === 'BLOCKED');
-  readonly isDeleted = computed(() => this._user()?.status === 'DELETED');
-
+  protected readonly user = signal<UserQuery['user'] | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<AppError | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+  protected readonly allRoles = ['ADMIN', 'MERCHANT', 'SUPPORT'] as const;
+  protected readonly canUpdate = computed(() => this.auth.hasPermission('user:update'));
+  protected readonly canBlock = computed(() => this.auth.hasPermission('user:block'));
+  protected readonly canAssignRole = computed(() => this.auth.hasPermission('user:assign_role'));
   protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;
+  protected readonly statusClass = userStatusClass;
+  protected readonly walletStatusClass = walletStatusClass;
 
   ngOnInit(): void {
     void this.reload();
   }
 
-  async reload(): Promise<void> {
-    this._loading.set(true);
-    this._error.set(null);
+  protected async reload(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
     try {
-      const result = await gqlClient
-        .query(UserDocument, { id: this.userId }, { requestPolicy: 'network-only' })
-        .toPromise();
-      if (result.error) {
-        this._error.set(toAppError(result.error));
-      } else if (result.data?.user) {
-        this.applyUser(result.data.user);
-      }
-    } catch (e) {
-      this._error.set(toAppError(e));
+      await this.refresh();
+    } catch (error) {
+      this.error.set(toAppError(error));
     } finally {
-      this._loading.set(false);
+      this.loading.set(false);
     }
   }
 
-  onFieldInput(field: 'email' | 'phone' | 'firstName' | 'lastName', value: string): void {
-    switch (field) {
-      case 'email':
-        this._emailDraft.set(value);
-        break;
-      case 'phone':
-        this._phoneDraft.set(value);
-        break;
-      case 'firstName':
-        this._firstNameDraft.set(value);
-        break;
-      case 'lastName':
-        this._lastNameDraft.set(value);
-        break;
-    }
-    this._editDirty.set(true);
+  protected saveProfile(input: UpdateUserInput): Promise<void> {
+    if (!this.canUpdate()) return Promise.resolve();
+    return this.run(() => mutate(UpdateUserDocument, { id: this.userId, input }));
   }
 
-  async saveProfile(): Promise<void> {
-    if (this._busy() || !this._editDirty()) return;
-    this._busy.set(true);
-    this._actionError.set(null);
-    try {
-      const u = this._user();
-      if (!u) return;
-
-      const input: Record<string, string> = {};
-      if (this._emailDraft() !== u.email) input['email'] = this._emailDraft();
-      if (this._phoneDraft() !== (u.phone ?? '')) input['phone'] = this._phoneDraft();
-      if (this._firstNameDraft() !== u.firstName) input['firstName'] = this._firstNameDraft();
-      if (this._lastNameDraft() !== u.lastName) input['lastName'] = this._lastNameDraft();
-
-      if (Object.keys(input).length === 0) {
-        this._editDirty.set(false);
-        return;
-      }
-
-      const result = await gqlClient
-        .mutation(UpdateUserDocument, { id: this.userId, input })
-        .toPromise();
-
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else {
-        await this.reload();
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
-    } finally {
-      this._busy.set(false);
-    }
+  protected changeStatus(action: keyof typeof userActions): Promise<void> {
+    if (!this.canBlock()) return Promise.resolve();
+    return this.run(() => userActions[action](this.userId));
   }
 
-  async changeStatus(kind: 'block' | 'activate' | 'delete'): Promise<void> {
-    if (this._busy()) return;
-    this._busy.set(true);
-    this._actionError.set(null);
-    try {
-      let doc: DocumentNode;
-      switch (kind) {
-        case 'block':
-          doc = BlockUserDocument;
-          break;
-        case 'activate':
-          doc = ActivateUserDocument;
-          break;
-        case 'delete':
-          doc = DeleteUserDocument;
-          break;
-      }
-
-      const result = await gqlClient
-        .mutation(doc, { id: this.userId })
-        .toPromise();
-
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else {
-        await this.reload();
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
-    } finally {
-      this._busy.set(false);
-    }
+  protected hasRole(code: string): boolean {
+    return this.user()?.roles.includes(code) ?? false;
   }
 
-  hasRole(code: string): boolean {
-    return this._user()?.roles.includes(code) ?? false;
-  }
+  protected async toggleRole(code: string, checkbox: HTMLInputElement): Promise<void> {
+    const user = this.user();
+    checkbox.checked = this.hasRole(code);
+    if (!user || !this.canAssignRole() || this.busy()) return;
 
-  async toggleRole(code: string): Promise<void> {
-    if (this._busy()) return;
-    const u = this._user();
-    if (!u) return;
-
-    const current = new Set(u.roles);
-    if (current.has(code)) {
-      current.delete(code);
-    } else {
-      current.add(code);
-    }
-
-    if (current.size === 0) {
-      this._actionError.set('A user must have at least one role.');
+    const roles = new Set(user.roles);
+    if (!roles.delete(code)) roles.add(code);
+    if (!roles.size) {
+      this.actionError.set('A user must have at least one role.');
       return;
     }
+    await this.run(() =>
+      mutate(AssignRolesDocument, { userId: this.userId, roleCodes: [...roles] }),
+    );
+  }
 
-    this._busy.set(true);
-    this._actionError.set(null);
+  private async refresh(): Promise<void> {
+    const { user } = await queryFromNetwork(UserDocument, { id: this.userId });
+    this.user.set(user);
+  }
+
+  private async run(action: () => Promise<unknown>): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
     try {
-      const result = await gqlClient
-        .mutation(AssignRolesDocument, {
-          userId: this.userId,
-          roleCodes: [...current],
-        })
-        .toPromise();
-
-      if (result.error) {
-        this._actionError.set(toAppError(result.error).message);
-      } else {
-        await this.reload();
-      }
-    } catch (e) {
-      this._actionError.set(toAppError(e).message);
+      await action();
+      await this.refresh();
+    } catch (error) {
+      this.actionError.set(toAppError(error).message);
     } finally {
-      this._busy.set(false);
+      this.busy.set(false);
     }
-  }
-
-  statusClass(status: string): string {
-    return userStatusClass(status);
-  }
-
-  goBack(): void {
-    void this.router.navigate(['/users']);
-  }
-
-  private applyUser(u: UserDetail): void {
-    this._user.set(u);
-    this._emailDraft.set(u.email);
-    this._phoneDraft.set(u.phone ?? '');
-    this._firstNameDraft.set(u.firstName);
-    this._lastNameDraft.set(u.lastName);
-    this._editDirty.set(false);
   }
 }
