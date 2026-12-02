@@ -1,14 +1,13 @@
 package com.safostudio.payment.notification.domain;
 
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -17,8 +16,7 @@ import java.util.UUID;
 @Table("notifications")
 public class Notification {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID walletId;
 
@@ -62,23 +60,26 @@ public class Notification {
     CANCELLED
   }
 
-  public static Notification create(UUID walletId, UUID userId,
-                                    NotificationType type,
-                                    String title, String content,
-                                    UUID outboxEventId) {
+  public static Notification create(
+      UUID walletId,
+      UUID userId,
+      NotificationType type,
+      String title,
+      String content,
+      UUID outboxEventId) {
     return Notification.builder()
-            .id(null)
-            .walletId(walletId)
-            .userId(userId)
-            .type(type)
-            .title(title)
-            .content(content)
-            .status(NotificationStatus.PENDING)
-            .retryCount(0)
-            .outboxEventId(outboxEventId)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .id(null)
+        .walletId(walletId)
+        .userId(userId)
+        .type(type)
+        .title(title)
+        .content(content)
+        .status(NotificationStatus.PENDING)
+        .retryCount(0)
+        .outboxEventId(outboxEventId)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
   public void markAsSent() {

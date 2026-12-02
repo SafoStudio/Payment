@@ -1,0 +1,24 @@
+{
+  "name": "payment-platform",
+  "private": true,
+  "packageManager": "npm@11.12.1",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "help": "node tools/dev.mjs help",
+    "setup": "node tools/dev.mjs setup",
+    "api": "node tools/dev.mjs api",
+    "web": "node tools/dev.mjs web",
+    "lint": "node tools/dev.mjs lint",
+    "lint:api": "node tools/dev.mjs lint:api",
+    "lint:web": "node tools/dev.mjs lint:web",
+    "lint:fix": "node tools/dev.mjs lint:fix",
+    "fmt": "node tools/dev.mjs fmt",
+    "fmt:api": "node tools/dev.mjs fmt:api",
+    "fmt:web": "node tools/dev.mjs fmt:web",
+    "fmt:check": "node tools/dev.mjs fmt:check",
+    "build": "node tools/dev.mjs build",
+    "check": "node tools/dev.mjs check"
+  }
+}

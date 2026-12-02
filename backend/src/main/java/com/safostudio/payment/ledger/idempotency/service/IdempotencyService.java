@@ -1,16 +1,9 @@
 package com.safostudio.payment.ledger.idempotency.service;
 
-import tools.jackson.databind.json.JsonMapper;
 import com.safostudio.payment.ledger.idempotency.domain.IdempotencyKey;
 import com.safostudio.payment.ledger.idempotency.domain.IdempotencyStatus;
 import com.safostudio.payment.ledger.idempotency.repository.IdempotencyRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -18,6 +11,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @Service
@@ -40,24 +39,26 @@ public class IdempotencyService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public Result tryStart(String operation, String key, String fingerprint) {
-    int inserted = idempotencyRepository.tryInsert(
-            operation, key, fingerprint, Instant.now().plus(TTL)
-    );
+    int inserted =
+        idempotencyRepository.tryInsert(operation, key, fingerprint, Instant.now().plus(TTL));
 
     if (inserted == 1) {
       return new Result(Outcome.PROCEED, null);
     }
 
-    IdempotencyKey existing = idempotencyRepository
+    IdempotencyKey existing =
+        idempotencyRepository
             .findByOperationAndIdempotencyKey(operation, key)
-            .orElseThrow(() -> BusinessException.internalError("Idempotency record vanished after conflict"));
+            .orElseThrow(
+                () ->
+                    BusinessException.internalError("Idempotency record vanished after conflict"));
 
     if (existing.isExpired()) {
       throw BusinessException.validationError("Idempotency key expired: " + key);
     }
 
     if (existing.getRequestFingerprint() != null
-            && !existing.getRequestFingerprint().equals(fingerprint)) {
+        && !existing.getRequestFingerprint().equals(fingerprint)) {
       return new Result(Outcome.MISMATCH, null);
     }
 
@@ -67,7 +68,10 @@ public class IdempotencyService {
 
     String response = existing.getResponse();
     // Earlier versions stored UUIDs as JSON strings.
-    if (response != null && response.length() == 38 && response.startsWith("\"") && response.endsWith("\"")) {
+    if (response != null
+        && response.length() == 38
+        && response.startsWith("\"")
+        && response.endsWith("\"")) {
       response = response.substring(1, 37);
     }
     return new Result(Outcome.REPLAY, response);

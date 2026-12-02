@@ -1,6 +1,6 @@
 package com.safostudio.payment.architecture;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,12 +13,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 class ModuleBoundariesTest {
 
-  private static final Pattern INTERNAL_IMPORT = Pattern.compile(
+  private static final Pattern INTERNAL_IMPORT =
+      Pattern.compile(
           "^import (?:static )?com\\.safostudio\\.payment\\.([\\w.]+\\*?);", Pattern.MULTILINE);
 
   @Test
@@ -34,7 +34,8 @@ class ModuleBoundariesTest {
       for (Path file : paths.filter(path -> path.toString().endsWith(".java")).toList()) {
         String[] relative = sources.relativize(file).toString().split("[/\\\\]");
         String sourceModule = relative.length == 1 ? "application" : module(relative);
-        Set<String> targets = dependencies.computeIfAbsent(sourceModule, ignored -> new HashSet<>());
+        Set<String> targets =
+            dependencies.computeIfAbsent(sourceModule, ignored -> new HashSet<>());
         var imports = INTERNAL_IMPORT.matcher(Files.readString(file));
         while (imports.find()) {
           String[] imported = imports.group(1).split("\\.");

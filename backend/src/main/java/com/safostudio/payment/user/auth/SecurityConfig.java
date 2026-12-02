@@ -1,5 +1,7 @@
 package com.safostudio.payment.user.auth;
 
+import static org.springframework.security.config.Customizer.withDefaults;
+
 import com.safostudio.payment.shared.security.AppUserDetailsNormalizingFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,53 +23,65 @@ import org.springframework.security.web.webauthn.management.JdbcUserCredentialRe
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static org.springframework.security.config.Customizer.withDefaults;
-
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
   @Bean
-  AuthenticationManager authenticationManager(DatabaseUserDetailsService uds,
-                                              PasswordEncoder passwordEncoder) {
+  AuthenticationManager authenticationManager(
+      DatabaseUserDetailsService uds, PasswordEncoder passwordEncoder) {
     DaoAuthenticationProvider provider = new DaoAuthenticationProvider(uds);
     provider.setPasswordEncoder(passwordEncoder);
     return new ProviderManager(provider);
   }
 
   @Bean
-  SecurityFilterChain filterChain(HttpSecurity http,
-                                  DatabaseUserDetailsService uds,
-                                  SecurityContextRepository securityContextRepository,
-                                  PlatformTransactionManager transactionManager) {
+  SecurityFilterChain filterChain(
+      HttpSecurity http,
+      DatabaseUserDetailsService uds,
+      SecurityContextRepository securityContextRepository,
+      PlatformTransactionManager transactionManager) {
     AppUserDetailsNormalizingFilter normalizerFilter =
-            new AppUserDetailsNormalizingFilter(uds, securityContextRepository);
+        new AppUserDetailsNormalizingFilter(uds, securityContextRepository);
 
     WebAuthnTransactionFilter webauthnTxFilter =
-            new WebAuthnTransactionFilter(new TransactionTemplate(transactionManager));
+        new WebAuthnTransactionFilter(new TransactionTemplate(transactionManager));
 
-    return http
-            .securityContext(sc -> sc
-                    .securityContextRepository(securityContextRepository))
-            .authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/auth/**").permitAll()
-                    .requestMatchers("/graphql", "/graphiql/**").permitAll()
-                    .requestMatchers("/webauthn/register/**", "/webauthn/authenticate/**").permitAll()
-                    .requestMatchers("/login/**").permitAll()
-                    .requestMatchers("/webauthn/credentials/**").authenticated()
-                    .anyRequest().authenticated())
-            .httpBasic(withDefaults())
-            .formLogin(withDefaults())
-            .webAuthn(webAuthn -> webAuthn
+    return http.securityContext(sc -> sc.securityContextRepository(securityContextRepository))
+        .authorizeHttpRequests(
+            auth ->
+                auth.requestMatchers("/auth/**")
+                    .permitAll()
+                    .requestMatchers("/graphql", "/graphiql/**")
+                    .permitAll()
+                    .requestMatchers("/webauthn/register/**", "/webauthn/authenticate/**")
+                    .permitAll()
+                    .requestMatchers("/login/**")
+                    .permitAll()
+                    .requestMatchers("/webauthn/credentials/**")
+                    .authenticated()
+                    .anyRequest()
+                    .authenticated())
+        .httpBasic(withDefaults())
+        .formLogin(withDefaults())
+        .webAuthn(
+            webAuthn ->
+                webAuthn
                     .rpId("localhost")
                     .rpName("Payment Platform")
                     .allowedOrigins("http://localhost:4200", "http://localhost:8080"))
-            .csrf(csrf -> csrf
-                    .ignoringRequestMatchers("/graphql", "/auth/**", "/webauthn/**", "/webauthn/credentials/**", "/login/webauthn"))
-            .addFilterBefore(webauthnTxFilter, AuthorizationFilter.class)
-            .addFilterBefore(normalizerFilter, AuthorizationFilter.class)
-            .build();
+        .csrf(
+            csrf ->
+                csrf.ignoringRequestMatchers(
+                    "/graphql",
+                    "/auth/**",
+                    "/webauthn/**",
+                    "/webauthn/credentials/**",
+                    "/login/webauthn"))
+        .addFilterBefore(webauthnTxFilter, AuthorizationFilter.class)
+        .addFilterBefore(normalizerFilter, AuthorizationFilter.class)
+        .build();
   }
 
   @Bean

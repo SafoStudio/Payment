@@ -1,16 +1,15 @@
 package com.safostudio.payment.payment.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -19,8 +18,7 @@ import java.util.UUID;
 @Table("payments")
 public class Payment {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID walletId;
 
@@ -58,19 +56,19 @@ public class Payment {
     validateWallets(input.walletId(), input.targetWalletId(), input.type());
 
     return Payment.builder()
-            .id(null)
-            .walletId(input.walletId())
-            .targetWalletId(input.targetWalletId())
-            .amount(input.amount())
-            .currency(input.currency())
-            .method(input.method())
-            .status(PaymentStatus.PENDING)
-            .type(input.type())
-            .idempotencyKey(input.idempotencyKey())
-            .description(input.description())
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .id(null)
+        .walletId(input.walletId())
+        .targetWalletId(input.targetWalletId())
+        .amount(input.amount())
+        .currency(input.currency())
+        .method(input.method())
+        .status(PaymentStatus.PENDING)
+        .type(input.type())
+        .idempotencyKey(input.idempotencyKey())
+        .description(input.description())
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
   public void markAsProcessing() {
@@ -122,9 +120,11 @@ public class Payment {
   public boolean isPending() {
     return status == PaymentStatus.PENDING;
   }
+
   public boolean isSucceeded() {
     return status == PaymentStatus.SUCCEEDED;
   }
+
   public boolean isFailed() {
     return status == PaymentStatus.FAILED;
   }

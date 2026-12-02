@@ -1,17 +1,16 @@
 package com.safostudio.payment.fee.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder(toBuilder = true)
@@ -20,8 +19,7 @@ import java.util.UUID;
 @Table("fee_rules")
 public class FeeRule {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private String name;
 
@@ -65,7 +63,8 @@ public class FeeRule {
         if (percentage == null) {
           calculatedFee = BigDecimal.ZERO;
         } else {
-          calculatedFee = transactionAmount
+          calculatedFee =
+              transactionAmount
                   .multiply(percentage)
                   .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         }
@@ -74,7 +73,8 @@ public class FeeRule {
       case MIXED:
         BigDecimal percentPart = BigDecimal.ZERO;
         if (percentage != null) {
-          percentPart = transactionAmount
+          percentPart =
+              transactionAmount
                   .multiply(percentage)
                   .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         }

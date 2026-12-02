@@ -1,91 +1,91 @@
 type Fee {
-    id: ID!
-    transactionId: ID
-    fromWalletId: ID!
-    toWalletId: ID!
-    amount: String!
-    currency: String!
-    type: FeeType!
-    percentage: String
-    calculationRule: String
-    createdAt: String!
+  id: ID!
+  transactionId: ID
+  fromWalletId: ID!
+  toWalletId: ID!
+  amount: String!
+  currency: String!
+  type: FeeType!
+  percentage: String
+  calculationRule: String
+  createdAt: String!
 }
 
 enum FeeType {
-    FIXED
-    PERCENTAGE
-    MIXED
-    TIERED
+  FIXED
+  PERCENTAGE
+  MIXED
+  TIERED
 }
 
 type FeeRule {
-    id: ID!
-    name: String!
-    transactionType: String!
-    feeType: FeeType!
-    fixedAmount: String
-    percentage: String
-    minAmount: String
-    maxAmount: String
-    currency: String
-    fromWalletId: ID
-    toWalletId: ID
-    isActive: Boolean!
-    createdAt: String!
-    updatedAt: String!
+  id: ID!
+  name: String!
+  transactionType: String!
+  feeType: FeeType!
+  fixedAmount: String
+  percentage: String
+  minAmount: String
+  maxAmount: String
+  currency: String
+  fromWalletId: ID
+  toWalletId: ID
+  isActive: Boolean!
+  createdAt: String!
+  updatedAt: String!
 }
 
 input FeeInput {
-    transactionId: ID
-    fromWalletId: ID!
-    toWalletId: ID!
-    amount: String!
-    currency: String!
-    type: String!
-    percentage: String
-    calculationRule: String
+  transactionId: ID
+  fromWalletId: ID!
+  toWalletId: ID!
+  amount: String!
+  currency: String!
+  type: String!
+  percentage: String
+  calculationRule: String
 }
 
 input CreateFeeRuleInput {
-    name: String!
-    transactionType: String!
-    feeType: FeeType!
-    fixedAmount: String
-    percentage: String
-    minAmount: String
-    maxAmount: String
-    currency: String
-    fromWalletId: ID
-    toWalletId: ID
-    isActive: Boolean
+  name: String!
+  transactionType: String!
+  feeType: FeeType!
+  fixedAmount: String
+  percentage: String
+  minAmount: String
+  maxAmount: String
+  currency: String
+  fromWalletId: ID
+  toWalletId: ID
+  isActive: Boolean
 }
 
 input UpdateFeeRuleInput {
-    id: ID!
-    name: String
-    transactionType: String
-    feeType: FeeType
-    fixedAmount: String
-    percentage: String
-    minAmount: String
-    maxAmount: String
-    currency: String
-    fromWalletId: ID
-    toWalletId: ID
-    isActive: Boolean
+  id: ID!
+  name: String
+  transactionType: String
+  feeType: FeeType
+  fixedAmount: String
+  percentage: String
+  minAmount: String
+  maxAmount: String
+  currency: String
+  fromWalletId: ID
+  toWalletId: ID
+  isActive: Boolean
 }
 
 extend type Query {
-    feesByTransaction(transactionId: ID!): [Fee!]!
-    feesByWallet(walletId: ID!): [Fee!]!
-    feeRules: [FeeRule!]!
-    feeRule(id: ID!): FeeRule
-    feeRulesByType(transactionType: String!): [FeeRule!]!
+  feesByTransaction(transactionId: ID!): [Fee!]!
+  feesByWallet(walletId: ID!): [Fee!]!
+  feeRules: [FeeRule!]!
+  feeRule(id: ID!): FeeRule
+  feeRulesByType(transactionType: String!): [FeeRule!]!
 }
 
 extend type Mutation {
-    createFee(input: FeeInput!): Fee!
-    createFeeRule(input: CreateFeeRuleInput!): FeeRule!
-    updateFeeRule(input: UpdateFeeRuleInput!): FeeRule!
-    deleteFeeRule(id: ID!): Boolean!
+  createFee(input: FeeInput!): Fee!
+  createFeeRule(input: CreateFeeRuleInput!): FeeRule!
+  updateFeeRule(input: UpdateFeeRuleInput!): FeeRule!
+  deleteFeeRule(id: ID!): Boolean!
 }

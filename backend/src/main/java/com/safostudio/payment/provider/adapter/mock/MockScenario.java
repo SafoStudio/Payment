@@ -1,16 +1,14 @@
 package com.safostudio.payment.provider.adapter.mock;
 
 import com.safostudio.payment.provider.adapter.ProviderResult;
+import java.util.Map;
+import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.Map;
-import java.util.UUID;
-
 /**
- * Shared scenario parsing for mock adapters.
- * Config contract: {"behavior":"SUCCESS|DECLINE|TIMEOUT|MALFORMED"}.
- * Absent or empty config → SUCCESS.
+ * Shared scenario parsing for mock adapters. Config contract:
+ * {"behavior":"SUCCESS|DECLINE|TIMEOUT|MALFORMED"}. Absent or empty config → SUCCESS.
  */
 final class MockScenario {
 
@@ -23,8 +21,7 @@ final class MockScenario {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
 
-  private MockScenario() {
-  }
+  private MockScenario() {}
 
   static Behavior parse(String config) {
     if (config == null || config.isBlank()) {
@@ -45,17 +42,22 @@ final class MockScenario {
     }
   }
 
-  static ProviderResult apply(String adapterKey, String operation, UUID operationId, Behavior behavior) {
+  static ProviderResult apply(
+      String adapterKey, String operation, UUID operationId, Behavior behavior) {
     return switch (behavior) {
-      case SUCCESS -> ProviderResult.approved(
+      case SUCCESS ->
+          ProviderResult.approved(
               adapterKey + "-" + operation + "-" + operationId,
               Map.of("provider", adapterKey, "operation", operation));
-      case DECLINE -> ProviderResult.declined("MOCK_DECLINED",
-              Map.of("provider", adapterKey, "operation", operation));
-      case TIMEOUT -> ProviderResult.error("MOCK_TIMEOUT",
-              Map.of("provider", adapterKey, "operation", operation));
-      case MALFORMED -> ProviderResult.error("MALFORMED_CONFIG",
-              Map.of("provider", adapterKey, "operation", operation));
+      case DECLINE ->
+          ProviderResult.declined(
+              "MOCK_DECLINED", Map.of("provider", adapterKey, "operation", operation));
+      case TIMEOUT ->
+          ProviderResult.error(
+              "MOCK_TIMEOUT", Map.of("provider", adapterKey, "operation", operation));
+      case MALFORMED ->
+          ProviderResult.error(
+              "MALFORMED_CONFIG", Map.of("provider", adapterKey, "operation", operation));
     };
   }
 }

@@ -5,16 +5,15 @@ import java.util.Map;
 import java.util.UUID;
 
 public record ProviderRequest(
-        UUID paymentId,
-        UUID operationId,
-        String paymentReference,
-        BigDecimal amount,
-        String currency,
-        String method,
-        String config,
-        Map<String, String> metadata,
-        Map<String, String> credentials
-) {
+    UUID paymentId,
+    UUID operationId,
+    String paymentReference,
+    BigDecimal amount,
+    String currency,
+    String method,
+    String config,
+    Map<String, String> metadata,
+    Map<String, String> credentials) {
   public ProviderRequest {
     if (paymentId == null) {
       throw new IllegalArgumentException("paymentId is required");

@@ -1,16 +1,15 @@
 package com.safostudio.payment.refund.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -19,8 +18,7 @@ import java.util.UUID;
 @Table("refunds")
 public class Refund {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID paymentId;
 
@@ -46,23 +44,26 @@ public class Refund {
 
   private Instant updatedAt;
 
-  public static Refund create(UUID paymentId, BigDecimal amount,
-                              String currency, String reason,
-                              UUID originalTransactionId) {
+  public static Refund create(
+      UUID paymentId,
+      BigDecimal amount,
+      String currency,
+      String reason,
+      UUID originalTransactionId) {
 
     validateAmount(amount);
 
     return Refund.builder()
-            .id(null)
-            .paymentId(paymentId)
-            .amount(amount)
-            .currency(currency)
-            .status(RefundStatus.PENDING)
-            .reason(reason)
-            .originalTransactionId(originalTransactionId)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .id(null)
+        .paymentId(paymentId)
+        .amount(amount)
+        .currency(currency)
+        .status(RefundStatus.PENDING)
+        .reason(reason)
+        .originalTransactionId(originalTransactionId)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
   public void process() {

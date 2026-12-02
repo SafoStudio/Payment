@@ -1,11 +1,10 @@
 package com.safostudio.payment.payment.dto;
 
 import com.safostudio.payment.payment.domain.PaymentType;
-import lombok.Builder;
-import lombok.Value;
-
 import java.math.BigDecimal;
 import java.util.UUID;
+import lombok.Builder;
+import lombok.Value;
 
 @Value
 @Builder

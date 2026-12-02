@@ -6,13 +6,12 @@ import com.safostudio.payment.notification.dto.NotificationResponse;
 import com.safostudio.payment.notification.repository.NotificationRepository;
 import com.safostudio.payment.shared.cursor.CursorCodec;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,17 +23,17 @@ public class NotificationService {
   private final NotificationRepository notificationRepository;
 
   @Transactional(readOnly = true)
-  public NotificationPageResponse findPage(String status, String type, Integer limit, String after) {
+  public NotificationPageResponse findPage(
+      String status, String type, Integer limit, String after) {
     int effectiveLimit = normalizeLimit(limit);
-    CursorCodec.Cursor cursor = after != null && !after.isBlank()
-            ? CursorCodec.decode(after)
-            : null;
+    CursorCodec.Cursor cursor =
+        after != null && !after.isBlank() ? CursorCodec.decode(after) : null;
 
     Instant cursorTime = cursor != null ? cursor.createdAt() : null;
     UUID cursorId = cursor != null ? cursor.id() : null;
 
-    List<Notification> fetched = notificationRepository.findPage(
-            status, type, cursorTime, cursorId, effectiveLimit + 1);
+    List<Notification> fetched =
+        notificationRepository.findPage(status, type, cursorTime, cursorId, effectiveLimit + 1);
 
     boolean hasMore = fetched.size() > effectiveLimit;
     List<Notification> page = hasMore ? fetched.subList(0, effectiveLimit) : fetched;
@@ -46,17 +45,15 @@ public class NotificationService {
     }
 
     return new NotificationPageResponse(
-            page.stream().map(NotificationResponse::fromDomain).toList(),
-            nextCursor,
-            hasMore
-    );
+        page.stream().map(NotificationResponse::fromDomain).toList(), nextCursor, hasMore);
   }
 
   @Transactional(readOnly = true)
   public NotificationResponse get(UUID id) {
-    return notificationRepository.findById(id)
-            .map(NotificationResponse::fromDomain)
-            .orElseThrow(() -> BusinessException.notificationNotFound(id));
+    return notificationRepository
+        .findById(id)
+        .map(NotificationResponse::fromDomain)
+        .orElseThrow(() -> BusinessException.notificationNotFound(id));
   }
 
   private int normalizeLimit(Integer limit) {

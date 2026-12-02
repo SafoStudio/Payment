@@ -1,15 +1,14 @@
 package com.safostudio.payment.provider.crypto;
 
 import com.safostudio.payment.shared.exception.BusinessException;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 @Component
 public class CryptoService {
@@ -27,7 +26,7 @@ public class CryptoService {
     byte[] decoded = Base64.getDecoder().decode(base64Key);
     if (decoded.length != KEY_LENGTH_BYTES) {
       throw new IllegalStateException(
-              "payment.provider.credentials-key must be 32 bytes (base64), got " + decoded.length);
+          "payment.provider.credentials-key must be 32 bytes (base64), got " + decoded.length);
     }
     this.key = new SecretKeySpec(decoded, "AES");
   }
@@ -59,7 +58,7 @@ public class CryptoService {
       byte[] combined = Base64.getDecoder().decode(encrypted);
       if (combined.length < IV_LENGTH + TAG_LENGTH_BYTES) {
         throw new IllegalStateException(
-                "Credential decryption failed: ciphertext too short (" + combined.length + " bytes)");
+            "Credential decryption failed: ciphertext too short (" + combined.length + " bytes)");
       }
       byte[] iv = new byte[IV_LENGTH];
       System.arraycopy(combined, 0, iv, 0, IV_LENGTH);

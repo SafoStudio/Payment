@@ -10,7 +10,6 @@ export interface PasskeyCredential {
 
 @Injectable({ providedIn: 'root' })
 export class PasskeyCredentialsService {
-
   async list(): Promise<PasskeyCredential[]> {
     const response = await fetch('/webauthn/credentials', {
       method: 'GET',

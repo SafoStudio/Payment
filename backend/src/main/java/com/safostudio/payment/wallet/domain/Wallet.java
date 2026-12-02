@@ -2,6 +2,9 @@ package com.safostudio.payment.wallet.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.util.MoneyUtils;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,10 +13,6 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
-
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,8 +20,7 @@ import java.util.UUID;
 @Table("wallets")
 public class Wallet {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID userId;
 
@@ -32,8 +30,7 @@ public class Wallet {
 
   private WalletStatus status;
 
-  @Version
-  private Long version;
+  @Version private Long version;
 
   private Instant createdAt;
 

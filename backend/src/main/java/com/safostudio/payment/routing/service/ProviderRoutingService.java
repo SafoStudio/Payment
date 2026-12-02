@@ -9,15 +9,14 @@ import com.safostudio.payment.routing.domain.RoutingRule;
 import com.safostudio.payment.routing.dto.ResolvedProvider;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -36,17 +35,14 @@ public class ProviderRoutingService {
       throw BusinessException.noProviderAvailable(method, currency, amount);
     }
 
-    List<UUID> providerIds = candidates.stream()
-            .map(RoutingRule::getProviderId)
-            .distinct()
-            .toList();
+    List<UUID> providerIds =
+        candidates.stream().map(RoutingRule::getProviderId).distinct().toList();
 
     Map<UUID, Provider> providersById = providers.findByIds(providerIds);
 
     Map<UUID, ProviderCapability> capabilityByProviderId =
-            capabilities.findMatching(providerIds, method, currency)
-                    .stream()
-                    .collect(Collectors.toMap(ProviderCapability::getProviderId, c -> c));
+        capabilities.findMatching(providerIds, method, currency).stream()
+            .collect(Collectors.toMap(ProviderCapability::getProviderId, c -> c));
 
     for (RoutingRule rule : candidates) {
       Provider provider = providersById.get(rule.getProviderId());

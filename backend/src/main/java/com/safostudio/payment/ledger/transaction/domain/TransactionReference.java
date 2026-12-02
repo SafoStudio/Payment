@@ -3,8 +3,8 @@ package com.safostudio.payment.ledger.transaction.domain;
 import java.util.UUID;
 
 /**
- * Semantic pointer from a ledger transaction to the business entity that produced it.
- * {@code type} names the entity kind, {@code id} is its UUID. Both null means "no reference".
+ * Semantic pointer from a ledger transaction to the business entity that produced it. {@code type}
+ * names the entity kind, {@code id} is its UUID. Both null means "no reference".
  */
 public record TransactionReference(ReferenceType type, UUID id) {
 

@@ -1,4 +1,9 @@
-query Notifications($status: NotificationStatus, $type: NotificationType, $limit: Int, $after: String) {
+query Notifications(
+  $status: NotificationStatus
+  $type: NotificationType
+  $limit: Int
+  $after: String
+) {
   notifications(status: $status, type: $type, limit: $limit, after: $after) {
     items {
       id

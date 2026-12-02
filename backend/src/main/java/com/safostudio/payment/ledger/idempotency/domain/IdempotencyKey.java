@@ -1,14 +1,13 @@
 package com.safostudio.payment.ledger.idempotency.domain;
 
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -17,8 +16,7 @@ import java.util.UUID;
 @Table("idempotency_keys")
 public class IdempotencyKey {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private String operation;
 

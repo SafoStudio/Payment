@@ -1,16 +1,15 @@
 package com.safostudio.payment.ledger.transaction.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -19,8 +18,7 @@ import java.util.UUID;
 @Table("transactions")
 public class Transaction {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID debitWalletId;
 
@@ -42,10 +40,13 @@ public class Transaction {
 
   private Instant createdAt;
 
-  public static Transaction createTransfer(UUID fromWallet, UUID toWallet,
-                                           BigDecimal amount, String currency,
-                                           String description,
-                                           TransactionReference reference) {
+  public static Transaction createTransfer(
+      UUID fromWallet,
+      UUID toWallet,
+      BigDecimal amount,
+      String currency,
+      String description,
+      TransactionReference reference) {
     validateAmount(amount);
 
     if (fromWallet.equals(toWallet)) {
@@ -53,23 +54,26 @@ public class Transaction {
     }
 
     return Transaction.builder()
-            .debitWalletId(fromWallet)
-            .creditWalletId(toWallet)
-            .amount(amount)
-            .currency(currency)
-            .type(TransactionType.TRANSFER)
-            .status(TransactionStatus.PENDING)
-            .description(description)
-            .referenceType(reference != null ? reference.type() : null)
-            .referenceId(reference != null ? reference.id() : null)
-            .createdAt(Instant.now())
-            .build();
+        .debitWalletId(fromWallet)
+        .creditWalletId(toWallet)
+        .amount(amount)
+        .currency(currency)
+        .type(TransactionType.TRANSFER)
+        .status(TransactionStatus.PENDING)
+        .description(description)
+        .referenceType(reference != null ? reference.type() : null)
+        .referenceId(reference != null ? reference.id() : null)
+        .createdAt(Instant.now())
+        .build();
   }
 
-  public static Transaction createAdjustment(UUID debitWalletId, UUID creditWalletId,
-                                             BigDecimal amount, String currency,
-                                             String description,
-                                             TransactionReference reference) {
+  public static Transaction createAdjustment(
+      UUID debitWalletId,
+      UUID creditWalletId,
+      BigDecimal amount,
+      String currency,
+      String description,
+      TransactionReference reference) {
     validateAmount(amount);
 
     if (debitWalletId.equals(creditWalletId)) {
@@ -77,17 +81,17 @@ public class Transaction {
     }
 
     return Transaction.builder()
-            .debitWalletId(debitWalletId)
-            .creditWalletId(creditWalletId)
-            .amount(amount)
-            .currency(currency)
-            .type(TransactionType.ADJUSTMENT)
-            .status(TransactionStatus.PENDING)
-            .description(description)
-            .referenceType(reference != null ? reference.type() : null)
-            .referenceId(reference != null ? reference.id() : null)
-            .createdAt(Instant.now())
-            .build();
+        .debitWalletId(debitWalletId)
+        .creditWalletId(creditWalletId)
+        .amount(amount)
+        .currency(currency)
+        .type(TransactionType.ADJUSTMENT)
+        .status(TransactionStatus.PENDING)
+        .description(description)
+        .referenceType(reference != null ? reference.type() : null)
+        .referenceId(reference != null ? reference.id() : null)
+        .createdAt(Instant.now())
+        .build();
   }
 
   public void complete() {
@@ -110,12 +114,15 @@ public class Transaction {
   public boolean isPending() {
     return status == TransactionStatus.PENDING;
   }
+
   public boolean isCompleted() {
     return status == TransactionStatus.COMPLETED;
   }
+
   public boolean isFailed() {
     return status == TransactionStatus.FAILED;
   }
+
   public boolean isCancelled() {
     return status == TransactionStatus.CANCELLED;
   }

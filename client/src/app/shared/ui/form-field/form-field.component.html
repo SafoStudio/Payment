@@ -1,6 +1,6 @@
 <div class="field">
   @if (label()) {
-  <label class="field__label" [attr.for]="forId()">{{ label() }}</label>
+    <label class="field__label" [attr.for]="forId()">{{ label() }}</label>
   }
 
   <div class="field__control">
@@ -8,8 +8,8 @@
   </div>
 
   @if (error()) {
-  <p class="field__error" role="alert">{{ error() }}</p>
+    <p class="field__error" role="alert">{{ error() }}</p>
   } @else if (hint()) {
-  <p class="field__hint">{{ hint() }}</p>
+    <p class="field__hint">{{ hint() }}</p>
   }
 </div>

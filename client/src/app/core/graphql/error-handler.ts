@@ -1,12 +1,7 @@
 import { CombinedError } from '@urql/core';
 import type { GraphQLError } from '@0no-co/graphql.web';
 
-export type AppErrorType =
-  | 'UNAUTHENTICATED'
-  | 'FORBIDDEN'
-  | 'BAD_REQUEST'
-  | 'NETWORK'
-  | 'UNKNOWN';
+export type AppErrorType = 'UNAUTHENTICATED' | 'FORBIDDEN' | 'BAD_REQUEST' | 'NETWORK' | 'UNKNOWN';
 
 export class AppError extends Error {
   readonly type: AppErrorType;
@@ -25,10 +20,7 @@ export class AppError extends Error {
 export function toAppError(error: unknown): AppError {
   if (error instanceof CombinedError) {
     if (error.networkError) {
-      return new AppError(
-        'NETWORK',
-        'Network error. Check your connection and try again.',
-      );
+      return new AppError('NETWORK', 'Network error. Check your connection and try again.');
     }
 
     const first = error.graphQLErrors[0];

@@ -2,11 +2,10 @@ package com.safostudio.payment.refund.dto;
 
 import com.safostudio.payment.refund.domain.Refund;
 import com.safostudio.payment.refund.domain.RefundStatus;
-import lombok.Builder;
-import lombok.Value;
-
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Builder;
+import lombok.Value;
 
 @Value
 @Builder
@@ -27,19 +26,19 @@ public class RefundResponse {
 
   public static RefundResponse from(Refund refund) {
     return RefundResponse.builder()
-            .id(refund.getId())
-            .paymentId(refund.getPaymentId())
-            .amount(refund.getAmount().toPlainString())
-            .currency(refund.getCurrency())
-            .status(refund.getStatus())
-            .reason(refund.getReason())
-            .originalTransactionId(refund.getOriginalTransactionId())
-            .refundTransactionId(refund.getRefundTransactionId())
-            .providerId(refund.getProviderId())
-            .providerReference(refund.getProviderReference())
-            .failureReason(refund.getFailureReason())
-            .createdAt(refund.getCreatedAt())
-            .updatedAt(refund.getUpdatedAt())
-            .build();
+        .id(refund.getId())
+        .paymentId(refund.getPaymentId())
+        .amount(refund.getAmount().toPlainString())
+        .currency(refund.getCurrency())
+        .status(refund.getStatus())
+        .reason(refund.getReason())
+        .originalTransactionId(refund.getOriginalTransactionId())
+        .refundTransactionId(refund.getRefundTransactionId())
+        .providerId(refund.getProviderId())
+        .providerReference(refund.getProviderReference())
+        .failureReason(refund.getFailureReason())
+        .createdAt(refund.getCreatedAt())
+        .updatedAt(refund.getUpdatedAt())
+        .build();
   }
 }

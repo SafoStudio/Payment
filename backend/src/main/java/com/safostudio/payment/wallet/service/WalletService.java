@@ -5,9 +5,15 @@ import com.safostudio.payment.shared.security.AppUserDetails;
 import com.safostudio.payment.shared.util.MoneyUtils;
 import com.safostudio.payment.wallet.domain.Wallet;
 import com.safostudio.payment.wallet.domain.WalletStatus;
-import com.safostudio.payment.wallet.repository.WalletRepository;
 import com.safostudio.payment.wallet.dto.CreateWalletRequest;
 import com.safostudio.payment.wallet.dto.WalletResponse;
+import com.safostudio.payment.wallet.repository.WalletRepository;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -16,13 +22,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -51,7 +50,8 @@ public class WalletService {
       throw BusinessException.walletAlreadyExists(request.getUserId(), request.getCurrency());
     }
 
-    Wallet wallet = Wallet.builder()
+    Wallet wallet =
+        Wallet.builder()
             .userId(request.getUserId())
             .balance(BigDecimal.ZERO)
             .currency(request.getCurrency())
@@ -77,8 +77,8 @@ public class WalletService {
     }
 
     return walletRepository.findAllByUserId(userId).stream()
-            .map(WalletResponse::fromDomain)
-            .toList();
+        .map(WalletResponse::fromDomain)
+        .toList();
   }
 
   @Transactional
@@ -122,14 +122,13 @@ public class WalletService {
 
   @Transactional(readOnly = true)
   public List<WalletResponse> getAllWallets() {
-    return walletRepository.findAllUserWallets().stream()
-            .map(WalletResponse::fromDomain)
-            .toList();
+    return walletRepository.findAllUserWallets().stream().map(WalletResponse::fromDomain).toList();
   }
 
   private Wallet findWalletById(UUID walletId) {
-    return walletRepository.findById(walletId)
-            .orElseThrow(() -> BusinessException.walletNotFound(walletId));
+    return walletRepository
+        .findById(walletId)
+        .orElseThrow(() -> BusinessException.walletNotFound(walletId));
   }
 
   @Transactional(readOnly = true)

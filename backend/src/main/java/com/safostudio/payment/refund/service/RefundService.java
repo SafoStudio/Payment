@@ -7,14 +7,13 @@ import com.safostudio.payment.refund.dto.CreateRefundRequest;
 import com.safostudio.payment.refund.dto.RefundResponse;
 import com.safostudio.payment.refund.repository.RefundRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -33,11 +32,10 @@ public class RefundService {
     var payment = payments.findPayment(request.getPaymentId());
 
     String key = request.getIdempotencyKey();
-    String fingerprint = idempotencyService.fingerprint(new RefundFingerprint(
-            request.getPaymentId(),
-            request.getAmount(),
-            request.getCurrency()
-    ));
+    String fingerprint =
+        idempotencyService.fingerprint(
+            new RefundFingerprint(
+                request.getPaymentId(), request.getAmount(), request.getCurrency()));
 
     IdempotencyService.Result idem = idempotencyService.tryStart(OPERATION, key, fingerprint);
     switch (idem.outcome()) {
@@ -46,7 +44,9 @@ public class RefundService {
       }
       case IN_PROGRESS -> throw BusinessException.idempotencyInProgress(key);
       case MISMATCH -> throw BusinessException.idempotencyKeyReuse(key);
-      case PROCEED -> { /* continue */ }
+      case PROCEED -> {
+        /* continue */
+      }
     }
 
     if (!payment.isSucceeded()) {
@@ -59,13 +59,13 @@ public class RefundService {
       throw BusinessException.currencyMismatch(payment.getCurrency(), request.getCurrency());
     }
 
-    Refund refund = Refund.create(
+    Refund refund =
+        Refund.create(
             request.getPaymentId(),
             request.getAmount(),
             request.getCurrency(),
             request.getReason(),
-            payment.getTransactionId()
-    );
+            payment.getTransactionId());
 
     refund = refundRepository.save(refund);
     refundSagaService.start(refund);
@@ -83,17 +83,15 @@ public class RefundService {
 
   @Transactional(readOnly = true)
   public RefundResponse getRefund(UUID refundId) {
-    return refundRepository.findById(refundId)
-            .map(RefundResponse::from)
-            .orElseThrow(() -> BusinessException.refundNotFound(refundId));
+    return refundRepository
+        .findById(refundId)
+        .map(RefundResponse::from)
+        .orElseThrow(() -> BusinessException.refundNotFound(refundId));
   }
 
   @Transactional(readOnly = true)
   public List<RefundResponse> getRefundsByPayment(UUID paymentId) {
-    return refundRepository.findByPaymentId(paymentId)
-            .stream()
-            .map(RefundResponse::from)
-            .toList();
+    return refundRepository.findByPaymentId(paymentId).stream().map(RefundResponse::from).toList();
   }
 
   private RefundResponse replayRefund(String response, String key) {
@@ -104,10 +102,11 @@ public class RefundService {
       throw BusinessException.internalError("Invalid idempotency response for key: " + key);
     }
 
-    return refundRepository.findById(refundId)
-            .map(RefundResponse::from)
-            .orElseThrow(() -> BusinessException.internalError(
-                    "Refund not found for idempotency key: " + key));
+    return refundRepository
+        .findById(refundId)
+        .map(RefundResponse::from)
+        .orElseThrow(
+            () -> BusinessException.internalError("Refund not found for idempotency key: " + key));
   }
 
   private record RefundFingerprint(UUID paymentId, BigDecimal amount, String currency) {}

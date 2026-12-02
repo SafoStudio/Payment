@@ -1,7 +1,3 @@
 package com.safostudio.payment.provider.dto;
 
-public record SetCredentialRequest(
-        String credentialKey,
-        String value
-) {
-}
+public record SetCredentialRequest(String credentialKey, String value) {}

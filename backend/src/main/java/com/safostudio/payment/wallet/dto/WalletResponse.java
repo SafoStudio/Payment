@@ -1,11 +1,10 @@
 package com.safostudio.payment.wallet.dto;
 
 import com.safostudio.payment.wallet.domain.Wallet;
-import lombok.Builder;
-import lombok.Value;
-
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Builder;
+import lombok.Value;
 
 @Value
 @Builder
@@ -21,13 +20,13 @@ public class WalletResponse {
 
   public static WalletResponse fromDomain(Wallet wallet) {
     return WalletResponse.builder()
-            .id(wallet.getId())
-            .userId(wallet.getUserId())
-            .balance(wallet.getBalance().toPlainString())
-            .currency(wallet.getCurrency())
-            .status(wallet.getStatus().name())
-            .createdAt(wallet.getCreatedAt())
-            .updatedAt(wallet.getUpdatedAt())
-            .build();
+        .id(wallet.getId())
+        .userId(wallet.getUserId())
+        .balance(wallet.getBalance().toPlainString())
+        .currency(wallet.getCurrency())
+        .status(wallet.getStatus().name())
+        .createdAt(wallet.getCreatedAt())
+        .updatedAt(wallet.getUpdatedAt())
+        .build();
   }
 }

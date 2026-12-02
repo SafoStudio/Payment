@@ -1,55 +1,59 @@
 type Refund {
-    id: ID!
-    paymentId: ID!
-    amount: String!
-    currency: String!
-    status: RefundStatus!
-    reason: String
-    originalTransactionId: ID!
-    refundTransactionId: ID
-    providerId: ID
-    providerReference: String
-    failureReason: String
-    createdAt: String!
-    updatedAt: String!
+  id: ID!
+  paymentId: ID!
+  amount: String!
+  currency: String!
+  status: RefundStatus!
+  reason: String
+  originalTransactionId: ID!
+  refundTransactionId: ID
+  providerId: ID
+  providerReference: String
+  failureReason: String
+  createdAt: String!
+  updatedAt: String!
 }
 
 enum RefundStatus {
-    PENDING
-    PROCESSING
-    COMPLETED
-    FAILED
-    REJECTED
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REJECTED
 }
 
 input CreateRefundInput {
-    paymentId: ID!
-    amount: String!
-    currency: String!
-    reason: String
-    idempotencyKey: String!
+  paymentId: ID!
+  amount: String!
+  currency: String!
+  reason: String
+  idempotencyKey: String!
 }
 
 input RefundFilterInput {
-    status: RefundStatus
-    currency: String
+  status: RefundStatus
+  currency: String
 }
 
 type RefundPage {
-    items: [Refund!]!
-    nextCursor: String
-    hasMore: Boolean!
+  items: [Refund!]!
+  nextCursor: String
+  hasMore: Boolean!
 }
 
 extend type Query {
-    refund(id: ID!): Refund
-    refundsByPayment(paymentId: ID!): [Refund!]!
-    refunds(filter: RefundFilterInput, limit: Int = 20, after: String): RefundPage!
+  refund(id: ID!): Refund
+  refundsByPayment(paymentId: ID!): [Refund!]!
+  refunds(filter: RefundFilterInput, limit: Int = 20, after: String): RefundPage!
 }
 
 extend type Mutation {
-    """Stores a pending refund for explicit approval."""
-    createRefund(input: CreateRefundInput!): Refund!
-    """Queues a pending refund for background processing and returns its current status."""
-    processRefund(id: ID!): Refund!
+  """
+  Stores a pending refund for explicit approval.
+  """
+  createRefund(input: CreateRefundInput!): Refund!
+  """
+  Queues a pending refund for background processing and returns its current status.
+  """
+  processRefund(id: ID!): Refund!
 }

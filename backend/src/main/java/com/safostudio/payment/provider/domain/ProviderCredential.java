@@ -1,15 +1,14 @@
 package com.safostudio.payment.provider.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -18,8 +17,7 @@ import java.util.UUID;
 @Table("provider_credentials")
 public class ProviderCredential {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID providerId;
 
@@ -31,16 +29,17 @@ public class ProviderCredential {
 
   private Instant rotatedAt;
 
-  public static ProviderCredential create(UUID providerId, String credentialKey, String encryptedValue) {
+  public static ProviderCredential create(
+      UUID providerId, String credentialKey, String encryptedValue) {
     validateCredentialKey(credentialKey);
     validateEncryptedValue(encryptedValue);
 
     return ProviderCredential.builder()
-            .providerId(providerId)
-            .credentialKey(credentialKey)
-            .encryptedValue(encryptedValue)
-            .createdAt(Instant.now())
-            .build();
+        .providerId(providerId)
+        .credentialKey(credentialKey)
+        .encryptedValue(encryptedValue)
+        .createdAt(Instant.now())
+        .build();
   }
 
   public void rotate(String encryptedValue) {

@@ -1,15 +1,14 @@
 package com.safostudio.payment.routing.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -18,8 +17,7 @@ import java.util.UUID;
 @Table("routing_rules")
 public class RoutingRule {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private String method;
 
@@ -37,8 +35,8 @@ public class RoutingRule {
 
   private Instant updatedAt;
 
-  public static RoutingRule create(String method, String currency, UUID providerId,
-                                   int priority, int weight) {
+  public static RoutingRule create(
+      String method, String currency, UUID providerId, int priority, int weight) {
     validateMethod(method);
     validateCurrency(currency);
     validateProviderId(providerId);
@@ -46,15 +44,15 @@ public class RoutingRule {
     validateWeight(weight);
 
     return RoutingRule.builder()
-            .method(method)
-            .currency(currency)
-            .providerId(providerId)
-            .priority(priority)
-            .weight(weight)
-            .enabled(true)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .method(method)
+        .currency(currency)
+        .providerId(providerId)
+        .priority(priority)
+        .weight(weight)
+        .enabled(true)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
   public void update(int priority, int weight, boolean enabled) {
@@ -84,9 +82,7 @@ public class RoutingRule {
   }
 
   public boolean matches(String method, String currency) {
-    return enabled
-            && this.method.equals(method)
-            && this.currency.equals(currency);
+    return enabled && this.method.equals(method) && this.currency.equals(currency);
   }
 
   private static void validateMethod(String method) {

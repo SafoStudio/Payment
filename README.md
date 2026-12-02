@@ -86,3 +86,21 @@ npm start
 | `http://localhost:5050` | pgAdmin with the default `PGADMIN_PORT`. From pgAdmin, connect to PostgreSQL at host `postgres` and port `5432`. |
 
 Press Ctrl+C in each terminal to stop the API and frontend. Run `docker compose down` from the root to stop Compose services and keep the named volumes.
+
+## Quick commands
+
+Run from the repository root; Node.js and JDK 21 must be installed. First run `npm run setup` to install frontend dependencies.
+
+| Command | Action |
+| --- | --- |
+| `npm run api` / `npm run web` | Start the backend / frontend in separate terminals. |
+| `npm run lint` | Check Java, TypeScript and Angular templates. |
+| `npm run lint:fix` | Apply safe lint fixes and formatting, then check both apps. |
+| `npm run fmt` | Format Java and supported project sources/configuration. |
+| `npm run fmt:check` | Check formatting without changing source files. |
+| `npm run check` | Check formatting, lint and production builds; no database or tests. |
+| `npm run help` | Show all commands, including per-app variants. |
+
+Backend equivalents from `backend/`: `.\mvnw.cmd checkstyle:check`, `.\mvnw.cmd spotless:check`, `.\mvnw.cmd spotless:apply`. Frontend equivalents from `client/`: `npm run lint`, `npm run lint:fix`, `npm run format:check`, `npm run format`. On Linux/macOS use `./mvnw`.
+
+Maven checks Java formatting and lint during `validate`; frontend builds run codegen, ESLint and Prettier checks. Check commands never apply source fixes automatically. Generated GraphQL code, build outputs and local working notes/reports are excluded from formatting/linting. SQL migrations are not formatted.

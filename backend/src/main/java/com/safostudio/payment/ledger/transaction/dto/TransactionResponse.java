@@ -1,11 +1,10 @@
 package com.safostudio.payment.ledger.transaction.dto;
 
 import com.safostudio.payment.ledger.transaction.domain.Transaction;
-import lombok.Builder;
-import lombok.Value;
-
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Builder;
+import lombok.Value;
 
 @Value
 @Builder
@@ -25,19 +24,18 @@ public class TransactionResponse {
 
   public static TransactionResponse fromDomain(Transaction transaction) {
     return TransactionResponse.builder()
-            .id(transaction.getId())
-            .debitWalletId(transaction.getDebitWalletId())
-            .creditWalletId(transaction.getCreditWalletId())
-            .amount(transaction.getAmount().toPlainString())
-            .currency(transaction.getCurrency())
-            .type(transaction.getType().name())
-            .status(transaction.getStatus().name())
-            .description(transaction.getDescription())
-            .referenceId(transaction.getReferenceId())
-            .referenceType(transaction.getReferenceType() != null
-                    ? transaction.getReferenceType().name()
-                    : null)
-            .createdAt(transaction.getCreatedAt())
-            .build();
+        .id(transaction.getId())
+        .debitWalletId(transaction.getDebitWalletId())
+        .creditWalletId(transaction.getCreditWalletId())
+        .amount(transaction.getAmount().toPlainString())
+        .currency(transaction.getCurrency())
+        .type(transaction.getType().name())
+        .status(transaction.getStatus().name())
+        .description(transaction.getDescription())
+        .referenceId(transaction.getReferenceId())
+        .referenceType(
+            transaction.getReferenceType() != null ? transaction.getReferenceType().name() : null)
+        .createdAt(transaction.getCreatedAt())
+        .build();
   }
 }

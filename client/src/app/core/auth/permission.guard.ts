@@ -9,15 +9,11 @@ export function permissionGuard(required: readonly string[]): CanActivateFn {
     const router = inject(Router);
 
     if (auth.loading()) {
-      await firstValueFrom(
-        toObservable(auth.loading).pipe(filter((loading) => !loading)),
-      );
+      await firstValueFrom(toObservable(auth.loading).pipe(filter((loading) => !loading)));
     }
     if (!auth.isAuthenticated()) {
       return router.createUrlTree(['/auth']);
     }
-    return !auth.hasAnyPermission([...required])
-      ? router.createUrlTree(['/forbidden'])
-      : true;
+    return !auth.hasAnyPermission([...required]) ? router.createUrlTree(['/forbidden']) : true;
   };
 }

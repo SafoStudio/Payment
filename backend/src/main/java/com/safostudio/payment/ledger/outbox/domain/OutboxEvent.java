@@ -1,14 +1,13 @@
 package com.safostudio.payment.ledger.outbox.domain;
 
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -17,8 +16,7 @@ import java.util.UUID;
 @Table("outbox_events")
 public class OutboxEvent {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID eventId;
 
@@ -49,20 +47,20 @@ public class OutboxEvent {
     DEAD
   }
 
-  public static OutboxEvent pending(UUID eventId, String aggregateType, UUID aggregateId,
-                                    String eventType, String payload) {
+  public static OutboxEvent pending(
+      UUID eventId, String aggregateType, UUID aggregateId, String eventType, String payload) {
     return OutboxEvent.builder()
-            .id(null)
-            .eventId(eventId)
-            .aggregateType(aggregateType)
-            .aggregateId(aggregateId)
-            .eventType(eventType)
-            .payload(payload)
-            .status(OutboxStatus.PENDING)
-            .attempts(0)
-            .nextAttemptAt(Instant.now())
-            .createdAt(Instant.now())
-            .build();
+        .id(null)
+        .eventId(eventId)
+        .aggregateType(aggregateType)
+        .aggregateId(aggregateId)
+        .eventType(eventType)
+        .payload(payload)
+        .status(OutboxStatus.PENDING)
+        .attempts(0)
+        .nextAttemptAt(Instant.now())
+        .createdAt(Instant.now())
+        .build();
   }
 
   public void markProcessed() {

@@ -1,7 +1,6 @@
 package com.safostudio.payment.shared.cursor;
 
 import com.safostudio.payment.shared.exception.BusinessException;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -15,16 +14,14 @@ public final class CursorCodec {
 
   public static String encode(Instant createdAt, UUID id) {
     String raw = createdAt.toString() + SEPARATOR + id;
-    return Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    return Base64.getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
   }
 
   public static Cursor decode(String cursor) {
     try {
-      String raw = new String(
-              Base64.getUrlDecoder().decode(cursor),
-              StandardCharsets.UTF_8
-      );
+      String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
       int sep = raw.indexOf(SEPARATOR);
       if (sep <= 0) {
         throw new IllegalArgumentException("missing separator");

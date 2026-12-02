@@ -10,14 +10,13 @@ import com.safostudio.payment.routing.dto.UpdateRoutingRuleRequest;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.shared.cursor.CursorCodec;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -30,17 +29,17 @@ public class RoutingRuleService {
   private final ProviderQueryService providers;
 
   @Transactional(readOnly = true)
-  public RoutingRulePageResponse getRoutingRules(String method, String currency,
-                                                 Boolean enabled, Integer limit, String after) {
+  public RoutingRulePageResponse getRoutingRules(
+      String method, String currency, Boolean enabled, Integer limit, String after) {
     int effectiveLimit = normalizeLimit(limit);
-    CursorCodec.Cursor cursor = after != null && !after.isBlank()
-            ? CursorCodec.decode(after)
-            : null;
+    CursorCodec.Cursor cursor =
+        after != null && !after.isBlank() ? CursorCodec.decode(after) : null;
 
     Instant cursorTime = cursor != null ? cursor.createdAt() : null;
     UUID cursorId = cursor != null ? cursor.id() : null;
 
-    List<RoutingRule> fetched = routingRuleRepository.findPage(
+    List<RoutingRule> fetched =
+        routingRuleRepository.findPage(
             method, currency, enabled, cursorTime, cursorId, effectiveLimit + 1);
 
     boolean hasMore = fetched.size() > effectiveLimit;
@@ -52,21 +51,22 @@ public class RoutingRuleService {
       nextCursor = CursorCodec.encode(last.getCreatedAt(), last.getId());
     }
 
-    Map<UUID, Provider> providersById = providers.findByIds(page.stream().map(RoutingRule::getProviderId).toList());
+    Map<UUID, Provider> providersById =
+        providers.findByIds(page.stream().map(RoutingRule::getProviderId).toList());
 
     return new RoutingRulePageResponse(
-            page.stream()
-                    .map(r -> RoutingRuleResponse.fromDomain(
-                            r, providersById.get(r.getProviderId())))
-                    .toList(),
-            nextCursor,
-            hasMore
-    );
+        page.stream()
+            .map(r -> RoutingRuleResponse.fromDomain(r, providersById.get(r.getProviderId())))
+            .toList(),
+        nextCursor,
+        hasMore);
   }
 
   @Transactional(readOnly = true)
   public RoutingRuleResponse getRoutingRule(UUID id) {
-    RoutingRule rule = routingRuleRepository.findById(id)
+    RoutingRule rule =
+        routingRuleRepository
+            .findById(id)
             .orElseThrow(() -> BusinessException.routingRuleNotFound(id));
     Provider provider = providers.findById(rule.getProviderId()).orElse(null);
     return RoutingRuleResponse.fromDomain(rule, provider);
@@ -74,20 +74,22 @@ public class RoutingRuleService {
 
   @Transactional
   public RoutingRuleResponse create(CreateRoutingRuleRequest request) {
-    Provider provider = providers.findById(request.providerId())
+    Provider provider =
+        providers
+            .findById(request.providerId())
             .orElseThrow(() -> BusinessException.providerNotFound(request.providerId()));
 
     String method = request.method().name();
 
     if (routingRuleRepository.existsByMethodAndCurrencyAndProviderId(
-            method, request.currency(), request.providerId())) {
+        method, request.currency(), request.providerId())) {
       throw BusinessException.routingRuleAlreadyExists(
-              method, request.currency(), request.providerId());
+          method, request.currency(), request.providerId());
     }
 
-    RoutingRule rule = RoutingRule.create(
-            method, request.currency(), request.providerId(),
-            request.priority(), request.weight());
+    RoutingRule rule =
+        RoutingRule.create(
+            method, request.currency(), request.providerId(), request.priority(), request.weight());
 
     RoutingRule saved = routingRuleRepository.save(rule);
     return RoutingRuleResponse.fromDomain(saved, provider);
@@ -95,7 +97,9 @@ public class RoutingRuleService {
 
   @Transactional
   public RoutingRuleResponse update(UUID id, UpdateRoutingRuleRequest request) {
-    RoutingRule rule = routingRuleRepository.findById(id)
+    RoutingRule rule =
+        routingRuleRepository
+            .findById(id)
             .orElseThrow(() -> BusinessException.routingRuleNotFound(id));
 
     rule.update(request.priority(), request.weight(), request.enabled());
@@ -123,9 +127,11 @@ public class RoutingRuleService {
     routingRuleRepository.deleteById(id);
   }
 
-  private RoutingRuleResponse changeEnabled(UUID id,
-                                            java.util.function.Consumer<RoutingRule> action) {
-    RoutingRule rule = routingRuleRepository.findById(id)
+  private RoutingRuleResponse changeEnabled(
+      UUID id, java.util.function.Consumer<RoutingRule> action) {
+    RoutingRule rule =
+        routingRuleRepository
+            .findById(id)
             .orElseThrow(() -> BusinessException.routingRuleNotFound(id));
     action.accept(rule);
     RoutingRule saved = routingRuleRepository.save(rule);

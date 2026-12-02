@@ -3,10 +3,9 @@ package com.safostudio.payment.ledger.audit.service;
 import com.safostudio.payment.ledger.audit.repository.AuditLogRepository;
 import com.safostudio.payment.ledger.outbox.domain.OutboxEvent;
 import com.safostudio.payment.ledger.outbox.handler.OutboxEventHandler;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -21,7 +20,11 @@ public class AuditOutboxHandler implements OutboxEventHandler {
 
   @Override
   public void handle(OutboxEvent event) {
-    auditLogRepository.insertOutboxEntry(event.getAggregateType(), event.getAggregateId(),
-            event.getEventType(), event.getPayload(), event.getEventId());
+    auditLogRepository.insertOutboxEntry(
+        event.getAggregateType(),
+        event.getAggregateId(),
+        event.getEventType(),
+        event.getPayload(),
+        event.getEventId());
   }
 }

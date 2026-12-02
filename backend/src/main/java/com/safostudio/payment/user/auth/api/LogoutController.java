@@ -2,6 +2,7 @@ package com.safostudio.payment.user.auth.api;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -14,8 +15,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
 @Slf4j
 @RestController
 @RequestMapping("/auth")
@@ -25,12 +24,13 @@ public class LogoutController {
   private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
   private final SecurityContextHolderStrategy securityContextHolderStrategy =
-          SecurityContextHolder.getContextHolderStrategy();
+      SecurityContextHolder.getContextHolderStrategy();
 
   @PostMapping("/logout")
-  public ResponseEntity<Map<String, Object>> logout(Authentication authentication,
-                                                    HttpServletRequest httpRequest,
-                                                    HttpServletResponse httpResponse) {
+  public ResponseEntity<Map<String, Object>> logout(
+      Authentication authentication,
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
     if (authentication != null) {
       log.info("User logged out: email={}", authentication.getName());
     }

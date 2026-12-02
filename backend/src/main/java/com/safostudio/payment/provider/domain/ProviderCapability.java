@@ -1,16 +1,15 @@
 package com.safostudio.payment.provider.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -19,8 +18,7 @@ import java.util.UUID;
 @Table("provider_capabilities")
 public class ProviderCapability {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private UUID providerId;
 
@@ -38,26 +36,35 @@ public class ProviderCapability {
 
   private Instant updatedAt;
 
-  public static ProviderCapability create(UUID providerId, PaymentMethod method, String currency,
-                                          BigDecimal minAmount, BigDecimal maxAmount, Boolean enabled) {
+  public static ProviderCapability create(
+      UUID providerId,
+      PaymentMethod method,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      Boolean enabled) {
     validateMethod(method);
     validateCurrency(currency);
     validateAmounts(minAmount, maxAmount);
 
     return ProviderCapability.builder()
-            .providerId(providerId)
-            .method(method)
-            .currency(currency)
-            .minAmount(minAmount)
-            .maxAmount(maxAmount)
-            .enabled(enabled == null || enabled)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .providerId(providerId)
+        .method(method)
+        .currency(currency)
+        .minAmount(minAmount)
+        .maxAmount(maxAmount)
+        .enabled(enabled == null || enabled)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
-  public void update(PaymentMethod method, String currency,
-                     BigDecimal minAmount, BigDecimal maxAmount, Boolean enabled) {
+  public void update(
+      PaymentMethod method,
+      String currency,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      Boolean enabled) {
     validateMethod(method);
     validateCurrency(currency);
     validateAmounts(minAmount, maxAmount);
@@ -72,9 +79,9 @@ public class ProviderCapability {
 
   public boolean supports(BigDecimal amount) {
     return Boolean.TRUE.equals(enabled)
-            && amount != null
-            && amount.compareTo(minAmount) >= 0
-            && amount.compareTo(maxAmount) <= 0;
+        && amount != null
+        && amount.compareTo(minAmount) >= 0
+        && amount.compareTo(maxAmount) <= 0;
   }
 
   private static void validateMethod(PaymentMethod method) {

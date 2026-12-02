@@ -1,71 +1,75 @@
 type Payment {
-    id: ID!
-    walletId: ID!
-    targetWalletId: ID!
-    amount: String!
-    currency: String!
-    method: PaymentMethod!
-    status: PaymentStatus!
-    type: PaymentType!
-    idempotencyKey: String
-    description: String
-    transactionId: ID
-    providerId: ID
-    providerReference: String
-    failureReason: String
-    createdAt: String!
-    updatedAt: String!
+  id: ID!
+  walletId: ID!
+  targetWalletId: ID!
+  amount: String!
+  currency: String!
+  method: PaymentMethod!
+  status: PaymentStatus!
+  type: PaymentType!
+  idempotencyKey: String
+  description: String
+  transactionId: ID
+  providerId: ID
+  providerReference: String
+  failureReason: String
+  createdAt: String!
+  updatedAt: String!
 }
 
 type PaymentPage {
-    items: [Payment!]!
-    nextCursor: String
-    hasMore: Boolean!
+  items: [Payment!]!
+  nextCursor: String
+  hasMore: Boolean!
 }
 
 enum PaymentStatus {
-    PENDING
-    PROCESSING
-    SUCCEEDED
-    FAILED
-    REFUNDED
-    CANCELLED
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  CANCELLED
 }
 
 enum PaymentType {
-    TRANSFER
-    TOP_UP
-    WITHDRAWAL
-    REFUND
-    PAYMENT
+  TRANSFER
+  TOP_UP
+  WITHDRAWAL
+  REFUND
+  PAYMENT
 }
 
 input CreatePaymentInput {
-    targetWalletId: ID!
-    amount: String!
-    currency: String!
-    method: PaymentMethod!
-    idempotencyKey: String!
-    description: String
+  targetWalletId: ID!
+  amount: String!
+  currency: String!
+  method: PaymentMethod!
+  idempotencyKey: String!
+  description: String
 }
 
 input PaymentFilterInput {
-    status: PaymentStatus
-    type: PaymentType
-    currency: String
+  status: PaymentStatus
+  type: PaymentType
+  currency: String
 }
 
 extend type Query {
-    payment(id: ID!): Payment!
-    paymentByIdempotencyKey(key: String!): Payment
-    paymentsByWallet(walletId: ID!): [Payment!]!
-    payments(filter: PaymentFilterInput, limit: Int = 20, after: String): PaymentPage!
+  payment(id: ID!): Payment!
+  paymentByIdempotencyKey(key: String!): Payment
+  paymentsByWallet(walletId: ID!): [Payment!]!
+  payments(filter: PaymentFilterInput, limit: Int = 20, after: String): PaymentPage!
 }
 
 extend type Mutation {
-    """Stores a pending payment and queues background processing."""
-    createPayment(input: CreatePaymentInput!): Payment!
-    """Returns the current payment status. Payment processing is queued on creation."""
-    processPayment(id: ID!): Payment!
-    cancelPayment(id: ID!): Payment!
+  """
+  Stores a pending payment and queues background processing.
+  """
+  createPayment(input: CreatePaymentInput!): Payment!
+  """
+  Returns the current payment status. Payment processing is queued on creation.
+  """
+  processPayment(id: ID!): Payment!
+  cancelPayment(id: ID!): Payment!
 }

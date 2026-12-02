@@ -4,8 +4,4 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record AdjustBalanceInput(
-        UUID walletId,
-        BigDecimal amount,
-        String reason,
-        String idempotencyKey
-) {}
+    UUID walletId, BigDecimal amount, String reason, String idempotencyKey) {}

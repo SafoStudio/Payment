@@ -1,5 +1,10 @@
 package com.safostudio.payment.saga;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.safostudio.payment.payment.domain.PaymentStatus;
 import com.safostudio.payment.payment.domain.PaymentType;
 import com.safostudio.payment.payment.dto.CreatePaymentRequest;
@@ -15,6 +20,8 @@ import com.safostudio.payment.shared.rls.RlsSystemContext;
 import com.safostudio.payment.wallet.domain.Wallet;
 import com.safostudio.payment.wallet.domain.WalletStatus;
 import com.safostudio.payment.wallet.repository.WalletRepository;
+import java.math.BigDecimal;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,14 +30,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.math.BigDecimal;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest(properties = "payment.saga.batch-size=1")
 @Transactional
@@ -71,7 +70,8 @@ class AsyncSagaTests {
       assertEquals(1, countEvents(paid.getId(), "PaymentSucceeded"));
       assertProviderInUse(paid.getProviderId());
 
-      var refundRequest = CreateRefundRequest.builder()
+      var refundRequest =
+          CreateRefundRequest.builder()
               .paymentId(paid.getId())
               .amount(new BigDecimal("10.00"))
               .currency("USD")
@@ -79,8 +79,11 @@ class AsyncSagaTests {
               .build();
       var refund = refunds.createRefund(refundRequest);
       assertEquals(RefundStatus.PENDING, refund.getStatus());
-      assertNull(jdbc.queryForObject(
-              "SELECT next_attempt_at FROM saga_instances WHERE aggregate_id = ?", java.sql.Timestamp.class, refund.getId()));
+      assertNull(
+          jdbc.queryForObject(
+              "SELECT next_attempt_at FROM saga_instances WHERE aggregate_id = ?",
+              java.sql.Timestamp.class,
+              refund.getId()));
 
       assertEquals(RefundStatus.PENDING, refunds.processRefund(refund.getId()).getStatus());
       assertEquals(RefundStatus.PENDING, refunds.processRefund(refund.getId()).getStatus());
@@ -111,8 +114,12 @@ class AsyncSagaTests {
       assertEquals("LEDGER_FAILED", failed.getFailureReason());
       assertNotNull(failed.getProviderReference());
       assertNull(failed.getTransactionId());
-      assertEquals(0, jdbc.queryForObject(
-              "SELECT count(*) FROM transactions WHERE reference_id = ?", Integer.class, payment.getId()));
+      assertEquals(
+          0,
+          jdbc.queryForObject(
+              "SELECT count(*) FROM transactions WHERE reference_id = ?",
+              Integer.class,
+              payment.getId()));
       assertEquals(1, countEvents(payment.getId(), "PaymentFailed"));
     }
   }
@@ -128,53 +135,68 @@ class AsyncSagaTests {
       assertEquals(PaymentStatus.CANCELLED, cancelled.getStatus());
       assertNull(cancelled.getProviderId());
       assertNull(cancelled.getTransactionId());
-      assertEquals("CANCELLED", jdbc.queryForObject(
-              "SELECT status FROM saga_instances WHERE aggregate_id = ?", String.class, payment.getId()));
+      assertEquals(
+          "CANCELLED",
+          jdbc.queryForObject(
+              "SELECT status FROM saga_instances WHERE aggregate_id = ?",
+              String.class,
+              payment.getId()));
     }
   }
 
   private CreatePaymentRequest paymentRequest(UUID source, UUID target) {
     return CreatePaymentRequest.builder()
-            .walletId(source)
-            .targetWalletId(target)
-            .amount(new BigDecimal("20.00"))
-            .currency("USD")
-            .method("CARD")
-            .type(PaymentType.PAYMENT)
-            .idempotencyKey(UUID.randomUUID().toString())
-            .build();
+        .walletId(source)
+        .targetWalletId(target)
+        .amount(new BigDecimal("20.00"))
+        .currency("USD")
+        .method("CARD")
+        .type(PaymentType.PAYMENT)
+        .idempotencyKey(UUID.randomUUID().toString())
+        .build();
   }
 
   private UUID wallet(String amount) {
-    return wallets.save(Wallet.builder()
-            .status(WalletStatus.ACTIVE)
-            .currency("USD")
-            .balance(new BigDecimal(amount))
-            .createdAt(java.time.Instant.now())
-            .updatedAt(java.time.Instant.now())
-            .build()).getId();
+    return wallets
+        .save(
+            Wallet.builder()
+                .status(WalletStatus.ACTIVE)
+                .currency("USD")
+                .balance(new BigDecimal(amount))
+                .createdAt(java.time.Instant.now())
+                .updatedAt(java.time.Instant.now())
+                .build())
+        .getId();
   }
 
   private void runStep(UUID aggregateId) {
     // The test transaction shares one PostgreSQL now() with all worker calls.
-    jdbc.update("""
+    jdbc.update(
+        """
         UPDATE saga_instances SET next_attempt_at = now() - interval '1 day'
         WHERE aggregate_id = ? AND next_attempt_at IS NOT NULL
-        """, aggregateId);
+        """,
+        aggregateId);
     worker.poll();
   }
 
   private int countEvents(UUID aggregateId, String eventType) {
-    return jdbc.queryForObject("""
+    return jdbc.queryForObject(
+        """
         SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = ?
-        """, Integer.class, aggregateId, eventType);
+        """,
+        Integer.class,
+        aggregateId,
+        eventType);
   }
 
   private void assertProviderInUse(UUID providerId) {
     // The FK violation aborts its SQL transaction. Isolate it from the rest of the fixture.
     var savepoint = new TransactionTemplate(transactions);
     savepoint.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
-    BusinessException failure = assertThrows(BusinessException.class,
+    BusinessException failure =
+        assertThrows(
+            BusinessException.class,
             () -> savepoint.executeWithoutResult(status -> providers.delete(providerId)));
     assertEquals(ErrorCode.PROVIDER_IN_USE, failure.getCode());
   }

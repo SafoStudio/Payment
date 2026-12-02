@@ -1,15 +1,14 @@
 package com.safostudio.payment.provider.domain;
 
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -18,8 +17,7 @@ import java.util.UUID;
 @Table("providers")
 public class Provider {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private String code;
 
@@ -39,23 +37,23 @@ public class Provider {
 
   private Instant updatedAt;
 
-  public static Provider create(String code, String name, String adapterKey,
-                                ProviderType type, String config) {
+  public static Provider create(
+      String code, String name, String adapterKey, ProviderType type, String config) {
     validateCode(code);
     validateName(name);
     validateAdapterKey(adapterKey);
     validateType(type);
 
     return Provider.builder()
-            .code(code)
-            .name(name)
-            .adapterKey(adapterKey)
-            .status(ProviderStatus.DISABLED)
-            .type(type)
-            .config(config)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .code(code)
+        .name(name)
+        .adapterKey(adapterKey)
+        .status(ProviderStatus.DISABLED)
+        .type(type)
+        .config(config)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
   public void update(String name, String adapterKey, ProviderType type, String config) {

@@ -9,12 +9,11 @@ import com.safostudio.payment.saga.domain.SagaStep;
 import com.safostudio.payment.saga.service.SagaHandler;
 import com.safostudio.payment.saga.service.SagaQueue;
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -47,8 +46,11 @@ public class PaymentSagaService implements SagaHandler {
     switch (saga.getCurrentStep()) {
       case INITIATE -> advance(saga, processor.selectProvider(payment), SagaStep.AUTHORIZE);
       case AUTHORIZE -> advance(saga, processor.authorize(payment), SagaStep.LEDGER);
-      case LEDGER -> saga.finish(SagaStatus.COMPLETED, null, snapshot(processor.postTransfer(payment)));
-      default -> throw BusinessException.internalError("Invalid payment saga step: " + saga.getCurrentStep());
+      case LEDGER ->
+          saga.finish(SagaStatus.COMPLETED, null, snapshot(processor.postTransfer(payment)));
+      default ->
+          throw BusinessException.internalError(
+              "Invalid payment saga step: " + saga.getCurrentStep());
     }
   }
 
@@ -80,8 +82,9 @@ public class PaymentSagaService implements SagaHandler {
   }
 
   private Payment lockPayment(SagaInstance saga) {
-    return paymentRepository.findByIdForUpdate(saga.getAggregateId())
-            .orElseThrow(() -> BusinessException.paymentNotFound(saga.getAggregateId()));
+    return paymentRepository
+        .findByIdForUpdate(saga.getAggregateId())
+        .orElseThrow(() -> BusinessException.paymentNotFound(saga.getAggregateId()));
   }
 
   private String snapshot(Payment payment) {

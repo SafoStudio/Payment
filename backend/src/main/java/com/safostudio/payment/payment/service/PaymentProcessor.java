@@ -13,13 +13,12 @@ import com.safostudio.payment.provider.service.ProviderQueryService;
 import com.safostudio.payment.routing.dto.ResolvedProvider;
 import com.safostudio.payment.routing.service.ProviderRoutingService;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -39,7 +38,9 @@ public class PaymentProcessor {
     payment.markAsProcessing();
     ResolvedProvider resolved;
     try {
-      resolved = providerRoutingService.resolve(payment.getMethod(), payment.getCurrency(), payment.getAmount());
+      resolved =
+          providerRoutingService.resolve(
+              payment.getMethod(), payment.getCurrency(), payment.getAmount());
     } catch (BusinessException e) {
       log.warn("No provider for payment {}: {}", payment.getId(), e.getMessage());
       return fail(payment, null, NO_PROVIDER);
@@ -60,13 +61,22 @@ public class PaymentProcessor {
       return fail(payment, payment.getProviderId(), NO_PROVIDER);
     }
 
-    ProviderResult result = providerOperations.authorize(provider, payment.getId(), payment.getAmount(),
-            payment.getCurrency(), payment.getMethod());
+    ProviderResult result =
+        providerOperations.authorize(
+            provider,
+            payment.getId(),
+            payment.getAmount(),
+            payment.getCurrency(),
+            payment.getMethod());
 
     if (!result.isApproved()) {
       String reason = result.declineCode() != null ? result.declineCode() : "PROVIDER_ERROR";
-      log.info("Payment {} not approved by provider {}: status={}, reason={}",
-              payment.getId(), provider.getCode(), result.status(), reason);
+      log.info(
+          "Payment {} not approved by provider {}: status={}, reason={}",
+          payment.getId(),
+          provider.getCode(),
+          result.status(),
+          reason);
       return fail(payment, provider.getId(), reason);
     }
 
@@ -94,7 +104,8 @@ public class PaymentProcessor {
   }
 
   public Payment postTransfer(Payment payment) {
-    TransferRequest request = TransferRequest.builder()
+    TransferRequest request =
+        TransferRequest.builder()
             .fromWalletId(payment.getWalletId())
             .toWalletId(payment.getTargetWalletId())
             .amount(payment.getAmount())
@@ -103,10 +114,8 @@ public class PaymentProcessor {
             .description(payment.getDescription())
             .build();
 
-    var transaction = transferService.transfer(
-            request,
-            TransactionReference.payment(payment.getId())
-    );
+    var transaction =
+        transferService.transfer(request, TransactionReference.payment(payment.getId()));
     payment.succeed(transaction.getId(), payment.getProviderId(), payment.getProviderReference());
     Payment saved = paymentRepository.save(payment);
 

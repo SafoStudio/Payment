@@ -11,14 +11,13 @@ import com.safostudio.payment.saga.domain.SagaStep;
 import com.safostudio.payment.saga.service.SagaHandler;
 import com.safostudio.payment.saga.service.SagaQueue;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
-
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -64,8 +63,12 @@ public class RefundSagaService implements SagaHandler {
         }
       }
       case AUTHORIZE -> advance(saga, processor.authorize(refund, payment), SagaStep.LEDGER);
-      case LEDGER -> saga.finish(SagaStatus.COMPLETED, null, snapshot(processor.postTransfer(refund, payment)));
-      default -> throw BusinessException.internalError("Invalid refund saga step: " + saga.getCurrentStep());
+      case LEDGER ->
+          saga.finish(
+              SagaStatus.COMPLETED, null, snapshot(processor.postTransfer(refund, payment)));
+      default ->
+          throw BusinessException.internalError(
+              "Invalid refund saga step: " + saga.getCurrentStep());
     }
   }
 
@@ -87,15 +90,17 @@ public class RefundSagaService implements SagaHandler {
     Refund refund = existing.get();
     Payment payment = payments.lockForRefund(refund.getPaymentId());
     String failureReason = saga.getCurrentStep() == SagaStep.LEDGER ? "LEDGER_FAILED" : reason;
-    if (refund.getStatus() == RefundStatus.PENDING || refund.getStatus() == RefundStatus.PROCESSING) {
+    if (refund.getStatus() == RefundStatus.PENDING
+        || refund.getStatus() == RefundStatus.PROCESSING) {
       refund = processor.fail(refund, payment, refund.getProviderId(), failureReason);
     }
     saga.finish(status, failureReason, snapshot(refund));
   }
 
   private Refund getRefund(UUID refundId) {
-    return refundRepository.findById(refundId)
-            .orElseThrow(() -> BusinessException.refundNotFound(refundId));
+    return refundRepository
+        .findById(refundId)
+        .orElseThrow(() -> BusinessException.refundNotFound(refundId));
   }
 
   private String snapshot(Refund refund) {

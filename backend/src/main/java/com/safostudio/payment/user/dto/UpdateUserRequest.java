@@ -14,16 +14,16 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class UpdateUserRequest {
 
-    @Email(message = "Invalid email format")
-    @Size(max = 255, message = "Email must be less than 255 characters")
-    private String email;
+  @Email(message = "Invalid email format")
+  @Size(max = 255, message = "Email must be less than 255 characters")
+  private String email;
 
-    @Pattern(regexp = "^\\+?[0-9\\-\\s]{10,20}$", message = "Invalid phone number format")
-    private String phone;
+  @Pattern(regexp = "^\\+?[0-9\\-\\s]{10,20}$", message = "Invalid phone number format")
+  private String phone;
 
-    @Size(min = 2, max = 100, message = "First name must be between 2 and 100 characters")
-    private String firstName;
+  @Size(min = 2, max = 100, message = "First name must be between 2 and 100 characters")
+  private String firstName;
 
-    @Size(min = 2, max = 100, message = "Last name must be between 2 and 100 characters")
-    private String lastName;
+  @Size(min = 2, max = 100, message = "Last name must be between 2 and 100 characters")
+  private String lastName;
 }

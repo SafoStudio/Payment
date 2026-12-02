@@ -1,15 +1,14 @@
 package com.safostudio.payment.provider.repository;
 
 import com.safostudio.payment.provider.domain.ProviderCapability;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.data.repository.CrudRepository;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jdbc.repository.query.Query;
+import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ProviderCapabilityRepository extends CrudRepository<ProviderCapability, UUID> {
@@ -17,12 +16,13 @@ public interface ProviderCapabilityRepository extends CrudRepository<ProviderCap
   List<ProviderCapability> findByProviderId(UUID providerId);
 
   Optional<ProviderCapability> findByProviderIdAndMethodAndCurrency(
-          UUID providerId, String method, String currency);
+      UUID providerId, String method, String currency);
 
   @Query("SELECT * FROM provider_capabilities WHERE provider_id IN (:providerIds)")
   List<ProviderCapability> findByProviderIds(@Param("providerIds") Collection<UUID> providerIds);
 
-  @Query("""
+  @Query(
+      """
       SELECT * FROM provider_capabilities
       WHERE provider_id IN (:providerIds)
         AND method = :method::text
@@ -30,9 +30,7 @@ public interface ProviderCapabilityRepository extends CrudRepository<ProviderCap
         AND enabled = TRUE
       """)
   List<ProviderCapability> findByProviderIdsAndMethodAndCurrency(
-          @Param("providerIds") Collection<UUID> providerIds,
-          @Param("method") String method,
-          @Param("currency") String currency
-  );
-
+      @Param("providerIds") Collection<UUID> providerIds,
+      @Param("method") String method,
+      @Param("currency") String currency);
 }

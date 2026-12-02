@@ -3,16 +3,15 @@ package com.safostudio.payment.provider.adapter.mock;
 import com.safostudio.payment.provider.adapter.ProviderAdapter;
 import com.safostudio.payment.provider.adapter.ProviderRequest;
 import com.safostudio.payment.provider.adapter.ProviderResult;
-import org.springframework.stereotype.Component;
-
 import java.util.Map;
 import java.util.Set;
+import org.springframework.stereotype.Component;
 
 @Component
 public class MockProviderAdapter implements ProviderAdapter {
 
-  private static final Map<String, String> REFERENCE_PREFIXES = Map.of(
-          "CARD", "mock-card", "BANK_TRANSFER", "mock-bank", "WALLET", "mock-wallet");
+  private static final Map<String, String> REFERENCE_PREFIXES =
+      Map.of("CARD", "mock-card", "BANK_TRANSFER", "mock-bank", "WALLET", "mock-wallet");
 
   @Override
   public String adapterKey() {
@@ -39,6 +38,7 @@ public class MockProviderAdapter implements ProviderAdapter {
     if (prefix == null) {
       return ProviderResult.error("UNSUPPORTED_METHOD", Map.of("method", request.method()));
     }
-    return MockScenario.apply(prefix, operation, request.operationId(), MockScenario.parse(request.config()));
+    return MockScenario.apply(
+        prefix, operation, request.operationId(), MockScenario.parse(request.config()));
   }
 }

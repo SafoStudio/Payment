@@ -1,11 +1,10 @@
 package com.safostudio.payment.provider.adapter;
 
 import com.safostudio.payment.shared.exception.BusinessException;
-import org.springframework.stereotype.Component;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.stereotype.Component;
 
 @Component
 public class ProviderAdapterRegistry {
@@ -29,7 +28,8 @@ public class ProviderAdapterRegistry {
     return adapterKeys;
   }
 
-  private static void register(Map<String, ProviderAdapter> adapters, String key, ProviderAdapter adapter) {
+  private static void register(
+      Map<String, ProviderAdapter> adapters, String key, ProviderAdapter adapter) {
     if (adapters.putIfAbsent(key, adapter) != null) {
       throw new IllegalStateException("Duplicate provider adapter key: " + key);
     }
@@ -42,5 +42,4 @@ public class ProviderAdapterRegistry {
     }
     return adapter;
   }
-
 }

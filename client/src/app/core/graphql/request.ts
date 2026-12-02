@@ -5,7 +5,9 @@ export async function queryFromNetwork<Data, Variables extends AnyVariables>(
   document: TypedDocumentNode<Data, Variables>,
   variables: Variables,
 ): Promise<Data> {
-  return readData(await gqlClient.query(document, variables, { requestPolicy: 'network-only' }).toPromise());
+  return readData(
+    await gqlClient.query(document, variables, { requestPolicy: 'network-only' }).toPromise(),
+  );
 }
 
 export async function mutate<Data, Variables extends AnyVariables>(

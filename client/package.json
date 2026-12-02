@@ -9,7 +9,12 @@
     "test": "ng test",
     "codegen": "graphql-codegen --config codegen.ts",
     "prestart": "npm run codegen",
-    "prebuild": "npm run codegen"
+    "prebuild": "npm run codegen && npm run lint && npm run format:check",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "format": "prettier --write . --ignore-path ../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../.prettierignore",
+    "check": "npm run build"
   },
   "private": true,
   "packageManager": "npm@11.12.1",
@@ -30,13 +35,19 @@
     "@angular/build": "^22.2.3",
     "@angular/cli": "^22.2.3",
     "@angular/compiler-cli": "^22.2.0",
+    "@eslint/js": "10.0.1",
     "@graphql-codegen/cli": "^7.4.6",
     "@graphql-codegen/typed-document-node": "^7.2.0",
     "@graphql-codegen/typescript": "^6.1.2",
     "@graphql-codegen/typescript-operations": "^6.1.10",
+    "angular-eslint": "22.8.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
+    "typescript-eslint": "8.74.0",
     "vitest": "^5.0.0"
   }
 }

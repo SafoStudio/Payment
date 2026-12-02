@@ -3,11 +3,7 @@ package com.safostudio.payment.provider.adapter;
 import java.util.Map;
 
 public record ProviderResult(
-        Status status,
-        String providerReference,
-        String declineCode,
-        Map<String, String> raw
-) {
+    Status status, String providerReference, String declineCode, Map<String, String> raw) {
   public enum Status {
     APPROVED,
     DECLINED,

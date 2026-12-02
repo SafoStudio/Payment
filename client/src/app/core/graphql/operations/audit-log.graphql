@@ -1,10 +1,4 @@
-query AuditLogs(
-  $entityType: String
-  $action: String
-  $userId: ID
-  $limit: Int
-  $after: String
-) {
+query AuditLogs($entityType: String, $action: String, $userId: ID, $limit: Int, $after: String) {
   auditLogs(
     entityType: $entityType
     action: $action

@@ -1,13 +1,22 @@
 package com.safostudio.payment.ledger.outbox;
 
-import com.safostudio.payment.ledger.outbox.domain.OutboxEvent;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.safostudio.payment.ledger.audit.service.AuditOutboxHandler;
+import com.safostudio.payment.ledger.outbox.domain.OutboxEvent;
 import com.safostudio.payment.ledger.outbox.handler.OutboxEventHandler;
 import com.safostudio.payment.ledger.outbox.repository.OutboxEventRepository;
 import com.safostudio.payment.ledger.outbox.service.OutboxPublisher;
 import com.safostudio.payment.ledger.outbox.service.OutboxService;
 import com.safostudio.payment.notification.outbox.NotificationOutboxHandler;
 import com.safostudio.payment.shared.rls.RlsSystemContext;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,16 +25,6 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 class TransactionalOutboxTests {
@@ -40,18 +39,23 @@ class TransactionalOutboxTests {
 
   @Test
   void appendingRequiresTheProducersTransaction() {
-    assertThrows(IllegalTransactionStateException.class,
-            () -> outbox.append("Payment", UUID.randomUUID(), "PaymentSucceeded", Map.of()));
+    assertThrows(
+        IllegalTransactionStateException.class,
+        () -> outbox.append("Payment", UUID.randomUUID(), "PaymentSucceeded", Map.of()));
   }
 
   @Test
   void producerRollbackDiscardsTheEvent() {
     UUID paymentId = UUID.randomUUID();
-    new TransactionTemplate(transactions).executeWithoutResult(status -> {
-      outbox.append("Payment", paymentId, "PaymentSucceeded", Map.of());
-      status.setRollbackOnly();
-    });
-    assertEquals(0, jdbc.queryForObject(
+    new TransactionTemplate(transactions)
+        .executeWithoutResult(
+            status -> {
+              outbox.append("Payment", paymentId, "PaymentSucceeded", Map.of());
+              status.setRollbackOnly();
+            });
+    assertEquals(
+        0,
+        jdbc.queryForObject(
             "SELECT count(*) FROM outbox_events WHERE aggregate_id = ?", Integer.class, paymentId));
   }
 
@@ -63,7 +67,9 @@ class TransactionalOutboxTests {
       publisher.publish();
       assertDelivered(eventId);
 
-      jdbc.update("UPDATE outbox_events SET status = 'PENDING', processed_at = NULL WHERE event_id = ?", eventId);
+      jdbc.update(
+          "UPDATE outbox_events SET status = 'PENDING', processed_at = NULL WHERE event_id = ?",
+          eventId);
       makeDue(eventId);
       publisher.publish();
       assertDelivered(eventId);
@@ -76,20 +82,22 @@ class TransactionalOutboxTests {
     try (RlsSystemContext ignored = RlsSystemContext.enter()) {
       UUID failing = appendPayment("PaymentFailed");
       UUID healthy = appendPayment("PaymentSucceeded");
-      OutboxEventHandler brokenHandler = new OutboxEventHandler() {
-        @Override
-        public List<String> supportedEventTypes() {
-          return List.of("PaymentFailed");
-        }
+      OutboxEventHandler brokenHandler =
+          new OutboxEventHandler() {
+            @Override
+            public List<String> supportedEventTypes() {
+              return List.of("PaymentFailed");
+            }
 
-        @Override
-        public void handle(OutboxEvent event) {
-          if (failing.equals(event.getEventId())) {
-            jdbc.queryForObject("SELECT 1 / 0", Integer.class);
-          }
-        }
-      };
-      new OutboxPublisher(events, List.of(audit, notifications, brokenHandler), transactions).publish();
+            @Override
+            public void handle(OutboxEvent event) {
+              if (failing.equals(event.getEventId())) {
+                jdbc.queryForObject("SELECT 1 / 0", Integer.class);
+              }
+            }
+          };
+      new OutboxPublisher(events, List.of(audit, notifications, brokenHandler), transactions)
+          .publish();
 
       OutboxEvent failed = events.findByEventId(failing).orElseThrow();
       assertEquals(OutboxEvent.OutboxStatus.FAILED, failed.getStatus());
@@ -107,22 +115,29 @@ class TransactionalOutboxTests {
 
   private UUID appendPayment(String eventType) {
     UUID paymentId = UUID.randomUUID();
-    outbox.append("Payment", paymentId, eventType, Map.of(
+    outbox.append(
+        "Payment",
+        paymentId,
+        eventType,
+        Map.of(
             "paymentId", paymentId.toString(),
             "amount", "10.00",
             "currency", "USD",
             "failureReason", "TEST"));
-    UUID eventId = jdbc.queryForObject(
+    UUID eventId =
+        jdbc.queryForObject(
             "SELECT event_id FROM outbox_events WHERE aggregate_id = ?", UUID.class, paymentId);
     makeDue(eventId);
     return eventId;
   }
 
   private void makeDue(UUID eventId) {
-    jdbc.update("""
+    jdbc.update(
+        """
         UPDATE outbox_events SET next_attempt_at = now() - interval '1 day'
         WHERE event_id = ?
-        """, eventId);
+        """,
+        eventId);
   }
 
   private void assertDelivered(UUID eventId) {
@@ -134,10 +149,12 @@ class TransactionalOutboxTests {
   }
 
   private int auditCount(UUID eventId) {
-    return jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE outbox_event_id = ?", Integer.class, eventId);
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM audit_log WHERE outbox_event_id = ?", Integer.class, eventId);
   }
 
   private int notificationCount(UUID eventId) {
-    return jdbc.queryForObject("SELECT count(*) FROM notifications WHERE outbox_event_id = ?", Integer.class, eventId);
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM notifications WHERE outbox_event_id = ?", Integer.class, eventId);
   }
 }

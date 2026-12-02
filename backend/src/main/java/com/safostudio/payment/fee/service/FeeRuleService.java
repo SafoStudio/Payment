@@ -6,14 +6,13 @@ import com.safostudio.payment.fee.domain.FeeRule;
 import com.safostudio.payment.fee.domain.FeeType;
 import com.safostudio.payment.fee.repository.FeeRuleRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -23,8 +22,7 @@ public class FeeRuleService {
 
   @Transactional(readOnly = true)
   public List<FeeRule> findAll() {
-    return StreamSupport.stream(feeRuleRepository.findAll().spliterator(), false)
-            .toList();
+    return StreamSupport.stream(feeRuleRepository.findAll().spliterator(), false).toList();
   }
 
   @Transactional(readOnly = true)
@@ -39,7 +37,8 @@ public class FeeRuleService {
 
   @Transactional
   public FeeRule create(CreateFeeRuleInput input) {
-    FeeRule feeRule = FeeRule.builder()
+    FeeRule feeRule =
+        FeeRule.builder()
             .id(null)
             .name(input.name())
             .transactionType(input.transactionType())
@@ -60,10 +59,9 @@ public class FeeRuleService {
   }
 
   /**
-   * Full replacement (PUT semantics): every mutable field is written as sent.
-   * Nullable money/currency/wallet fields are cleared when null, so switching
-   * fee type (e.g. FIXED -> PERCENTAGE) drops the now-irrelevant value.
-   * createdAt is preserved; updatedAt is refreshed.
+   * Full replacement (PUT semantics): every mutable field is written as sent. Nullable
+   * money/currency/wallet fields are cleared when null, so switching fee type (e.g. FIXED ->
+   * PERCENTAGE) drops the now-irrelevant value. createdAt is preserved; updatedAt is refreshed.
    */
   @Transactional
   public FeeRule update(UpdateFeeRuleInput input) {
@@ -79,7 +77,8 @@ public class FeeRuleService {
       throw BusinessException.validationError("feeType is required");
     }
 
-    FeeRule updated = existing.toBuilder()
+    FeeRule updated =
+        existing.toBuilder()
             .name(input.name())
             .transactionType(input.transactionType())
             .feeType(parseFeeType(input.feeType()))
@@ -107,8 +106,7 @@ public class FeeRuleService {
   }
 
   private FeeRule findByIdInternal(UUID id) {
-    return feeRuleRepository.findById(id)
-            .orElseThrow(() -> BusinessException.feeRuleNotFound(id));
+    return feeRuleRepository.findById(id).orElseThrow(() -> BusinessException.feeRuleNotFound(id));
   }
 
   private FeeType parseFeeType(String feeType) {

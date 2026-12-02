@@ -1,7 +1,6 @@
 package com.safostudio.payment.shared.util;
 
 import com.safostudio.payment.shared.exception.BusinessException;
-
 import java.math.BigDecimal;
 import java.util.Currency;
 

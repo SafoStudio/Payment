@@ -1,33 +1,33 @@
 type Wallet {
-    id: ID!
-    userId: ID!
-    balance: String!
-    currency: String!
-    status: WalletStatus!
-    createdAt: String!
-    updatedAt: String!
+  id: ID!
+  userId: ID!
+  balance: String!
+  currency: String!
+  status: WalletStatus!
+  createdAt: String!
+  updatedAt: String!
 }
 
 enum WalletStatus {
-    ACTIVE
-    BLOCKED
-    CLOSED
+  ACTIVE
+  BLOCKED
+  CLOSED
 }
 
 input CreateWalletInput {
-    userId: ID!
-    currency: String!
+  userId: ID!
+  currency: String!
 }
 
 extend type Query {
-    wallet(id: ID!): Wallet!
-    walletsByUserId(userId: ID!): [Wallet!]!
-    wallets: [Wallet!]!
+  wallet(id: ID!): Wallet!
+  walletsByUserId(userId: ID!): [Wallet!]!
+  wallets: [Wallet!]!
 }
 
 extend type Mutation {
-    createWallet(input: CreateWalletInput!): Wallet!
-    blockWallet(id: ID!): Wallet!
-    unblockWallet(id: ID!): Wallet!
-    closeWallet(id: ID!): Wallet!
+  createWallet(input: CreateWalletInput!): Wallet!
+  blockWallet(id: ID!): Wallet!
+  unblockWallet(id: ID!): Wallet!
+  closeWallet(id: ID!): Wallet!
 }

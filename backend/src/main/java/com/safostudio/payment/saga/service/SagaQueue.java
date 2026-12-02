@@ -2,15 +2,14 @@ package com.safostudio.payment.saga.service;
 
 import com.safostudio.payment.saga.domain.SagaInstance;
 import com.safostudio.payment.saga.repository.SagaRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -22,7 +21,8 @@ public class SagaQueue {
   @Value("${payment.saga.timeout:PT2M}")
   private Duration timeout;
 
-  public void start(String sagaType, String aggregateType, UUID aggregateId, String payload, boolean dispatch) {
+  public void start(
+      String sagaType, String aggregateType, UUID aggregateId, String payload, boolean dispatch) {
     SagaInstance saga = SagaInstance.create(sagaType, aggregateType, aggregateId, payload);
     if (dispatch) {
       saga.enqueue(timeout);

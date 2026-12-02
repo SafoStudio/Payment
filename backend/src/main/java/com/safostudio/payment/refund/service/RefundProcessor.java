@@ -13,13 +13,12 @@ import com.safostudio.payment.provider.service.ProviderQueryService;
 import com.safostudio.payment.refund.domain.Refund;
 import com.safostudio.payment.refund.repository.RefundRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -67,13 +66,24 @@ public class RefundProcessor {
       return fail(refund, payment, refund.getProviderId(), NO_PROVIDER);
     }
 
-    ProviderResult result = providerOperations.refund(provider, payment.getId(), refund.getId(), payment.getProviderReference(),
-            refund.getAmount(), refund.getCurrency(), payment.getMethod());
+    ProviderResult result =
+        providerOperations.refund(
+            provider,
+            payment.getId(),
+            refund.getId(),
+            payment.getProviderReference(),
+            refund.getAmount(),
+            refund.getCurrency(),
+            payment.getMethod());
 
     if (!result.isApproved()) {
       String reason = result.declineCode() != null ? result.declineCode() : "PROVIDER_ERROR";
-      log.info("Refund {} not approved by provider {}: status={}, reason={}",
-              refund.getId(), provider.getCode(), result.status(), reason);
+      log.info(
+          "Refund {} not approved by provider {}: status={}, reason={}",
+          refund.getId(),
+          provider.getCode(),
+          result.status(),
+          reason);
       return fail(refund, payment, provider.getId(), reason);
     }
 
@@ -82,7 +92,8 @@ public class RefundProcessor {
   }
 
   public Refund postTransfer(Refund refund, Payment payment) {
-    TransferRequest transferRequest = TransferRequest.builder()
+    TransferRequest transferRequest =
+        TransferRequest.builder()
             .fromWalletId(payment.getTargetWalletId())
             .toWalletId(payment.getWalletId())
             .amount(refund.getAmount())
@@ -91,10 +102,8 @@ public class RefundProcessor {
             .description("Refund for payment: " + payment.getId())
             .build();
 
-    var transaction = transferService.transfer(
-            transferRequest,
-            TransactionReference.refund(refund.getId())
-    );
+    var transaction =
+        transferService.transfer(transferRequest, TransactionReference.refund(refund.getId()));
 
     refund.complete(transaction.getId(), refund.getProviderId(), refund.getProviderReference());
 

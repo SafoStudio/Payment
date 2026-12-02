@@ -3,8 +3,8 @@ package com.safostudio.payment.provider.adapter;
 import java.util.Set;
 
 /**
- * Implementations must use the operation ID as the provider idempotency key.
- * A worker may repeat the call if it stops before persisting the provider result.
+ * Implementations must use the operation ID as the provider idempotency key. A worker may repeat
+ * the call if it stops before persisting the provider result.
  */
 public interface ProviderAdapter {
 

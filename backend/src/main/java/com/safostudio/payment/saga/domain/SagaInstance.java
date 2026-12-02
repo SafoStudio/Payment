@@ -1,5 +1,8 @@
 package com.safostudio.payment.saga.domain;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -8,10 +11,6 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.UUID;
-
 @Data
 @Builder
 @NoArgsConstructor
@@ -19,11 +18,9 @@ import java.util.UUID;
 @Table("saga_instances")
 public class SagaInstance {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
-  @Version
-  private Long version;
+  @Version private Long version;
 
   private String aggregateType;
   private UUID aggregateId;
@@ -38,23 +35,26 @@ public class SagaInstance {
   private Instant createdAt;
   private Instant updatedAt;
 
-  public static SagaInstance create(String sagaType, String aggregateType, UUID aggregateId, String payload) {
+  public static SagaInstance create(
+      String sagaType, String aggregateType, UUID aggregateId, String payload) {
     Instant now = Instant.now();
     return SagaInstance.builder()
-            .id(UUID.randomUUID())
-            .aggregateType(aggregateType)
-            .aggregateId(aggregateId)
-            .sagaType(sagaType)
-            .status(SagaStatus.RUNNING)
-            .currentStep(SagaStep.INITIATE)
-            .payload(payload)
-            .createdAt(now)
-            .updatedAt(now)
-            .build();
+        .id(UUID.randomUUID())
+        .aggregateType(aggregateType)
+        .aggregateId(aggregateId)
+        .sagaType(sagaType)
+        .status(SagaStatus.RUNNING)
+        .currentStep(SagaStep.INITIATE)
+        .payload(payload)
+        .createdAt(now)
+        .updatedAt(now)
+        .build();
   }
 
   public boolean isAwaitingDispatch() {
-    return status == SagaStatus.RUNNING && currentStep == SagaStep.INITIATE && nextAttemptAt == null;
+    return status == SagaStatus.RUNNING
+        && currentStep == SagaStep.INITIATE
+        && nextAttemptAt == null;
   }
 
   public void enqueue(Duration timeout) {

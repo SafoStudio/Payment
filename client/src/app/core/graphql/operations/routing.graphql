@@ -1,5 +1,17 @@
-query RoutingRules($method: PaymentMethod, $currency: String, $enabled: Boolean, $limit: Int, $after: String) {
-  routingRules(method: $method, currency: $currency, enabled: $enabled, limit: $limit, after: $after) {
+query RoutingRules(
+  $method: PaymentMethod
+  $currency: String
+  $enabled: Boolean
+  $limit: Int
+  $after: String
+) {
+  routingRules(
+    method: $method
+    currency: $currency
+    enabled: $enabled
+    limit: $limit
+    after: $after
+  ) {
     items {
       id
       method
