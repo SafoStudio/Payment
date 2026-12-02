@@ -2,6 +2,8 @@ package com.safostudio.payment.user.service;
 
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.AppUserDetails;
+import com.safostudio.payment.shared.security.ExecutionContext.Scope;
+import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.dto.CreateUserRequest;
 import com.safostudio.payment.user.dto.UpdateMeRequest;
@@ -75,6 +77,8 @@ public class UserService {
 
   @Transactional
   public UserResponse updateCurrentUser(UpdateMeRequest request) {
+    if (ExecutionContexts.require().scope() != Scope.IDENTITY)
+      throw new AccessDeniedException("Identity scope required");
     var user = activeActor();
     updateProfile(user, request.getFirstName(), request.getLastName(), request.getPhone());
     return response(users.save(user), true);
@@ -153,7 +157,13 @@ public class UserService {
     return email;
   }
 
+  @Transactional(readOnly = true)
+  public void requirePlatform(String permission) {
+    platform(permission);
+  }
+
   private void platform(String permission) {
+    ExecutionContexts.require(Scope.PLATFORM, permission);
     var user = activeActor();
     if (roles.findByUserId(user.getId()).stream()
         .noneMatch(r -> r.permissions().contains(permission)))

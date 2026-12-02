@@ -22,10 +22,12 @@ public class UserQueryService {
 
   private final UserRepository userRepository;
   private final PlatformRoleRepository roleRepository;
+  private final UserService userService;
 
   @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('platform:user:read')")
   @Transactional(readOnly = true)
   public UserPageResponse getUsers(String status, String roleCode, Integer limit, String after) {
+    userService.requirePlatform("platform:user:read");
     int effectiveLimit = normalizeLimit(limit);
     CursorCodec.Cursor cursor =
         after != null && !after.isBlank() ? CursorCodec.decode(after) : null;

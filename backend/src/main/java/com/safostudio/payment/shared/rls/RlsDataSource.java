@@ -7,16 +7,7 @@ import java.sql.SQLFeatureNotSupportedException;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 
-/**
- * DataSource wrapper that returns an RlsConnection for every borrow.
- *
- * <p>The RLS context (app.current_user_id, app.role) is resolved lazily by RlsConnection from
- * SecurityContextHolder on the first statement, so a SecurityContext established after the
- * connection is borrowed is still picked up. See RlsConnection for details.
- *
- * <p>Anonymous / unauthenticated requests get an empty context; RLS policies fail closed (no rows).
- * This is intentional: nothing should read data without an identity.
- */
+/** DataSource wrapper applying the explicit execution context transaction-locally. */
 public class RlsDataSource implements DataSource {
 
   private final DataSource delegate;

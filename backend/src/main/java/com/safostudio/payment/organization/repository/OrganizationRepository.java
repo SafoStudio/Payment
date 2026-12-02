@@ -56,15 +56,7 @@ public class OrganizationRepository {
               r.getTimestamp("expires_at").toInstant(),
               r.getTimestamp("created_at").toInstant());
 
-  public void selectContext(UUID organizationId) {
-    jdbc.queryForObject(
-        "SELECT set_config('app.organization_id', ?, true)",
-        String.class,
-        organizationId.toString());
-  }
-
-  public Organization insert(String name, UUID actor) {
-    UUID id = UUID.randomUUID();
+  public Organization insert(UUID id, String name, UUID actor) {
     Instant now = Instant.now();
     jdbc.update(
         "INSERT INTO organizations(id,name,created_by,created_at,updated_at) VALUES (?,?,?,?,?)",

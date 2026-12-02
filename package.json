@@ -19,6 +19,7 @@
     "fmt:web": "node tools/dev.mjs fmt:web",
     "fmt:check": "node tools/dev.mjs fmt:check",
     "build": "node tools/dev.mjs build",
-    "check": "node tools/dev.mjs check"
+    "check": "node tools/dev.mjs check",
+    "test:access": "node tools/dev.mjs test:access"
   }
 }

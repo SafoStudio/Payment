@@ -1,6 +1,7 @@
 package com.safostudio.payment.shared.rls;
 
-import com.safostudio.payment.shared.security.AppUserDetails;
+import com.safostudio.payment.shared.security.ExecutionContext;
+import com.safostudio.payment.shared.security.ExecutionContexts;
 import java.sql.Array;
 import java.sql.Blob;
 import java.sql.CallableStatement;
@@ -19,93 +20,60 @@ import java.sql.Struct;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
-import java.util.UUID;
 import java.util.concurrent.Executor;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 
-/**
- * Connection wrapper that sets the RLS context (app.current_user_id, app.role) via set_config(...,
- * true) before the first statement of a transaction that needs it.
- *
- * <p>The context is read lazily from SecurityContextHolder on the first
- * prepareStatement/createStatement, so a SecurityContext established after the connection is
- * borrowed (e.g. during registration) is still picked up.
- *
- * <p>set_config(..., true) is transaction-scoped: it applies until COMMIT/ROLLBACK. A
- * per-connection cache avoids redundant set_config calls within the same transaction when the
- * context did not change. The cache is invalidated on commit/rollback.
- *
- * <p>Fail-closed: missing userId/roles are passed as SQL NULL, so RLS policies match no rows
- * instead of failing on an invalid empty uuid.
- */
+/** Installs a server-resolved immutable context once per transaction. No membership lookups. */
 @Slf4j
 final class RlsConnection implements Connection {
 
   private final Connection delegate;
-  private UUID cachedUserId = null;
-  private String cachedRoles = "";
-  private boolean contextResolved = false;
+  private ExecutionContext cachedContext;
+  private boolean contextResolved;
 
   RlsConnection(Connection delegate) {
     this.delegate = delegate;
   }
 
   private void ensureRlsContext() throws SQLException {
-    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-
-    UUID userId = null;
-    String rolesCsv = "";
-    if (auth != null
-        && auth.isAuthenticated()
-        && auth.getPrincipal() instanceof AppUserDetails appUser) {
-      userId = appUser.getUserId();
-      rolesCsv =
-          appUser.getAuthorities().stream()
-              .map(GrantedAuthority::getAuthority)
-              .filter(Objects::nonNull)
-              .filter(a -> a.startsWith("ROLE_"))
-              .map(a -> a.substring("ROLE_".length()))
-              .collect(Collectors.joining(","));
-    }
-
-    log.debug(
-        "RLS ensureRlsContext: userId={}, rolesCsv={}, contextResolved={}",
-        userId,
-        rolesCsv,
-        contextResolved);
-
-    if (contextResolved
-        && Objects.equals(userId, cachedUserId)
-        && Objects.equals(rolesCsv, cachedRoles)) {
+    if (delegate.getAutoCommit())
+      throw new SQLException("Scoped SQL requires an explicit transaction");
+    var context = ExecutionContexts.current();
+    if (contextResolved) {
+      if (!Objects.equals(context, cachedContext))
+        throw new SQLException("Execution scope cannot change inside a transaction");
       return;
     }
-
     try (PreparedStatement ps =
         delegate.prepareStatement(
-            "SELECT set_config('app.current_user_id', ?, true), "
-                + "       set_config('app.role', ?, true), set_config('app.current_email', ?, true)")) {
-      ps.setString(1, userId != null ? userId.toString() : null);
-      ps.setString(2, !rolesCsv.isEmpty() ? rolesCsv : null);
+            "SELECT set_config('app.current_user_id', ?, true), set_config('app.role', '', true), "
+                + "set_config('app.current_email', ?, true), set_config('app.organization_id', ?, true), "
+                + "set_config('app.scope', ?, true), set_config('app.environment', ?, true), "
+                + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true)")) {
+      ps.setString(
+          1,
+          context == null || context.actor() != ExecutionContext.Actor.USER
+              ? ""
+              : context.actorId().toString());
+      ps.setString(2, context == null ? "" : context.actorEmail());
       ps.setString(
           3,
-          auth != null && auth.getPrincipal() instanceof AppUserDetails p ? p.getUsername() : null);
+          context == null || context.organizationId() == null
+              ? ""
+              : context.organizationId().toString());
+      ps.setString(4, context == null ? "" : context.scope().name());
+      ps.setString(
+          5, context == null || context.environment() == null ? "" : context.environment().name());
+      ps.setString(6, context == null ? "" : context.actor().name());
+      ps.setString(7, context == null ? "" : context.correlationId());
       ps.execute();
     }
-
-    cachedUserId = userId;
-    cachedRoles = rolesCsv;
+    cachedContext = context;
     contextResolved = true;
-    log.debug("RLS set_config applied: userId={}, role={}", userId, rolesCsv);
   }
 
   private void resetContextCache() {
-    log.debug("RLS resetContextCache (contextResolved was {})", contextResolved);
-    cachedUserId = null;
-    cachedRoles = "";
+    cachedContext = null;
     contextResolved = false;
   }
 
@@ -225,11 +193,7 @@ final class RlsConnection implements Connection {
   @Override
   public void rollback(Savepoint savepoint) throws SQLException {
     log.debug("RLS rollback(savepoint={})", savepoint);
-    try {
-      delegate.rollback(savepoint);
-    } finally {
-      resetContextCache();
-    }
+    delegate.rollback(savepoint);
   }
 
   @Override
@@ -254,6 +218,7 @@ final class RlsConnection implements Connection {
 
   @Override
   public void setAutoCommit(boolean autoCommit) throws SQLException {
+    if (delegate.getAutoCommit() != autoCommit) resetContextCache();
     delegate.setAutoCommit(autoCommit);
   }
 

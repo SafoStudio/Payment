@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: payment-access-test
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:55433/payment_test
+    username: app_user
+    password: ''
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      auto-commit: false
+      maximum-pool-size: 1
+      minimum-idle: 1
+  flyway:
+    url: jdbc:postgresql://127.0.0.1:55433/payment_test
+    user: postgres
+    password: ''
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+  graphql:
+    graphiql:
+      enabled: false
+server:
+  address: 127.0.0.1
+  port: 0
+logging:
+  level:
+    root: WARN
+payment:
+  provider:
+    credentials-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  system:
+    customer-wallet-id: 00000000-0000-0000-0000-000000000001
+    fee-wallet-id: 00000000-0000-0000-0000-000000000002
+    customer-wallets:
+      EUR: 00000000-0000-0000-0000-000000000003
+    fee-wallets:
+      EUR: 00000000-0000-0000-0000-000000000004
+  saga:
+    timeout: PT2M
+    poll-interval: PT24H
+    batch-size: 0
+  outbox:
+    poll-interval: PT24H
+  idempotency:
+    ttl: 24h
+    cleanup-interval: PT24H

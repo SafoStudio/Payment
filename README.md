@@ -99,8 +99,19 @@ Run from the repository root; Node.js and JDK 21 must be installed. First run `n
 | `npm run fmt` | Format Java and supported project sources/configuration. |
 | `npm run fmt:check` | Check formatting without changing source files. |
 | `npm run check` | Check formatting, lint and production builds; no database or tests. |
+| `npm run test:access` | Run organization authorization and context tests against the standalone test database. |
 | `npm run help` | Show all commands, including per-app variants. |
 
 Backend equivalents from `backend/`: `.\mvnw.cmd checkstyle:check`, `.\mvnw.cmd spotless:check`, `.\mvnw.cmd spotless:apply`. Frontend equivalents from `client/`: `npm run lint`, `npm run lint:fix`, `npm run format:check`, `npm run format`. On Linux/macOS use `./mvnw`.
 
 Maven checks Java formatting and lint during `validate`; frontend builds run codegen, ESLint and Prettier checks. Check commands never apply source fixes automatically. Generated GraphQL code, build outputs and local working notes/reports are excluded from formatting/linting. SQL migrations are not formatted.
+
+The access test suite uses a separate PostgreSQL on `127.0.0.1:55433`, with disposable storage and no dev database settings or volumes:
+
+```powershell
+docker compose -f docker-compose.test.yml -p payment-tests up -d --wait
+npm run test:access
+docker compose -f docker-compose.test.yml -p payment-tests down
+```
+
+Flyway creates the schema as `postgres`; application requests execute as the restricted `app_user` role. The suite covers HTTP sessions, tenant isolation, authorization revocation, mixed GraphQL operations, transaction scope and asynchronous context cleanup. Its test configuration is loaded separately from the application's `.env` and local profile. The Compose database uses trust authentication on a loopback-only port for disposable test data. Stopping the container discards the database. `test:access` selects this suite explicitly; it does not run the older financial test fixtures.

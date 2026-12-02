@@ -36,6 +36,7 @@ public class UserMemberIdentityDirectory implements MemberIdentityDirectory {
         u.getEmail(),
         u.getFirstName() + " " + u.getLastName(),
         u.isActive(),
-        u.getEmailVerifiedAt() != null);
+        u.getEmailVerifiedAt() != null,
+        u.getAuthVersion());
   }
 }

@@ -9,6 +9,8 @@ public record ExecutionContext(
     Scope scope,
     Actor actor,
     UUID actorId,
+    String actorEmail,
+    long authenticationVersion,
     UUID organizationId,
     UUID platformEntityId,
     Environment environment,
@@ -45,5 +47,13 @@ public record ExecutionContext(
       throw new IllegalArgumentException("Organization outside organization scope");
     if (actor == null || actorId == null || scope == null)
       throw new IllegalArgumentException("Actor and scope are required");
+    if (scope == Scope.ORGANIZATION && environment == null)
+      throw new IllegalArgumentException("Organization environment required");
+    if (scope != Scope.PLATFORM && platformEntityId != null)
+      throw new IllegalArgumentException("Platform entity outside platform scope");
+    if (scope != Scope.ORGANIZATION && permissions.stream().anyMatch(p -> p.startsWith("org:")))
+      throw new IllegalArgumentException("Organization permissions outside organization scope");
+    if (scope != Scope.PLATFORM && permissions.stream().anyMatch(p -> p.startsWith("platform:")))
+      throw new IllegalArgumentException("Platform permissions outside platform scope");
   }
 }

@@ -6,7 +6,13 @@ import java.util.UUID;
 
 /** Organization owns this port; the identity module supplies safe identity metadata. */
 public interface MemberIdentityDirectory {
-  record Identity(UUID id, String email, String fullName, boolean active, boolean emailVerified) {}
+  record Identity(
+      UUID id,
+      String email,
+      String fullName,
+      boolean active,
+      boolean emailVerified,
+      long authVersion) {}
 
   Identity requireActive(UUID userId);
 

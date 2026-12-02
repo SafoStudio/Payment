@@ -31,6 +31,9 @@ const tasks = {
   'lint:fix': ['fmt:api', client('run', 'lint:fix'), prettier('--write'), 'lint'],
   build: [backend('-DskipTests', 'package'), client('run', 'build')],
   check: [prettier('--check'), 'build'],
+  'test:access': [
+    backend('-Dtest=ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT', 'test'),
+  ],
 };
 const descriptions = {
   help: 'Show these commands',
@@ -47,6 +50,7 @@ const descriptions = {
   'fmt:check': 'Check formatting without changing source files',
   build: 'Build both apps; includes format/lint checks, skips backend tests',
   check: 'Check project formatting, lint and build both apps; no DB or tests',
+  'test:access': 'Run context and organization access tests (requires standalone test PostgreSQL)',
 };
 
 function run(task) {

@@ -5,7 +5,8 @@ import com.safostudio.payment.organization.domain.MembershipStatus;
 import com.safostudio.payment.organization.domain.OrganizationRole;
 import com.safostudio.payment.organization.service.InvitationDelivery;
 import com.safostudio.payment.organization.service.OrganizationService;
-import com.safostudio.payment.shared.security.ExecutionContext.Environment;
+import com.safostudio.payment.shared.security.ExecutionContext;
+import com.safostudio.payment.shared.security.ExecutionContexts;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -24,56 +25,64 @@ public class OrganizationController {
   private final InvitationDelivery delivery;
 
   @QueryMapping
-  public List<OrganizationService.View> myOrganizations() {
-    return organizations.mine();
+  public List<OrganizationService.View> myOrganizations(
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> organizations.mine());
   }
 
   @QueryMapping
   public OrganizationService.View currentOrganization(
-      @ContextValue(required = false) UUID organizationId, @ContextValue Environment environment) {
-    return organizations.current(organizationId, environment);
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(
+        executionContext,
+        () ->
+            organizations.current(
+                executionContext.organizationId(), executionContext.environment()));
   }
 
   @QueryMapping
   public List<OrganizationService.MemberView> organizationMembers(
-      @ContextValue(required = false) UUID organizationId) {
-    return organizations.members(organizationId);
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(
+        executionContext, () -> organizations.members(executionContext.organizationId()));
   }
 
   @QueryMapping
-  public List<Invitation> organizationInvitations(
-      @ContextValue(required = false) UUID organizationId) {
-    return organizations.invitations(organizationId);
+  public List<Invitation> organizationInvitations(@ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(
+        executionContext, () -> organizations.invitations(executionContext.organizationId()));
   }
 
   @MutationMapping
   public OrganizationService.View createOrganization(
-      @Argument String name, @ContextValue(required = false) UUID organizationId) {
-    requireIdentityScope(organizationId);
-    return organizations.create(name);
+      @Argument String name, @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> organizations.create(name));
   }
 
   @MutationMapping
   public Invitation inviteOrganizationMember(
       @Argument String email,
       @Argument OrganizationRole role,
-      @ContextValue(required = false) UUID organizationId) {
-    var dispatch = organizations.invite(organizationId, email, role);
+      @ContextValue ExecutionContext executionContext) {
+    var dispatch =
+        ExecutionContexts.call(
+            executionContext,
+            () -> organizations.invite(executionContext.organizationId(), email, role));
     delivery.deliver(dispatch.invitation().email(), dispatch.organizationName(), dispatch.token());
     return dispatch.invitation();
   }
 
   @MutationMapping
   public OrganizationService.View acceptOrganizationInvitation(
-      @Argument String token, @ContextValue(required = false) UUID organizationId) {
-    requireIdentityScope(organizationId);
-    return organizations.accept(token);
+      @Argument String token, @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> organizations.accept(token));
   }
 
   @MutationMapping
   public boolean revokeOrganizationInvitation(
-      @Argument UUID id, @ContextValue(required = false) UUID organizationId) {
-    return organizations.revoke(organizationId, id);
+      @Argument UUID id, @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(
+        executionContext, () -> organizations.revoke(executionContext.organizationId(), id));
   }
 
   @MutationMapping
@@ -82,21 +91,22 @@ public class OrganizationController {
       @Argument long version,
       @Argument OrganizationRole role,
       @Argument MembershipStatus status,
-      @ContextValue(required = false) UUID organizationId) {
-    return organizations.changeMember(organizationId, id, version, role, status);
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(
+        executionContext,
+        () ->
+            organizations.changeMember(
+                executionContext.organizationId(), id, version, role, status));
   }
 
   @MutationMapping
   public OrganizationService.View transferOrganizationOwnership(
       @Argument UUID memberId,
       @Argument long version,
-      @ContextValue(required = false) UUID organizationId) {
-    return organizations.transferOwnership(organizationId, memberId, version);
-  }
-
-  private void requireIdentityScope(UUID organizationId) {
-    if (organizationId != null)
-      throw com.safostudio.payment.shared.exception.BusinessException.validationError(
-          "Use an identity request without organization selection");
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(
+        executionContext,
+        () ->
+            organizations.transferOwnership(executionContext.organizationId(), memberId, version));
   }
 }

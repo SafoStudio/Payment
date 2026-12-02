@@ -11,8 +11,9 @@ import com.safostudio.payment.organization.domain.OrganizationStatus;
 import com.safostudio.payment.organization.repository.OrganizationRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.exception.ErrorCode;
-import com.safostudio.payment.shared.security.AppUserDetails;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
+import com.safostudio.payment.shared.security.ExecutionContexts;
+import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.shared.security.SecureTokens;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,9 +22,7 @@ import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +30,8 @@ public class OrganizationService {
   private final OrganizationRepository repository;
   private final MemberIdentityDirectory identities;
   private final AuditLogService audit;
+  private final OrganizationAuthorization authorization;
+  private final ExecutionTransactions transactions;
 
   public record View(Organization organization, Membership membership, List<String> permissions) {}
 
@@ -43,216 +44,258 @@ public class OrganizationService {
     }
   }
 
-  @Transactional
   public View create(String name) {
-    var identity = verifiedActor();
-    if (name == null || name.strip().length() < 2 || name.strip().length() > 160)
-      throw invalid("Organization name must contain 2 to 160 characters");
-    Organization org = repository.insert(name.strip(), identity.id());
-    repository.selectContext(org.id());
-    repository.addMember(org.id(), identity.id(), OrganizationRole.OWNER);
-    log(org.id(), org.id(), "ORGANIZATION_CREATED", "Organization created");
-    return view(
-        org, repository.findMembership(org.id(), identity.id()).orElseThrow(), Environment.SANDBOX);
+    var requestContext = ExecutionContexts.require();
+    UUID orgId = UUID.randomUUID();
+    return transactions.write(
+        authorization.bootstrap(requestContext, orgId),
+        () -> {
+          var identity = authorization.requireIdentity(requestContext, true);
+          if (name == null || name.strip().length() < 2 || name.strip().length() > 160)
+            throw invalid("Organization name must contain 2 to 160 characters");
+          Organization org = repository.insert(orgId, name.strip(), identity.id());
+          repository.addMember(org.id(), identity.id(), OrganizationRole.OWNER);
+          log(org.id(), org.id(), "ORGANIZATION_CREATED", "Organization created");
+          return view(
+              org,
+              repository.findMembership(org.id(), identity.id()).orElseThrow(),
+              Environment.SANDBOX);
+        });
   }
 
-  @Transactional(readOnly = true)
   public List<View> mine() {
-    UUID actor = actor().getUserId();
-    identities.requireActive(actor);
-    return repository.findForUser(actor).stream()
-        .map(
-            org ->
-                view(
-                    org,
-                    repository.findMembership(org.id(), actor).orElseThrow(),
-                    Environment.SANDBOX))
-        .toList();
+    return transactions.read(
+        ExecutionContexts.require(),
+        () -> {
+          authorization.requireIdentity(ExecutionContexts.require(), false);
+          UUID actor = ExecutionContexts.require().actorId();
+          identities.requireActive(actor);
+          return repository.findForUser(actor).stream()
+              .map(
+                  org ->
+                      view(
+                          org,
+                          repository.findMembership(org.id(), actor).orElseThrow(),
+                          Environment.SANDBOX))
+              .toList();
+        });
   }
 
-  @Transactional(readOnly = true)
   public View current(UUID organizationId, Environment environment) {
-    Membership member = authorize(organizationId, "org:organization:read", environment);
-    return view(
-        repository.find(organizationId, false).orElseThrow(OrganizationService::denied),
-        member,
-        environment);
+    return transactions.read(
+        ExecutionContexts.require(),
+        () -> {
+          Membership member = authorize(organizationId, "org:organization:read", environment);
+          return view(
+              repository.find(organizationId, false).orElseThrow(OrganizationService::denied),
+              member,
+              environment);
+        });
   }
 
-  @Transactional(readOnly = true)
   public List<MemberView> members(UUID organizationId) {
-    authorize(organizationId, "org:member:read", Environment.SANDBOX);
-    var members = repository.members(organizationId);
-    var directory = identities.findByIds(members.stream().map(Membership::userId).toList());
-    return members.stream()
-        .map(
-            m -> {
-              var identity = directory.get(m.userId());
-              return new MemberView(
-                  m,
-                  identity == null ? "" : identity.email(),
-                  identity == null ? "Former member" : identity.fullName());
-            })
-        .toList();
+    return transactions.read(
+        ExecutionContexts.require(),
+        () -> {
+          authorize(organizationId, "org:member:read", Environment.SANDBOX);
+          var members = repository.members(organizationId);
+          var directory = identities.findByIds(members.stream().map(Membership::userId).toList());
+          return members.stream()
+              .map(
+                  m -> {
+                    var identity = directory.get(m.userId());
+                    return new MemberView(
+                        m,
+                        identity == null ? "" : identity.email(),
+                        identity == null ? "Former member" : identity.fullName());
+                  })
+              .toList();
+        });
   }
 
-  @Transactional(readOnly = true)
   public List<Invitation> invitations(UUID org) {
-    authorize(org, "org:member:invite", Environment.SANDBOX);
-    return repository.invitations(org).stream()
-        .map(
-            i ->
-                i.status() == InvitationStatus.PENDING && !i.expiresAt().isAfter(Instant.now())
-                    ? new Invitation(
-                        i.id(),
-                        i.organizationId(),
-                        i.email(),
-                        i.role(),
-                        InvitationStatus.EXPIRED,
-                        i.invitedBy(),
-                        i.expiresAt(),
-                        i.createdAt())
-                    : i)
-        .toList();
+    return transactions.read(
+        ExecutionContexts.require(),
+        () -> {
+          authorize(org, "org:member:invite", Environment.SANDBOX);
+          return repository.invitations(org).stream()
+              .map(
+                  i ->
+                      i.status() == InvitationStatus.PENDING
+                              && !i.expiresAt().isAfter(Instant.now())
+                          ? new Invitation(
+                              i.id(),
+                              i.organizationId(),
+                              i.email(),
+                              i.role(),
+                              InvitationStatus.EXPIRED,
+                              i.invitedBy(),
+                              i.expiresAt(),
+                              i.createdAt())
+                          : i)
+              .toList();
+        });
   }
 
-  @Transactional
   public InvitationDispatch invite(UUID org, String email, OrganizationRole role) {
-    Membership inviter = lockAuthorized(org, "org:member:invite");
-    requireAssignable(inviter, role);
-    String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
-    if (normalized.length() > 255 || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
-      throw invalid("A valid email is required");
-    String token = SecureTokens.create();
-    Invitation invitation =
-        repository.insertInvitation(
-            org,
-            normalized,
-            role,
-            SecureTokens.hash(token),
-            actor().getUserId(),
-            Instant.now().plus(Duration.ofHours(72)));
-    log(org, invitation.id(), "INVITATION_CREATED", "role=" + role);
-    return new InvitationDispatch(
-        invitation, repository.find(org, false).orElseThrow().name(), token);
+    return transactions.write(
+        ExecutionContexts.require(),
+        () -> {
+          Membership inviter = lockAuthorized(org, "org:member:invite");
+          requireAssignable(inviter, role);
+          String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+          if (normalized.length() > 255 || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
+            throw invalid("A valid email is required");
+          String token = SecureTokens.create();
+          Invitation invitation =
+              repository.insertInvitation(
+                  org,
+                  normalized,
+                  role,
+                  SecureTokens.hash(token),
+                  ExecutionContexts.require().actorId(),
+                  Instant.now().plus(Duration.ofHours(72)));
+          log(org, invitation.id(), "INVITATION_CREATED", "role=" + role);
+          return new InvitationDispatch(
+              invitation, repository.find(org, false).orElseThrow().name(), token);
+        });
   }
 
-  @Transactional
   public View accept(String token) {
-    var identity = verifiedActor();
-    if (token == null || !token.matches("[A-Za-z0-9_-]{43}"))
-      throw invalid("Invitation is invalid or expired");
-    String hash = SecureTokens.hash(token);
+    var requestContext = ExecutionContexts.require();
     Invitation initial =
-        repository
-            .findInvitationByHash(hash, false)
-            .orElseThrow(() -> invalid("Invitation is invalid or expired"));
-    if (!initial.email().equals(identity.email()))
-      throw invalid("Invitation is invalid or expired");
-    repository.selectContext(initial.organizationId());
-    Organization org =
-        repository
-            .find(initial.organizationId(), true)
-            .orElseThrow(() -> invalid("Invitation is invalid or expired"));
-    requireActive(org);
-    Invitation invitation =
-        repository
-            .findInvitationByHash(hash, true)
-            .orElseThrow(() -> invalid("Invitation is invalid or expired"));
-    if (invitation.status() != InvitationStatus.PENDING
-        || !invitation.expiresAt().isAfter(Instant.now()))
-      throw invalid("Invitation is invalid or expired");
-    identities.requireActive(invitation.invitedBy());
-    Membership inviter =
-        repository
-            .findMembership(org.id(), invitation.invitedBy())
-            .filter(m -> m.status() == MembershipStatus.ACTIVE)
-            .orElseThrow(OrganizationService::denied);
-    requireAssignable(inviter, invitation.role());
-    var existing = repository.findMembership(org.id(), identity.id());
-    if (existing.isPresent() && existing.get().status() != MembershipStatus.REMOVED)
-      throw invalid("You already belong to this organization");
-    if (existing.isPresent()) update(existing.get(), invitation.role(), MembershipStatus.ACTIVE);
-    else repository.addMember(org.id(), identity.id(), invitation.role());
-    repository.acceptInvitation(org.id(), invitation.id(), identity.id());
-    log(org.id(), invitation.id(), "INVITATION_ACCEPTED", "role=" + invitation.role());
-    return view(
-        org, repository.findMembership(org.id(), identity.id()).orElseThrow(), Environment.SANDBOX);
+        transactions.read(
+            requestContext,
+            () -> {
+              var identity = verifiedActor();
+              if (token == null || !token.matches("[A-Za-z0-9_-]{43}"))
+                throw invalid("Invitation is invalid or expired");
+              String hash = SecureTokens.hash(token);
+              Invitation found =
+                  repository
+                      .findInvitationByHash(hash, false)
+                      .orElseThrow(() -> invalid("Invitation is invalid or expired"));
+              if (!found.email().equals(identity.email()))
+                throw invalid("Invitation is invalid or expired");
+              return found;
+            });
+    return transactions.write(
+        authorization.bootstrap(requestContext, initial.organizationId()),
+        () -> {
+          var identity = authorization.requireIdentity(requestContext, true);
+          String hash = SecureTokens.hash(token);
+          Organization org =
+              repository
+                  .find(initial.organizationId(), true)
+                  .orElseThrow(() -> invalid("Invitation is invalid or expired"));
+          requireActive(org);
+          Invitation invitation =
+              repository
+                  .findInvitationByHash(hash, true)
+                  .orElseThrow(() -> invalid("Invitation is invalid or expired"));
+          if (invitation.status() != InvitationStatus.PENDING
+              || !invitation.expiresAt().isAfter(Instant.now()))
+            throw invalid("Invitation is invalid or expired");
+          identities.requireActive(invitation.invitedBy());
+          Membership inviter =
+              repository
+                  .findMembership(org.id(), invitation.invitedBy())
+                  .filter(m -> m.status() == MembershipStatus.ACTIVE)
+                  .orElseThrow(OrganizationService::denied);
+          requireAssignable(inviter, invitation.role());
+          var existing = repository.findMembership(org.id(), identity.id());
+          if (existing.isPresent() && existing.get().status() != MembershipStatus.REMOVED)
+            throw invalid("You already belong to this organization");
+          if (existing.isPresent())
+            update(existing.get(), invitation.role(), MembershipStatus.ACTIVE);
+          else repository.addMember(org.id(), identity.id(), invitation.role());
+          repository.acceptInvitation(org.id(), invitation.id(), identity.id());
+          log(org.id(), invitation.id(), "INVITATION_ACCEPTED", "role=" + invitation.role());
+          return view(
+              org,
+              repository.findMembership(org.id(), identity.id()).orElseThrow(),
+              Environment.SANDBOX);
+        });
   }
 
-  @Transactional
   public boolean revoke(UUID org, UUID invitationId) {
-    lockAuthorized(org, "org:member:invite");
-    boolean revoked = repository.revokeInvitation(org, invitationId);
-    if (revoked) log(org, invitationId, "INVITATION_REVOKED", "Invitation revoked");
-    return revoked;
+    return transactions.write(
+        ExecutionContexts.require(),
+        () -> {
+          lockAuthorized(org, "org:member:invite");
+          boolean revoked = repository.revokeInvitation(org, invitationId);
+          if (revoked) log(org, invitationId, "INVITATION_REVOKED", "Invitation revoked");
+          return revoked;
+        });
   }
 
-  @Transactional
   public MemberView changeMember(
       UUID org, UUID memberId, long version, OrganizationRole role, MembershipStatus status) {
-    Membership manager = lockAuthorized(org, "org:member:manage");
-    Membership target =
-        repository.findMember(org, memberId).orElseThrow(OrganizationService::denied);
-    if (target.version() != version) throw conflict();
-    if (target.role() == OrganizationRole.OWNER)
-      throw invalid("Transfer ownership before changing the owner");
-    if (manager.role() != OrganizationRole.OWNER
-        && (target.role() == OrganizationRole.ADMIN || role == OrganizationRole.ADMIN))
-      throw denied();
-    requireAssignable(manager, role);
-    if (status == MembershipStatus.ACTIVE) {
-      var identity = identities.requireActive(target.userId());
-      if (!identity.emailVerified()) throw invalid("Member email must be verified");
-    }
-    update(target, role, status);
-    log(org, memberId, "MEMBERSHIP_CHANGED", "role=" + role + ";status=" + status);
-    var identity = identities.findByIds(List.of(target.userId())).get(target.userId());
-    return new MemberView(
-        repository.findMember(org, memberId).orElseThrow(), identity.email(), identity.fullName());
+    return transactions.write(
+        ExecutionContexts.require(),
+        () -> {
+          if (version < 0 || memberId == null || role == null || status == null)
+            throw invalid("Invalid membership change");
+          Membership manager = lockAuthorized(org, "org:member:manage");
+          Membership target =
+              repository.findMember(org, memberId).orElseThrow(OrganizationService::denied);
+          if (target.version() != version) throw conflict();
+          if (target.role() == OrganizationRole.OWNER)
+            throw invalid("Transfer ownership before changing the owner");
+          if (manager.role() != OrganizationRole.OWNER
+              && (target.role() == OrganizationRole.ADMIN || role == OrganizationRole.ADMIN))
+            throw denied();
+          requireAssignable(manager, role);
+          if (status == MembershipStatus.ACTIVE) {
+            var identity = identities.requireActive(target.userId());
+            if (!identity.emailVerified()) throw invalid("Member email must be verified");
+          }
+          update(target, role, status);
+          log(org, memberId, "MEMBERSHIP_CHANGED", "role=" + role + ";status=" + status);
+          var identity = identities.findByIds(List.of(target.userId())).get(target.userId());
+          return new MemberView(
+              repository.findMember(org, memberId).orElseThrow(),
+              identity.email(),
+              identity.fullName());
+        });
   }
 
-  @Transactional
   public View transferOwnership(UUID org, UUID newOwnerMemberId, long version) {
-    Membership owner = lockAuthorized(org, "org:ownership:transfer");
-    if (actor().getAuthenticatedAt().isBefore(Instant.now().minus(Duration.ofMinutes(5))))
-      throw new BusinessException(
-          ErrorCode.RECENT_AUTH_REQUIRED, "Sign in again before transferring ownership");
-    Membership target =
-        repository.findMember(org, newOwnerMemberId).orElseThrow(OrganizationService::denied);
-    if (target.version() != version) throw conflict();
-    if (target.id().equals(owner.id()) || target.status() != MembershipStatus.ACTIVE)
-      throw invalid("Choose another active member");
-    if (!identities.requireActive(target.userId()).emailVerified())
-      throw invalid("New owner email must be verified");
-    update(owner, OrganizationRole.ADMIN, MembershipStatus.ACTIVE);
-    update(target, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
-    log(org, target.id(), "OWNER_TRANSFERRED", "Ownership transferred");
-    return view(
-        repository.find(org, false).orElseThrow(),
-        repository.findMember(org, owner.id()).orElseThrow(),
-        Environment.SANDBOX);
+    return transactions.write(
+        ExecutionContexts.require(),
+        () -> {
+          if (version < 0 || newOwnerMemberId == null) throw invalid("Invalid ownership transfer");
+          Membership owner = lockAuthorized(org, "org:ownership:transfer");
+          if (ExecutionContexts.require()
+              .authenticatedAt()
+              .isBefore(Instant.now().minus(Duration.ofMinutes(5))))
+            throw new BusinessException(
+                ErrorCode.RECENT_AUTH_REQUIRED, "Sign in again before transferring ownership");
+          Membership target =
+              repository.findMember(org, newOwnerMemberId).orElseThrow(OrganizationService::denied);
+          if (target.version() != version) throw conflict();
+          if (target.id().equals(owner.id()) || target.status() != MembershipStatus.ACTIVE)
+            throw invalid("Choose another active member");
+          if (!identities.requireActive(target.userId()).emailVerified())
+            throw invalid("New owner email must be verified");
+          update(owner, OrganizationRole.ADMIN, MembershipStatus.ACTIVE);
+          update(target, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
+          log(org, target.id(), "OWNER_TRANSFERRED", "Ownership transferred");
+          return view(
+              repository.find(org, false).orElseThrow(),
+              repository.findMember(org, owner.id()).orElseThrow(),
+              Environment.SANDBOX);
+        });
   }
 
   private Membership authorize(UUID org, String permission, Environment environment) {
-    verifiedActor();
-    if (org == null || environment != Environment.SANDBOX)
-      throw denied(); // LIVE readiness is introduced with provider onboarding.
-    Membership membership =
-        repository
-            .findMembership(org, actor().getUserId())
-            .filter(m -> m.status() == MembershipStatus.ACTIVE)
-            .orElseThrow(OrganizationService::denied);
-    if (!membership.role().permissions(environment).contains(permission)) throw denied();
-    repository.selectContext(org);
-    return membership;
+    var context = ExecutionContexts.require();
+    if (context.environment() != environment) throw denied();
+    return authorization.require(context, org, permission, false);
   }
 
   private Membership lockAuthorized(UUID org, String permission) {
-    authorize(org, permission, Environment.SANDBOX);
-    Organization organization = repository.find(org, true).orElseThrow(OrganizationService::denied);
-    requireActive(organization);
-    return authorize(org, permission, Environment.SANDBOX);
+    return authorization.require(ExecutionContexts.require(), org, permission, true);
   }
 
   private void requireAssignable(Membership manager, OrganizationRole role) {
@@ -269,29 +312,14 @@ public class OrganizationService {
   }
 
   private View view(Organization org, Membership member, Environment environment) {
-    if (member.status() != MembershipStatus.ACTIVE) return new View(org, member, List.of());
-    var permissions = member.role().permissions(environment).stream();
-    if (org.status() != OrganizationStatus.ACTIVE) {
-      permissions =
-          permissions.filter(p -> p.equals("org:organization:read") || p.equals("org:member:read"));
-    }
-    return new View(org, member, permissions.sorted().toList());
+    return new View(
+        org,
+        member,
+        OrganizationAuthorization.permissions(org, member, environment).stream().sorted().toList());
   }
 
   private MemberIdentityDirectory.Identity verifiedActor() {
-    var identity = identities.requireActive(actor().getUserId());
-    if (!identity.emailVerified())
-      throw new BusinessException(
-          ErrorCode.EMAIL_NOT_VERIFIED, "Verify your email before using an organization");
-    return identity;
-  }
-
-  private AppUserDetails actor() {
-    var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication == null
-        || !authentication.isAuthenticated()
-        || !(authentication.getPrincipal() instanceof AppUserDetails user)) throw denied();
-    return user;
+    return authorization.requireIdentity(ExecutionContexts.require(), true);
   }
 
   private void requireActive(Organization organization) {
@@ -303,7 +331,12 @@ public class OrganizationService {
 
   private void log(UUID org, UUID subject, String action, String result) {
     audit.recordOrganization(
-        org, subject, action, actor().getUserId(), result, UUID.randomUUID().toString());
+        org,
+        subject,
+        action,
+        ExecutionContexts.require().actorId(),
+        result,
+        ExecutionContexts.require().correlationId());
   }
 
   private static AccessDeniedException denied() {

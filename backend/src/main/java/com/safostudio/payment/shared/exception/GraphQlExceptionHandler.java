@@ -28,6 +28,21 @@ public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter
           .extensions(Map.of("code", "DELIVERY_UNAVAILABLE"))
           .build();
     }
+    if (ex instanceof org.springframework.security.access.AccessDeniedException) {
+      return GraphqlErrorBuilder.newError(env)
+          .message("Access denied")
+          .errorType(ErrorType.FORBIDDEN)
+          .extensions(Map.of("code", "ACCESS_DENIED"))
+          .build();
+    }
+    if (ex instanceof org.springframework.validation.BindException
+        || ex instanceof jakarta.validation.ConstraintViolationException) {
+      return GraphqlErrorBuilder.newError(env)
+          .message("Invalid request fields")
+          .errorType(ErrorType.BAD_REQUEST)
+          .extensions(Map.of("code", "VALIDATION_ERROR"))
+          .build();
+    }
     return null;
   }
 }
