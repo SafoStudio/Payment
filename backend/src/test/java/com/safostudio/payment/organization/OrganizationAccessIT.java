@@ -187,7 +187,7 @@ class OrganizationAccessIT {
                 Map.of("query", CURRENT),
                 Map.of("X-Organization-Id", a.toString(), "X-Environment", "LIVE"))
             .statusCode());
-    assertDenied(gql(aliceSession, "{wallets{id}}", null));
+    assertTrue(gql(aliceSession, "{wallets{id}}", null).has("errors"));
   }
 
   @Test
@@ -357,7 +357,10 @@ class OrganizationAccessIT {
             Map.of());
     assertEquals(201, response.statusCode(), response.body());
     UUID id = UUID.fromString(JSON.readTree(response.body()).path("userId").asText());
-    assertEquals(0, count("SELECT count(*) FROM wallets WHERE user_id=?", id));
+    assertEquals(
+        0,
+        count(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='wallets'"));
     assertEquals(0, count("SELECT count(*) FROM organization_memberships WHERE user_id=?", id));
     assertEquals(0, count("SELECT count(*) FROM platform_user_roles WHERE user_id=?", id));
   }

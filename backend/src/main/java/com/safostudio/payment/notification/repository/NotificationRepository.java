@@ -1,50 +1,62 @@
 package com.safostudio.payment.notification.repository;
 
-import com.safostudio.payment.notification.domain.Notification;
+import com.safostudio.payment.shared.security.DataScope;
+import com.safostudio.payment.shared.security.ExecutionContexts;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.jdbc.repository.query.Modifying;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.data.repository.CrudRepository;
-import org.springframework.data.repository.query.Param;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public interface NotificationRepository extends CrudRepository<Notification, UUID> {
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
+public class NotificationRepository {
+  private final JdbcTemplate jdbc;
 
-  @Modifying
-  @Query(
-      """
-      INSERT INTO notifications (wallet_id, user_id, type, title, content, status, retry_count,
-                                 created_at, updated_at, outbox_event_id)
-      VALUES (:walletId, :userId, :type, :title, :content, 'PENDING', 0, now(), now(), :eventId)
-      ON CONFLICT (outbox_event_id) WHERE outbox_event_id IS NOT NULL DO NOTHING
-      """)
-  void insertOutboxNotification(
-      @Param("walletId") UUID walletId,
-      @Param("userId") UUID userId,
-      @Param("type") String type,
-      @Param("title") String title,
-      @Param("content") String content,
-      @Param("eventId") UUID eventId);
+  public record Notification(UUID id, String message, Instant readAt, Instant createdAt) {}
 
-  @Query(
-      """
-      SELECT * FROM notifications
-      WHERE (:status::text IS NULL OR status = :status::text)
-        AND (:type::text IS NULL OR type = :type::text)
-        AND (
-          :cursorTime::timestamptz IS NULL
-          OR (created_at, id) < (:cursorTime::timestamptz, :cursorId::uuid)
-        )
-      ORDER BY created_at DESC, id DESC
-      LIMIT :limit
-      """)
-  List<Notification> findPage(
-      @Param("status") String status,
-      @Param("type") String type,
-      @Param("cursorTime") Instant cursorTime,
-      @Param("cursorId") UUID cursorId,
-      @Param("limit") int limit);
+  public List<Notification> page(int limit, DataScope.Cursor after) {
+    var s = DataScope.tenant();
+    var actor = ExecutionContexts.require().actorId();
+    if (limit < 1 || limit > 100) throw new IllegalArgumentException("Limit must be 1..100");
+    if (after != null) after.require("notifications:" + actor);
+    return jdbc.query(
+        "SELECT * FROM notifications WHERE organization_id=? AND environment=? AND recipient_id=? AND (?::timestamptz IS NULL OR (created_at,id)<(?::timestamptz,?::uuid)) ORDER BY created_at DESC,id DESC LIMIT ?",
+        (r, n) ->
+            new Notification(
+                r.getObject("id", UUID.class),
+                r.getString("message"),
+                r.getTimestamp("read_at") == null ? null : r.getTimestamp("read_at").toInstant(),
+                r.getTimestamp("created_at").toInstant()),
+        s.id(),
+        s.environment().name(),
+        actor,
+        after == null ? null : Timestamp.from(after.createdAt()),
+        after == null ? null : Timestamp.from(after.createdAt()),
+        after == null ? null : after.id(),
+        limit);
+  }
+
+  public boolean markRead(UUID id) {
+    var s = DataScope.tenant();
+    return jdbc.update(
+            "UPDATE notifications SET read_at=now() WHERE organization_id=? AND environment=? AND recipient_id=? AND id=? AND read_at IS NULL",
+            s.id(),
+            s.environment().name(),
+            ExecutionContexts.require().actorId(),
+            id)
+        == 1;
+  }
+
+  public boolean deliver(UUID event, UUID recipient, String message) {
+    DataScope.tenant();
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT deliver_notification(?,?,?)", Boolean.class, event, recipient, message));
+  }
 }

@@ -29,10 +29,17 @@ const tasks = {
   fmt: ['fmt:api', prettier('--write')],
   'fmt:check': [backend('spotless:check'), prettier('--check')],
   'lint:fix': ['fmt:api', client('run', 'lint:fix'), prettier('--write'), 'lint'],
-  build: [backend('-DskipTests', 'package'), client('run', 'build')],
+  build: [backend('-DskipTests', 'clean', 'package'), client('run', 'build')],
   check: [prettier('--check'), 'build'],
   'test:access': [
-    backend('-Dtest=ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT', 'test'),
+    backend('-Dtest=ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT', 'clean', 'test'),
+  ],
+  'test:tenancy': [
+    backend(
+      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT',
+      'clean',
+      'test',
+    ),
   ],
 };
 const descriptions = {
@@ -51,6 +58,8 @@ const descriptions = {
   build: 'Build both apps; includes format/lint checks, skips backend tests',
   check: 'Check project formatting, lint and build both apps; no DB or tests',
   'test:access': 'Run context and organization access tests (requires standalone test PostgreSQL)',
+  'test:tenancy':
+    'Run authorization, schema, repository and worker isolation tests (standalone test PostgreSQL)',
 };
 
 function run(task) {

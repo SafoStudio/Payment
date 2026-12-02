@@ -18,7 +18,7 @@ public class PlatformRoleRepository {
 
   public List<PlatformRole> findByUserId(UUID id) {
     return jdbc.query(
-        "SELECT role FROM platform_user_roles WHERE user_id = ? ORDER BY role",
+        "SELECT role FROM auth_platform_roles(?) ORDER BY role",
         (rs, row) -> PlatformRole.valueOf(rs.getString("role")),
         id);
   }

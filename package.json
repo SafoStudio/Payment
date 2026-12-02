@@ -20,6 +20,7 @@
     "fmt:check": "node tools/dev.mjs fmt:check",
     "build": "node tools/dev.mjs build",
     "check": "node tools/dev.mjs check",
-    "test:access": "node tools/dev.mjs test:access"
+    "test:access": "node tools/dev.mjs test:access",
+    "test:tenancy": "node tools/dev.mjs test:tenancy"
   }
 }

@@ -1,16 +1,8 @@
-# Payment Platform
+# PSP Hub
 
-Payment Platform orchestrates payments and records how funds move between wallets. The backend selects a provider using routing rules, processes payments and refunds, and records balance changes in the ledger. The web application gives users access to payments, wallets, and settings according to their permissions.
+PSP Hub is being refactored into a platform with organization membership, platform-owned PSP accounts and isolated merchant operations. The active application provides registration, email verification, password/passkey sign-in, organizations and member administration. Financial APIs and worker processing stay closed until the tenant/account cutover is complete.
 
-In the local database, migrations seed mock providers for card payments, bank transfers, and wallet payments. All three use the same mock adapter. See the [backend integration guide](backend/README.md#mock-providers-and-integration-setup) for seed limits, scenarios, and how to switch routing to another provider.
-
-## Features
-
-- Wallets, debit and credit transactions, and balance history.
-- Payment and refund processing with idempotency keys to protect against duplicate requests.
-- Provider routing by payment method and currency, fee rules, and provider configuration.
-- Audit logs and notifications delivered through a PostgreSQL outbox.
-- Password and passkey sign-in, application roles and permissions, and PostgreSQL row-level security.
+The database has a new incompatible baseline for empty databases, with organization/environment isolation, platform accounts/books, scoped repositories and RLS. Existing V1–V42 databases are not migration targets. The seed contains a disabled sandbox mock account and empty books; no funds or production identities.
 
 ## Repository layout
 
@@ -100,18 +92,22 @@ Run from the repository root; Node.js and JDK 21 must be installed. First run `n
 | `npm run fmt:check` | Check formatting without changing source files. |
 | `npm run check` | Check formatting, lint and production builds; no database or tests. |
 | `npm run test:access` | Run organization authorization and context tests against the standalone test database. |
+| `npm run test:tenancy` | Run authorization, schema, repository and worker isolation tests against the standalone test database. |
 | `npm run help` | Show all commands, including per-app variants. |
 
 Backend equivalents from `backend/`: `.\mvnw.cmd checkstyle:check`, `.\mvnw.cmd spotless:check`, `.\mvnw.cmd spotless:apply`. Frontend equivalents from `client/`: `npm run lint`, `npm run lint:fix`, `npm run format:check`, `npm run format`. On Linux/macOS use `./mvnw`.
 
 Maven checks Java formatting and lint during `validate`; frontend builds run codegen, ESLint and Prettier checks. Check commands never apply source fixes automatically. Generated GraphQL code, build outputs and local working notes/reports are excluded from formatting/linting. SQL migrations are not formatted.
 
-The access test suite uses a separate PostgreSQL on `127.0.0.1:55433`, with disposable storage and no dev database settings or volumes:
+When replacing the old baseline, recreate only this disposable test container first with `docker compose -f docker-compose.test.yml -p payment-tests down`, then start it again. Its tmpfs data is discarded. Do not reset the dev Compose database.
+
+The access and tenancy test suites use a separate PostgreSQL on `127.0.0.1:55433`, with disposable storage and no dev database settings or volumes:
 
 ```powershell
 docker compose -f docker-compose.test.yml -p payment-tests up -d --wait
-npm run test:access
+npm run fmt
+npm run test:tenancy
 docker compose -f docker-compose.test.yml -p payment-tests down
 ```
 
-Flyway creates the schema as `postgres`; application requests execute as the restricted `app_user` role. The suite covers HTTP sessions, tenant isolation, authorization revocation, mixed GraphQL operations, transaction scope and asynchronous context cleanup. Its test configuration is loaded separately from the application's `.env` and local profile. The Compose database uses trust authentication on a loopback-only port for disposable test data. Stopping the container discards the database. `test:access` selects this suite explicitly; it does not run the older financial test fixtures.
+Flyway creates the schema as `postgres`; application requests execute as the restricted `app_user` role. The suite covers HTTP sessions, tenant isolation, authorization revocation, mixed GraphQL operations, transaction scope and asynchronous context cleanup. Its test configuration is loaded separately from the application's `.env` and local profile. The Compose database uses trust authentication on a loopback-only port for disposable test data. Stopping the container discards the database. `test:access` selects the identity/context suite; `test:tenancy` also checks repositories, composite foreign keys, RLS, scoped idempotency, recipient isolation, worker grants and fencing. The obsolete financial fixtures have been replaced. Test/build commands clean obsolete compiled classes before compilation.

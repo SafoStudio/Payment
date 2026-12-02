@@ -1,5 +1,8 @@
 package com.safostudio.payment.user.auth.api;
 
+import com.safostudio.payment.organization.service.OrganizationAuthorization;
+import com.safostudio.payment.shared.security.ExecutionContext.Environment;
+import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.user.auth.dto.LoginRequest;
 import com.safostudio.payment.user.auth.service.SessionAuthenticationService;
 import com.safostudio.payment.user.service.UserService;
@@ -7,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -25,6 +29,8 @@ public class LoginController {
   private final SessionAuthenticationService sessions;
   private final UserService users;
   private final IdentityRequestLimiter limiter;
+  private final OrganizationAuthorization authorization;
+  private final ExecutionTransactions transactions;
 
   @PostMapping("/login")
   public ResponseEntity<?> login(
@@ -38,7 +44,9 @@ public class LoginController {
               UsernamePasswordAuthenticationToken.unauthenticated(
                   request.getEmail(), request.getPassword()));
       sessions.establish(authentication, http, response);
-      return ResponseEntity.ok(users.getCurrentUser());
+      var execution =
+          authorization.resolve(null, Environment.SANDBOX, false, UUID.randomUUID().toString());
+      return ResponseEntity.ok(transactions.read(execution, users::getCurrentUser));
     } catch (AuthenticationException invalid) {
       return ResponseEntity.status(401).body(Map.of("error", "Invalid email or password"));
     }

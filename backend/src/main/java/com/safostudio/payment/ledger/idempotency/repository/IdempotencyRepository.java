@@ -1,47 +1,69 @@
 package com.safostudio.payment.ledger.idempotency.repository;
 
-import com.safostudio.payment.ledger.idempotency.domain.IdempotencyKey;
+import com.safostudio.payment.shared.security.DataScope;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
-import org.springframework.data.jdbc.repository.query.Modifying;
-import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.data.repository.CrudRepository;
-import org.springframework.data.repository.query.Param;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public interface IdempotencyRepository extends CrudRepository<IdempotencyKey, UUID> {
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
+public class IdempotencyRepository {
+  private final JdbcTemplate jdbc;
 
-  Optional<IdempotencyKey> findByOperationAndIdempotencyKey(
-      String operation, String idempotencyKey);
+  public record Stored(String fingerprint, String status, String response) {}
 
-  @Modifying
-  @Query("DELETE FROM idempotency_keys WHERE expires_at < :now")
-  void deleteExpired(@Param("now") Instant now);
+  public boolean reserve(String operation, String key, String fingerprint, Instant expires) {
+    var s = DataScope.tenant();
+    return jdbc.update(
+            "INSERT INTO idempotency_keys(organization_id,environment,operation,idempotency_key,request_fingerprint,expires_at) VALUES(?,?,?,?,?,?) ON CONFLICT(organization_id,environment,operation,idempotency_key) DO NOTHING",
+            s.id(),
+            s.environment().name(),
+            operation,
+            key,
+            fingerprint,
+            Timestamp.from(expires))
+        == 1;
+  }
 
-  @Modifying
-  @Query(
-      """
-            INSERT INTO idempotency_keys (id, operation, idempotency_key, status, request_fingerprint, response, expires_at, created_at)
-            VALUES (gen_random_uuid(), :operation, :idempotencyKey, 'PROCESSING', :fingerprint, '{}'::jsonb, :expiresAt, NOW())
-            ON CONFLICT (operation, idempotency_key) DO NOTHING
-            """)
-  int tryInsert(
-      @Param("operation") String operation,
-      @Param("idempotencyKey") String idempotencyKey,
-      @Param("fingerprint") String fingerprint,
-      @Param("expiresAt") Instant expiresAt);
+  public Optional<Stored> find(String operation, String key) {
+    var s = DataScope.tenant();
+    return jdbc
+        .query(
+            "SELECT request_fingerprint,status,response::text FROM idempotency_keys WHERE organization_id=? AND environment=? AND operation=? AND idempotency_key=?",
+            (r, n) -> new Stored(r.getString(1), r.getString(2), r.getString(3)),
+            s.id(),
+            s.environment().name(),
+            operation,
+            key)
+        .stream()
+        .findFirst();
+  }
 
-  @Modifying
-  @Query(
-      """
-            UPDATE idempotency_keys
-            SET status = 'SUCCEEDED', response = :response
-            WHERE operation = :operation AND idempotency_key = :idempotencyKey AND status = 'PROCESSING'
-            """)
-  int complete(
-      @Param("operation") String operation,
-      @Param("idempotencyKey") String idempotencyKey,
-      @Param("response") String response);
+  public boolean complete(String operation, String key, String fingerprint, String response) {
+    var s = DataScope.tenant();
+    return jdbc.update(
+            "UPDATE idempotency_keys SET status='SUCCEEDED',response=?::jsonb WHERE organization_id=? AND environment=? AND operation=? AND idempotency_key=? AND request_fingerprint=? AND status='PROCESSING'",
+            response,
+            s.id(),
+            s.environment().name(),
+            operation,
+            key,
+            fingerprint)
+        == 1;
+  }
+
+  public int deleteExpired(Instant now) {
+    var s = DataScope.tenant();
+    return jdbc.update(
+        "DELETE FROM idempotency_keys WHERE organization_id=? AND environment=? AND expires_at<?",
+        s.id(),
+        s.environment().name(),
+        Timestamp.from(now));
+  }
 }

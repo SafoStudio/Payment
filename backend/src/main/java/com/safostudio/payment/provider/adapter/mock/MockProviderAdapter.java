@@ -4,7 +4,6 @@ import com.safostudio.payment.provider.adapter.ProviderAdapter;
 import com.safostudio.payment.provider.adapter.ProviderRequest;
 import com.safostudio.payment.provider.adapter.ProviderResult;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -16,11 +15,6 @@ public class MockProviderAdapter implements ProviderAdapter {
   @Override
   public String adapterKey() {
     return "mock";
-  }
-
-  @Override
-  public Set<String> legacyKeys() {
-    return Set.copyOf(REFERENCE_PREFIXES.values());
   }
 
   @Override

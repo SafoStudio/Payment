@@ -51,6 +51,10 @@ public record ExecutionContext(
       throw new IllegalArgumentException("Organization environment required");
     if (scope != Scope.PLATFORM && platformEntityId != null)
       throw new IllegalArgumentException("Platform entity outside platform scope");
+    if (platformEntityId != null && environment == null)
+      throw new IllegalArgumentException("Platform data requires an environment");
+    if (actor == Actor.SERVICE && (serviceGrantId == null || scope == Scope.IDENTITY))
+      throw new IllegalArgumentException("Service execution requires an explicit scoped grant");
     if (scope != Scope.ORGANIZATION && permissions.stream().anyMatch(p -> p.startsWith("org:")))
       throw new IllegalArgumentException("Organization permissions outside organization scope");
     if (scope != Scope.PLATFORM && permissions.stream().anyMatch(p -> p.startsWith("platform:")))

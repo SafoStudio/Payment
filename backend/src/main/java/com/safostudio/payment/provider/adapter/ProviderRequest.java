@@ -33,4 +33,11 @@ public record ProviderRequest(
     metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
     credentials = credentials == null ? Map.of() : Map.copyOf(credentials);
   }
+
+  @Override
+  public String toString() {
+    return "ProviderRequest[operationId="
+        + operationId
+        + ", credentials=REDACTED, config=REDACTED, metadata=REDACTED]";
+  }
 }

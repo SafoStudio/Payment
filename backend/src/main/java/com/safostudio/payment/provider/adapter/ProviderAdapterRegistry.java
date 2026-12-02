@@ -16,9 +16,6 @@ public class ProviderAdapterRegistry {
     Map<String, ProviderAdapter> registered = new HashMap<>();
     for (ProviderAdapter adapter : adapterList) {
       register(registered, adapter.adapterKey(), adapter);
-      for (String key : adapter.legacyKeys()) {
-        register(registered, key, adapter);
-      }
     }
     this.adapters = Map.copyOf(registered);
     this.adapterKeys = adapterList.stream().map(ProviderAdapter::adapterKey).sorted().toList();

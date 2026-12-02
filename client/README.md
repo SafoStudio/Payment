@@ -1,6 +1,6 @@
 # Payment Platform Frontend
 
-The Angular single-page application provides access to payments, refunds, wallets, and platform settings. It sends typed queries and mutations to Spring GraphQL and uses Spring Security HTTP endpoints for sign-in and passkey management.
+The Angular single-page application provides identity, organizations, membership management and platform user administration during the financial cutover. It sends typed queries and mutations to Spring GraphQL and uses Spring Security HTTP endpoints for sign-in and passkey management.
 
 ## Local development
 
@@ -37,23 +37,19 @@ When serving the built application, configure the web server to return `index.ht
 | [src/app/layout/](src/app/layout/) | Application shell, header, navigation, and user menu. |
 | [src/app/shared/](src/app/shared/) | Shared form components and utilities for formatting dates, amounts, and statuses. |
 
-The Angular router composes lazy feature pages and the shell. Feature pages use `core` for authentication and GraphQL, and `shared` for UI building blocks. Page guards and desktop and mobile navigation use the same [page permission definitions](src/app/core/auth/page-permissions.ts). Navigation filters individual links, including refunds and the separate admin pages, by the permissions of their destination.
+The Angular router composes lazy feature pages and the shell. Feature pages use `core` for authentication and GraphQL, and `shared` for UI building blocks. Page guards and desktop and mobile navigation use the same [page permission definitions](src/app/core/auth/page-permissions.ts). Navigation filters protected links by the permissions of their destination.
 
 ## Routes
 
 | Route | Purpose |
 | --- | --- |
-| `/auth`, `/passkey-enrollment` | Registration, sign-in, and passkey setup. |
-| `/dashboard` | Landing page after sign-in for users with dashboard access. |
-| `/wallets`, `/wallets/:id` | Wallet list and details. |
-| `/payments`, `/payments/:id` | Payment list and details. |
-| `/transactions`, `/transactions/:id` | Ledger history and transaction details. |
-| `/refunds`, `/refunds/:id` | Refund list and details. |
-| `/providers`, `/providers/:id` | Provider list and individual integration settings. |
-| `/users`, `/users/:id` | Users and roles for accounts with the required permissions. |
-| `/admin/fees`, `/admin/routing`, `/admin/audit` | Fee rules, routing rules, and audit logs. |
-| `/notifications`, `/settings` | Notifications and account settings. |
-| `/forbidden` | Access-denied page. |
+| `/auth`, `/passkey-enrollment` | Registration, sign-in and passkey setup |
+| `/verify-email`, `/forgot-password`, `/reset-password`, `/accept-invitation` | Identity and invitation links |
+| `/organizations` | Organization onboarding, membership and invitations |
+| `/settings` | Profile and authentication settings |
+| `/users`, `/users/:id` | Platform users, requiring platform permissions |
+
+Financial pages and operations from the personal-wallet model have been removed. Their tenant/platform replacements are introduced with the account and cabinet cutover. Generated GraphQL files are rebuilt from the current SDL by codegen.
 
 ## Sessions and passkeys
 
@@ -72,8 +68,3 @@ For passkeys, the client fetches options from the WebAuthn endpoints, invokes th
 
 If codegen cannot find the schema, check that `backend/` is next to `client/` and that you ran the command from `client/`. For proxy errors, check that the backend is listening on port 8080.
 
-## Payment and refund status
-
-New payments enter the background queue automatically. A refund stays pending until a user with `refund:process` approves it from the refund detail page. The payment and refund detail pages refresh pending and processing operations every two seconds while the page is open.
-
-The provider creation form lists adapter keys declared by the backend. To move new payments to another adapter, create a new provider and update its routing rules. Existing payments retain their original provider for refunds.

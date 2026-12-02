@@ -19,9 +19,8 @@ import {
   type UserQuery,
 } from '@core/graphql/graphql';
 import { mutate, queryFromNetwork } from '@core/graphql/request';
-import { formatAmount } from '@shared/utils/money';
 import { formatDate } from '@shared/utils/date';
-import { userStatusClass, walletStatusClass } from '@shared/utils/status';
+import { userStatusClass } from '@shared/utils/status';
 import { UserProfileFormComponent } from './user-profile-form.component';
 
 const userActions = {
@@ -48,10 +47,8 @@ export class UserDetailPageComponent implements OnInit {
   protected readonly actionError = signal<string | null>(null);
   protected readonly canUpdate = computed(() => this.auth.hasPermission('platform:user:manage'));
   protected readonly canBlock = computed(() => this.auth.hasPermission('platform:user:manage'));
-  protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;
   protected readonly statusClass = userStatusClass;
-  protected readonly walletStatusClass = walletStatusClass;
 
   ngOnInit(): void {
     void this.reload();

@@ -1,9 +1,11 @@
 package com.safostudio.payment.ledger.audit.service;
 
-import com.safostudio.payment.ledger.audit.domain.AuditLog;
-import com.safostudio.payment.ledger.audit.repository.AuditLogRepository;
+import com.safostudio.payment.shared.security.DataScope;
+import com.safostudio.payment.shared.security.ExecutionContexts;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,36 +13,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AuditLogService {
-
-  private final AuditLogRepository auditLogRepository;
+  private final JdbcTemplate jdbc;
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void recordOrganization(
-      UUID organizationId,
-      UUID subjectId,
-      String action,
-      UUID actorId,
-      String result,
-      String correlationId) {
-    AuditLog entry =
-        AuditLog.create("ORGANIZATION", subjectId, action, actorId, null, result, null, null, null);
-    entry.setOrganizationId(organizationId);
-    entry.setCorrelationId(correlationId);
-    auditLogRepository.save(entry);
-  }
-
-  @Transactional(propagation = Propagation.MANDATORY)
-  public void record(
-      String entityType,
-      UUID recordId,
-      String action,
-      UUID actorId,
-      String oldData,
-      String newData,
-      String ipAddress,
-      String userAgent) {
-    auditLogRepository.save(
-        AuditLog.create(
-            entityType, recordId, action, actorId, oldData, newData, ipAddress, userAgent, null));
+      UUID org, UUID subject, String action, UUID actor, String result, String correlation) {
+    var s = DataScope.tenant();
+    var c = ExecutionContexts.require();
+    if (!s.id().equals(org)
+        || !c.actorId().equals(actor)
+        || !java.util.Objects.equals(c.correlationId(), correlation))
+      throw new AccessDeniedException("Audit scope mismatch");
+    jdbc.update(
+        "INSERT INTO audit_log(id,scope_kind,scope_id,organization_id,environment,subject_id,action,result,actor_kind,actor_id,correlation_id,causation_id) VALUES(?,'ORGANIZATION',?,?,?,?,?,?,?,?,?,?)",
+        UUID.randomUUID(),
+        s.id(),
+        s.id(),
+        s.environment().name(),
+        subject,
+        action,
+        result,
+        c.actor().name(),
+        c.actorId(),
+        correlation,
+        c.causationId());
   }
 }

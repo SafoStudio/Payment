@@ -27,6 +27,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 final class RlsConnection implements Connection {
 
+  private static final tools.jackson.databind.ObjectMapper JSON =
+      new tools.jackson.databind.ObjectMapper();
   private final Connection delegate;
   private ExecutionContext cachedContext;
   private boolean contextResolved;
@@ -46,16 +48,19 @@ final class RlsConnection implements Connection {
     }
     try (PreparedStatement ps =
         delegate.prepareStatement(
-            "SELECT set_config('app.current_user_id', ?, true), set_config('app.role', '', true), "
+            "SELECT set_config('app.current_user_id', ?, true), "
                 + "set_config('app.current_email', ?, true), set_config('app.organization_id', ?, true), "
                 + "set_config('app.scope', ?, true), set_config('app.environment', ?, true), "
-                + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true)")) {
+                + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true), "
+                + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
+                + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
+                + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true)")) {
       ps.setString(
           1,
           context == null || context.actor() != ExecutionContext.Actor.USER
               ? ""
               : context.actorId().toString());
-      ps.setString(2, context == null ? "" : context.actorEmail());
+      ps.setString(2, context == null || context.actorEmail() == null ? "" : context.actorEmail());
       ps.setString(
           3,
           context == null || context.organizationId() == null
@@ -65,7 +70,22 @@ final class RlsConnection implements Connection {
       ps.setString(
           5, context == null || context.environment() == null ? "" : context.environment().name());
       ps.setString(6, context == null ? "" : context.actor().name());
-      ps.setString(7, context == null ? "" : context.correlationId());
+      ps.setString(
+          7, context == null || context.correlationId() == null ? "" : context.correlationId());
+      ps.setString(
+          8,
+          context == null || context.platformEntityId() == null
+              ? ""
+              : context.platformEntityId().toString());
+      ps.setString(9, context == null ? "" : context.actorId().toString());
+      ps.setString(10, context == null ? "[]" : JSON.writeValueAsString(context.permissions()));
+      ps.setString(11, context == null ? "" : Long.toString(context.authenticationVersion()));
+      ps.setString(12, context == null ? "" : Long.toString(context.authorizationVersion()));
+      ps.setString(
+          13,
+          context == null || context.serviceGrantId() == null
+              ? ""
+              : context.serviceGrantId().toString());
       ps.execute();
     }
     cachedContext = context;

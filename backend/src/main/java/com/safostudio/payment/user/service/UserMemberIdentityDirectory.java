@@ -1,42 +1,44 @@
 package com.safostudio.payment.user.service;
 
 import com.safostudio.payment.organization.service.MemberIdentityDirectory;
-import com.safostudio.payment.user.domain.User;
-import com.safostudio.payment.user.repository.UserRepository;
+import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class UserMemberIdentityDirectory implements MemberIdentityDirectory {
-  private final UserRepository users;
+  private final JdbcTemplate jdbc;
 
   public Identity requireActive(UUID id) {
-    return users
-        .findById(id)
-        .filter(User::isActive)
-        .map(this::identity)
-        .orElseThrow(() -> new AccessDeniedException("Identity unavailable"));
+    var identity = findByIds(java.util.List.of(id)).get(id);
+    if (identity == null || !identity.active())
+      throw new AccessDeniedException("Identity unavailable");
+    return identity;
   }
 
-  public Map<UUID, Identity> findByIds(java.util.Collection<UUID> ids) {
-    return StreamSupport.stream(users.findAllById(ids).spliterator(), false)
-        .map(this::identity)
+  public Map<UUID, Identity> findByIds(Collection<UUID> ids) {
+    if (ids.isEmpty()) return Map.of();
+    return jdbc
+        .query(
+            "SELECT * FROM member_identity(?)",
+            statement ->
+                statement.setArray(
+                    1, statement.getConnection().createArrayOf("uuid", ids.toArray())),
+            (r, n) ->
+                new Identity(
+                    r.getObject("id", UUID.class),
+                    r.getString("email"),
+                    r.getString("full_name"),
+                    r.getBoolean("active"),
+                    r.getBoolean("email_verified"),
+                    r.getLong("auth_version")))
+        .stream()
         .collect(Collectors.toMap(Identity::id, i -> i));
-  }
-
-  private Identity identity(User u) {
-    return new Identity(
-        u.getId(),
-        u.getEmail(),
-        u.getFirstName() + " " + u.getLastName(),
-        u.isActive(),
-        u.getEmailVerifiedAt() != null,
-        u.getAuthVersion());
   }
 }

@@ -13,11 +13,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserRepository extends CrudRepository<User, UUID> {
 
-  Optional<User> findByEmail(String email);
+  @Query("SELECT * FROM auth_find_user(:email)")
+  Optional<User> findByEmail(@Param("email") String email);
 
-  boolean existsByEmail(String email);
+  @Query("SELECT EXISTS(SELECT 1 FROM auth_find_user(:email))")
+  boolean existsByEmail(@Param("email") String email);
 
-  boolean existsByPhone(String phone);
+  @Query("SELECT auth_phone_exists(:phone)")
+  boolean existsByPhone(@Param("phone") String phone);
+
+  @Query("SELECT * FROM register_identity(:email,:firstName,:lastName,:passwordHash)")
+  User register(
+      @Param("email") String email,
+      @Param("firstName") String firstName,
+      @Param("lastName") String lastName,
+      @Param("passwordHash") String passwordHash);
 
   @Query("SELECT * FROM users WHERE status = 'ACTIVE'")
   List<User> findAllActive();

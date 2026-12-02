@@ -72,6 +72,41 @@ class RlsConnectionTest {
     assertThrows(SQLException.class, () -> connection.prepareStatement("SELECT 1"));
   }
 
+  @Test
+  void clearsPlatformActorPermissionsVersionsAndServiceGrantOnConnectionReuse() throws Exception {
+    var source = tenant();
+    var grant = UUID.randomUUID();
+    var service =
+        new ExecutionContext(
+            ExecutionContext.Scope.ORGANIZATION,
+            ExecutionContext.Actor.SERVICE,
+            UUID.randomUUID(),
+            null,
+            0,
+            source.organizationId(),
+            null,
+            ExecutionContext.Environment.SANDBOX,
+            Set.of("org:task:execute"),
+            7,
+            "worker-correlation",
+            null,
+            grant,
+            null,
+            null,
+            Instant.now());
+    ExecutionContexts.callChecked(service, () -> connection.prepareStatement("SELECT 1"));
+    connection.rollback();
+    connection.prepareStatement("SELECT 1");
+    verify(statement).setString(9, service.actorId().toString());
+    verify(statement).setString(12, "7");
+    verify(statement).setString(13, grant.toString());
+    verify(statement).setString(9, "");
+    verify(statement).setString(10, "[]");
+    verify(statement).setString(11, "");
+    verify(statement).setString(12, "");
+    verify(statement).setString(13, "");
+  }
+
   private static ExecutionContext tenant() {
     return new ExecutionContext(
         ExecutionContext.Scope.ORGANIZATION,

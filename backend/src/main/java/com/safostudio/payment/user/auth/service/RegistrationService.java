@@ -26,7 +26,8 @@ public class RegistrationService {
     if (users.existsByEmail(email)) throw BusinessException.userAlreadyExists("email", email);
     var user = User.create(email, request.getFirstName().strip(), request.getLastName().strip());
     user.setPasswordHash(passwords.encode(request.getPassword()));
-    return users.save(user);
+    return users.register(
+        user.getEmail(), user.getFirstName(), user.getLastName(), user.getPasswordHash());
   }
 
   public static void validatePassword(String password) {
