@@ -2,7 +2,8 @@ query Me {
   me {
     id
     email
-    roles
+    emailVerified
+    platformRoles
     permissions
     hasPasskey
     status

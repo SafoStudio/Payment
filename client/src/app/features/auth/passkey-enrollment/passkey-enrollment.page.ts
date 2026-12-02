@@ -21,20 +21,24 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
       </app-button>
     </div>
   `,
-  styles: [`
-    .enrollment {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-md);
-      max-width: 420px;
-      margin: var(--space-2xl) auto;
-      padding: var(--space-xl);
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg);
-    }
-    .error { color: var(--color-danger); }
-  `],
+  styles: [
+    `
+      .enrollment {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-md);
+        max-width: 420px;
+        margin: var(--space-2xl) auto;
+        padding: var(--space-xl);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+      }
+      .error {
+        color: var(--color-danger);
+      }
+    `,
+  ],
 })
 export class PasskeyEnrollmentPage {
   private readonly auth: AuthService = inject(AuthService);
@@ -50,7 +54,7 @@ export class PasskeyEnrollmentPage {
 
     try {
       await this.auth.enrollPasskey();
-      await this.router.navigate(['/dashboard']);
+      await this.router.navigate(['/organizations']);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Passkey registration failed';
       this.error.set(message);
@@ -60,6 +64,6 @@ export class PasskeyEnrollmentPage {
   }
 
   protected async skip(): Promise<void> {
-    await this.router.navigate(['/dashboard']);
+    await this.router.navigate(['/organizations']);
   }
 }

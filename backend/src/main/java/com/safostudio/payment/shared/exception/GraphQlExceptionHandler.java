@@ -3,11 +3,10 @@ package com.safostudio.payment.shared.exception;
 import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
 import graphql.schema.DataFetchingEnvironment;
+import java.util.Map;
 import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter;
 import org.springframework.graphql.execution.ErrorType;
 import org.springframework.stereotype.Component;
-
-import java.util.Map;
 
 @Component
 public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter {
@@ -16,10 +15,18 @@ public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter
   protected GraphQLError resolveToSingleError(Throwable ex, DataFetchingEnvironment env) {
     if (ex instanceof BusinessException be) {
       return GraphqlErrorBuilder.newError(env)
-              .message(be.getMessage())
-              .errorType(ErrorType.BAD_REQUEST)
-              .extensions(Map.of("code", be.getCode().name()))
-              .build();
+          .message(be.getMessage())
+          .errorType(ErrorType.BAD_REQUEST)
+          .extensions(Map.of("code", be.getCode().name()))
+          .build();
+    }
+    if (ex instanceof org.springframework.web.server.ResponseStatusException status
+        && status.getStatusCode().value() == 503) {
+      return GraphqlErrorBuilder.newError(env)
+          .message("Email delivery unavailable; retry the invitation later")
+          .errorType(ErrorType.INTERNAL_ERROR)
+          .extensions(Map.of("code", "DELIVERY_UNAVAILABLE"))
+          .build();
     }
     return null;
   }

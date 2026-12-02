@@ -7,6 +7,7 @@
         class="ui-control"
         type="email"
         [value]="draft().email"
+        readonly
         #emailField
         (input)="setField('email', emailField.value)"
         [disabled]="busy()"

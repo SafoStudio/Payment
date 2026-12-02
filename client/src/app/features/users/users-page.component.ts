@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import {
   UsersDocument,
   type UserStatus,
+  type PlatformRole,
   type UsersQuery,
   type UsersQueryVariables,
 } from '@core/graphql/graphql';
@@ -48,9 +49,10 @@ export class UsersPageComponent implements OnInit {
 
   readonly roleOptions: readonly RoleOption[] = [
     { value: '', label: 'All roles' },
-    { value: 'ADMIN', label: 'Admin' },
-    { value: 'MERCHANT', label: 'Merchant' },
-    { value: 'SUPPORT', label: 'Support' },
+    { value: 'PLATFORM_ADMIN', label: 'Admin' },
+    { value: 'PLATFORM_FINANCE', label: 'Finance' },
+    { value: 'PLATFORM_SUPPORT', label: 'Support' },
+    { value: 'PLATFORM_RISK', label: 'Risk' },
   ];
 
   protected readonly page = new CursorList(async (after) => {
@@ -85,7 +87,7 @@ export class UsersPageComponent implements OnInit {
       status || roleCode
         ? {
             ...(status ? { status } : {}),
-            ...(roleCode ? { roleCode } : {}),
+            ...(roleCode ? { platformRole: roleCode as PlatformRole } : {}),
           }
         : null;
 

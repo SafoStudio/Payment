@@ -1,39 +1,48 @@
 package com.safostudio.payment.shared.security;
 
+import java.time.Instant;
+import java.util.Collection;
+import java.util.UUID;
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import java.util.Collection;
-import java.util.UUID;
-
 /**
- * UserDetails with the domain user id attached, so the RLS DataSource can read
- * userId from SecurityContext without a DB lookup
- * (avoids the UserDetailsService -> DataSource cycle).
+ * UserDetails with the domain user id attached, so the RLS DataSource can read userId from
+ * SecurityContext without a DB lookup (avoids the UserDetailsService -> DataSource cycle).
  */
 @NullMarked
 public class AppUserDetails implements UserDetails {
 
-  @Getter
-  private final UUID userId;
+  @Getter private final UUID userId;
   private final String email;
   private final @Nullable String passwordHash;
   private final boolean enabled;
   private final Collection<? extends GrantedAuthority> authorities;
+  @Getter private final long authVersion;
+  @Getter private final Instant authenticatedAt;
 
-  public AppUserDetails(UUID userId,
-                        String email,
-                        @Nullable String passwordHash,
-                        boolean enabled,
-                        Collection<? extends GrantedAuthority> authorities) {
+  public AppUserDetails(
+      UUID userId,
+      String email,
+      @Nullable String passwordHash,
+      boolean enabled,
+      Collection<? extends GrantedAuthority> authorities,
+      long authVersion,
+      Instant authenticatedAt) {
     this.userId = userId;
     this.email = email;
     this.passwordHash = passwordHash;
     this.enabled = enabled;
     this.authorities = authorities;
+    this.authVersion = authVersion;
+    this.authenticatedAt = authenticatedAt;
+  }
+
+  public AppUserDetails keepAuthenticationTime(Instant time) {
+    return new AppUserDetails(userId, email, passwordHash, enabled, authorities, authVersion, time);
   }
 
   @Override

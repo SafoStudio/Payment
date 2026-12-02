@@ -1,0 +1,79 @@
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  FINANCE
+  DEVELOPER
+  VIEWER
+}
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  REMOVED
+}
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+type Organization {
+  id: ID!
+  name: String!
+  status: OrganizationStatus!
+  version: String!
+  createdAt: String!
+  updatedAt: String!
+}
+type OrganizationMembership {
+  id: ID!
+  organizationId: ID!
+  userId: ID!
+  role: OrganizationRole!
+  status: MembershipStatus!
+  version: String!
+}
+type OrganizationView {
+  organization: Organization!
+  membership: OrganizationMembership!
+  permissions: [String!]!
+}
+type OrganizationMember {
+  membership: OrganizationMembership!
+  email: String!
+  fullName: String!
+}
+type OrganizationInvitation {
+  id: ID!
+  organizationId: ID!
+  email: String!
+  role: OrganizationRole!
+  status: InvitationStatus!
+  invitedBy: ID!
+  expiresAt: String!
+  createdAt: String!
+}
+extend type Query {
+  myOrganizations: [OrganizationView!]!
+  currentOrganization: OrganizationView!
+  organizationMembers: [OrganizationMember!]!
+  organizationInvitations: [OrganizationInvitation!]!
+}
+extend type Mutation {
+  createOrganization(name: String!): OrganizationView!
+  inviteOrganizationMember(email: String!, role: OrganizationRole!): OrganizationInvitation!
+  acceptOrganizationInvitation(token: String!): OrganizationView!
+  revokeOrganizationInvitation(id: ID!): Boolean!
+  updateOrganizationMember(
+    id: ID!
+    version: String!
+    role: OrganizationRole!
+    status: MembershipStatus!
+  ): OrganizationMember!
+  transferOrganizationOwnership(memberId: ID!, version: String!): OrganizationView!
+}

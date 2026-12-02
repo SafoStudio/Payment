@@ -80,7 +80,7 @@ npm start
 
 | Address | Purpose |
 | --- | --- |
-| `http://localhost:4200` | Web application. Create an account on the sign-in page. Self-registration assigns the `MERCHANT` role. |
+| `http://localhost:4200` | Web application. Register, verify your email, then create an organization or accept an invitation. |
 | `http://localhost:8080/graphql` | GraphQL API. The frontend accesses it through the Angular dev proxy. |
 | `http://localhost:8080/graphiql` | Interactive GraphQL editor. Protected operations require an authenticated session and the relevant permissions. |
 | `http://localhost:5050` | pgAdmin with the default `PGADMIN_PORT`. From pgAdmin, connect to PostgreSQL at host `postgres` and port `5432`. |

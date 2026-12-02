@@ -2,298 +2,194 @@ package com.safostudio.payment.user.service;
 
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.AppUserDetails;
-import com.safostudio.payment.user.domain.Role;
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.dto.CreateUserRequest;
 import com.safostudio.payment.user.dto.UpdateMeRequest;
 import com.safostudio.payment.user.dto.UpdateUserRequest;
 import com.safostudio.payment.user.dto.UserResponse;
-import com.safostudio.payment.user.repository.RoleRepository;
+import com.safostudio.payment.user.repository.PlatformRoleRepository;
 import com.safostudio.payment.user.repository.UserRepository;
-import com.safostudio.payment.user.repository.UserRoleRepository;
-import com.safostudio.payment.wallet.service.WalletService;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-
 @Service
 @RequiredArgsConstructor
 public class UserService {
-
-  private final UserRepository userRepository;
-  private final RoleRepository roleRepository;
-  private final UserRoleRepository userRoleRepository;
-  private final WalletService wallets;
+  private final UserRepository users;
+  private final PlatformRoleRepository roles;
   private final PublicKeyCredentialUserEntityRepository userEntities;
   private final UserCredentialRepository userCredentials;
 
   @Transactional
   public UserResponse createUser(CreateUserRequest request) {
-    if (userRepository.existsByEmail(request.getEmail())) {
-      throw BusinessException.userAlreadyExists("email", request.getEmail());
-    }
-
-    if (request.getPhone() != null && userRepository.existsByPhone(request.getPhone())) {
-      throw BusinessException.userAlreadyExists("phone", request.getPhone());
-    }
-
-    User user = User.create(request.getEmail(), request.getFirstName(), request.getLastName());
-
-    if (request.getPhone() != null) {
-      user.updatePhone(request.getPhone());
-    }
-
-    User saved = userRepository.save(user);
-
-    List<Role> roles = resolveRoles(request.getRoleCodes());
-    userRoleRepository.replaceRoles(saved.getId(), roles.stream().map(Role::getId).toList());
-
-    return UserResponse.fromDomain(saved, roles.stream().map(Role::getCode).toList(), List.of(), null);
-  }
-
-  @Transactional(readOnly = true)
-  public UserResponse getUser(UUID userId) {
-    User user = findUserById(userId);
-    return toResponse(user);
-  }
-
-  @Transactional(readOnly = true)
-  public UserResponse getUserByEmail(String email) {
-    User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> BusinessException.userNotFoundByEmail(email));
-    return toResponse(user);
+    platform("platform:user:manage");
+    String email = canonicalEmail(request.getEmail());
+    if (users.existsByEmail(email)) throw BusinessException.userAlreadyExists("email", email);
+    validateName(request.getFirstName());
+    validateName(request.getLastName());
+    var user = User.create(email, request.getFirstName().strip(), request.getLastName().strip());
+    updatePhone(user, request.getPhone());
+    return response(users.save(user), false);
   }
 
   @Transactional(readOnly = true)
   public UserResponse getCurrentUser() {
-    AppUserDetails principal = currentPrincipal();
-    User user = findUserById(principal.getUserId());
-
-    List<String> roleCodes = new ArrayList<>();
-    List<String> permissions = new ArrayList<>();
-    for (GrantedAuthority authority : principal.getAuthorities()) {
-      String code = authority.getAuthority();
-      if (code == null) {
-        continue;
-      }
-      if (code.startsWith("ROLE_")) {
-        roleCodes.add(code.substring("ROLE_".length()));
-      } else {
-        permissions.add(code);
-      }
-    }
-
-    boolean hasPasskey = hasPasskey(user.getEmail());
-
-    return UserResponse.fromDomain(user, roleCodes, permissions, hasPasskey);
+    return response(activeActor(), true);
   }
 
-  /**
-   * Self-service profile update for the authenticated user. Email is intentionally
-   * excluded: it is the login identifier and changing it is a separate flow.
-   * Partial semantics: null fields are left untouched.
-   */
-  @Transactional
-  public UserResponse updateCurrentUser(UpdateMeRequest request) {
-    AppUserDetails principal = currentPrincipal();
-    User user = findUserById(principal.getUserId());
+  @Transactional(readOnly = true)
+  public UserResponse getUser(UUID id) {
+    platform("platform:user:read");
+    return response(find(id), false);
+  }
 
-    if (request.getPhone() != null && !request.getPhone().equals(user.getPhone())) {
-      if (userRepository.existsByPhone(request.getPhone())) {
-        throw BusinessException.userAlreadyExists("phone", request.getPhone());
-      }
-      user.updatePhone(request.getPhone());
-    }
-
-    if (request.getFirstName() != null || request.getLastName() != null) {
-      String firstName = request.getFirstName() != null ? request.getFirstName() : user.getFirstName();
-      String lastName = request.getLastName() != null ? request.getLastName() : user.getLastName();
-      user.updateName(firstName, lastName);
-    }
-
-    User saved = userRepository.save(user);
-    return toResponse(saved);
+  @Transactional(readOnly = true)
+  public UserResponse getUserByEmail(String email) {
+    platform("platform:user:read");
+    return response(
+        users
+            .findByEmail(canonicalEmail(email))
+            .orElseThrow(() -> BusinessException.userNotFoundByEmail(email)),
+        false);
   }
 
   @Transactional(readOnly = true)
   public List<UserResponse> getActiveUsers() {
-    return userRepository.findAllActive().stream()
-            .map(this::toResponse)
-            .toList();
+    platform("platform:user:read");
+    return users.findAllActive().stream().map(u -> response(u, false)).toList();
   }
 
   @Transactional(readOnly = true)
-  public List<UserResponse> getUsersByRoleCode(String roleCode) {
-    return userRepository.findAllByRoleCode(roleCode).stream()
-            .map(this::toResponse)
-            .toList();
+  public List<UserResponse> getUsersByRoleCode(String role) {
+    platform("platform:user:read");
+    return users.findAllByRoleCode(role).stream().map(u -> response(u, false)).toList();
   }
 
   @Transactional
-  public UserResponse updateUser(UUID userId, UpdateUserRequest request) {
-    User user = findUserById(userId);
-
-    if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
-      if (userRepository.existsByEmail(request.getEmail())) {
-        throw BusinessException.userAlreadyExists("email", request.getEmail());
-      }
-      user.updateEmail(request.getEmail());
-    }
-
-    if (request.getPhone() != null && !request.getPhone().equals(user.getPhone())) {
-      if (userRepository.existsByPhone(request.getPhone())) {
-        throw BusinessException.userAlreadyExists("phone", request.getPhone());
-      }
-      user.updatePhone(request.getPhone());
-    }
-
-    if (request.getFirstName() != null || request.getLastName() != null) {
-      String firstName = request.getFirstName() != null ? request.getFirstName() : user.getFirstName();
-      String lastName = request.getLastName() != null ? request.getLastName() : user.getLastName();
-      user.updateName(firstName, lastName);
-    }
-
-    User saved = userRepository.save(user);
-
-    return toResponse(saved);
+  public UserResponse updateCurrentUser(UpdateMeRequest request) {
+    var user = activeActor();
+    updateProfile(user, request.getFirstName(), request.getLastName(), request.getPhone());
+    return response(users.save(user), true);
   }
 
   @Transactional
-  public UserResponse blockUser(UUID userId) {
-    User user = findUserById(userId);
+  public UserResponse updateUser(UUID id, UpdateUserRequest request) {
+    platform("platform:user:manage");
+    var user = find(id);
+    if (request.getEmail() != null && !canonicalEmail(request.getEmail()).equals(user.getEmail()))
+      throw BusinessException.validationError("Email changes require a separate verification flow");
+    updateProfile(user, request.getFirstName(), request.getLastName(), request.getPhone());
+    return response(users.save(user), false);
+  }
 
-    if (user.isDeleted()) {
-      throw BusinessException.userDeleted(userId);
-    }
-
+  @Transactional
+  public UserResponse blockUser(UUID id) {
+    var user = managed(id);
     user.block();
-    User saved = userRepository.save(user);
-
-    return toResponse(saved);
+    return response(users.save(user), false);
   }
 
   @Transactional
-  public UserResponse activateUser(UUID userId) {
-    User user = findUserById(userId);
-
-    if (user.isDeleted()) {
-      throw BusinessException.userDeleted(userId);
-    }
-
+  public UserResponse activateUser(UUID id) {
+    var user = managed(id);
     user.activate();
-    User saved = userRepository.save(user);
-
-    return toResponse(saved);
+    return response(users.save(user), false);
   }
 
   @Transactional
-  public UserResponse deleteUser(UUID userId) {
-    User user = findUserById(userId);
-
-    boolean hasWallets = wallets.hasWallets(userId);
-    if (hasWallets) {
-      throw BusinessException.userCannotDeleteWithWallets(userId);
-    }
-
+  public UserResponse deleteUser(UUID id) {
+    var user = managed(id);
     user.delete();
-    return toResponse(userRepository.save(user));
+    return response(users.save(user), false);
   }
 
-  @Transactional
-  public UserResponse assignRoles(UUID userId, List<String> roleCodes) {
-    User user = findUserById(userId);
+  private User managed(UUID id) {
+    platform("platform:user:manage");
+    if (id.equals(principal().getUserId()))
+      throw BusinessException.validationError("Self administration is unavailable");
+    var user = users.findByIdForUpdate(id).orElseThrow(() -> BusinessException.userNotFound(id));
+    if (user.isDeleted()) throw BusinessException.userDeleted(id);
+    return user;
+  }
 
-    if (user.isDeleted()) {
-      throw BusinessException.userDeleted(userId);
+  private void updateProfile(User user, String first, String last, String phone) {
+    if (first != null) {
+      validateName(first);
+      user.setFirstName(first.strip());
     }
-
-    List<Role> roles = resolveRoles(roleCodes);
-    userRoleRepository.replaceRoles(userId, roles.stream().map(Role::getId).toList());
-
-    return UserResponse.fromDomain(user, roles.stream().map(Role::getCode).toList(), List.of(), null);
-  }
-
-  @Transactional
-  public UserResponse addRole(UUID userId, String roleCode) {
-    User user = findUserById(userId);
-
-    if (user.isDeleted()) {
-      throw BusinessException.userDeleted(userId);
+    if (last != null) {
+      validateName(last);
+      user.setLastName(last.strip());
     }
-
-    Role role = roleRepository.findByCode(roleCode)
-            .orElseThrow(() -> BusinessException.invalidRoleCodes("Unknown role: " + roleCode));
-
-    userRoleRepository.assignRole(userId, role.getId());
-
-    return toResponse(user);
+    updatePhone(user, phone);
   }
 
-  @Transactional
-  public UserResponse removeRole(UUID userId, String roleCode) {
-    User user = findUserById(userId);
-
-    if (user.isDeleted()) {
-      throw BusinessException.userDeleted(userId);
-    }
-
-    Role role = roleRepository.findByCode(roleCode)
-            .orElseThrow(() -> BusinessException.invalidRoleCodes("Unknown role: " + roleCode));
-
-    userRoleRepository.removeRole(userId, role.getId());
-
-    return toResponse(user);
+  private void updatePhone(User user, String phone) {
+    if (phone == null) return;
+    if (!phone.matches("^\\+?[0-9\\-\\s]{10,20}$"))
+      throw BusinessException.validationError("Invalid phone");
+    if (!phone.equals(user.getPhone()) && users.existsByPhone(phone))
+      throw BusinessException.userAlreadyExists("phone", phone);
+    user.setPhone(phone);
   }
 
-  private AppUserDetails currentPrincipal() {
-    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication == null || !(authentication.getPrincipal() instanceof AppUserDetails principal)) {
-      throw new IllegalStateException("Authenticated AppUserDetails principal is required");
-    }
-    return principal;
+  public static void validateName(String value) {
+    if (value == null || value.strip().length() < 2 || value.strip().length() > 100)
+      throw BusinessException.validationError("Names must contain 2 to 100 characters");
   }
 
-  private boolean hasPasskey(String email) {
-    PublicKeyCredentialUserEntity userEntity = userEntities.findByUsername(email);
-    if (userEntity == null) {
-      return false;
-    }
-    return !userCredentials.findByUserId(userEntity.getId()).isEmpty();
+  public static String canonicalEmail(String value) {
+    String email = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
+    if (email.length() > 255 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
+      throw BusinessException.validationError("Invalid email");
+    return email;
   }
 
-  private UserResponse toResponse(User user) {
-    List<String> roleCodes = roleRepository.findRoleCodesByUserId(user.getId());
-    return UserResponse.fromDomain(user, roleCodes, List.of(), null);
+  private void platform(String permission) {
+    var user = activeActor();
+    if (roles.findByUserId(user.getId()).stream()
+        .noneMatch(r -> r.permissions().contains(permission)))
+      throw new AccessDeniedException("Platform access denied");
   }
 
-  private List<Role> resolveRoles(List<String> roleCodes) {
-    if (roleCodes == null || roleCodes.isEmpty()) {
-      throw BusinessException.invalidRoleCodes("At least one role is required");
-    }
-
-    List<Role> roles = roleRepository.findAllByCodeIn(roleCodes);
-
-    if (roles.size() != roleCodes.size()) {
-      List<String> found = roles.stream().map(Role::getCode).toList();
-      List<String> missing = roleCodes.stream().filter(c -> !found.contains(c)).toList();
-      throw BusinessException.invalidRoleCodes("Unknown role codes: " + missing);
-    }
-
-    return roles;
+  private User activeActor() {
+    var principal = principal();
+    var user = find(principal.getUserId());
+    if (!user.isActive() || user.getAuthVersion() != principal.getAuthVersion())
+      throw new AccessDeniedException("Identity unavailable");
+    return user;
   }
 
-  private User findUserById(UUID userId) {
-    return userRepository.findById(userId)
-            .orElseThrow(() -> BusinessException.userNotFound(userId));
+  private AppUserDetails principal() {
+    var auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth == null
+        || !auth.isAuthenticated()
+        || !(auth.getPrincipal() instanceof AppUserDetails p))
+      throw new AccessDeniedException("Sign in required");
+    return p;
+  }
+
+  private User find(UUID id) {
+    return users.findById(id).orElseThrow(() -> BusinessException.userNotFound(id));
+  }
+
+  private UserResponse response(User user, boolean self) {
+    var platformRoles = roles.findByUserId(user.getId());
+    var entity = self ? userEntities.findByUsername(user.getEmail()) : null;
+    Boolean hasPasskey =
+        self ? entity != null && !userCredentials.findByUserId(entity.getId()).isEmpty() : null;
+    return UserResponse.fromDomain(
+        user,
+        platformRoles,
+        platformRoles.stream().flatMap(r -> r.permissions().stream()).distinct().sorted().toList(),
+        hasPasskey);
   }
 }

@@ -1,9 +1,9 @@
-import { createClient, cacheExchange, fetchExchange } from '@urql/core';
+import { createClient, fetchExchange } from '@urql/core';
 
 export const gqlClient = createClient({
   url: '/graphql',
   preferGetMethod: false,
-  exchanges: [cacheExchange, fetchExchange],
+  exchanges: [fetchExchange],
   fetchOptions: () => ({
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },

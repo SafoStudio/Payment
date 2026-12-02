@@ -78,26 +78,6 @@
       </div>
     }
 
-    @if (canAssignRole() && u.status !== 'DELETED') {
-      <section class="ui-section">
-        <h2 class="ui-section-title">Roles</h2>
-        <div class="ui-actions">
-          @for (role of allRoles; track role) {
-            <label class="ui-panel ui-field--checkbox user-detail__role-toggle">
-              <input
-                type="checkbox"
-                [checked]="hasRole(role)"
-                #roleInput
-                (change)="toggleRole(role, roleInput)"
-                [disabled]="busy()"
-              />
-              <span>{{ role }}</span>
-            </label>
-          }
-        </div>
-      </section>
-    }
-
     @if (canUpdate() && u.status !== 'DELETED') {
       <app-user-profile-form [user]="u" [busy]="busy()" (saved)="saveProfile($event)" />
     }
@@ -105,47 +85,5 @@
     @if (actionError(); as ae) {
       <p class="ui-error" role="alert">{{ ae }}</p>
     }
-
-    <section class="ui-section">
-      <h2 class="ui-section-title">Wallets</h2>
-      @if (u.wallets.length === 0) {
-        <div class="ui-state">No wallets.</div>
-      } @else {
-        <div class="ui-table-scroll" tabindex="0" role="region" aria-label="User wallets">
-          <table class="ui-table">
-            <thead>
-              <tr>
-                <th scope="col">Currency</th>
-                <th scope="col" class="ui-cell--numeric">Balance</th>
-                <th scope="col">Status</th>
-                <th scope="col" class="ui-cell--chevron" aria-label="Open"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (wallet of u.wallets; track wallet.id) {
-                <tr class="ui-clickable-row">
-                  <td>
-                    <a class="ui-row-link" [routerLink]="['/wallets', wallet.id]">
-                      {{ wallet.currency }}
-                    </a>
-                  </td>
-                  <td class="ui-cell--numeric">
-                    {{ formatAmount(wallet.balance, wallet.currency) }}
-                  </td>
-                  <td>
-                    <span class="status" [class]="walletStatusClass(wallet.status)">
-                      {{ wallet.status }}
-                    </span>
-                  </td>
-                  <td class="ui-cell--chevron">
-                    <span aria-hidden="true">›</span>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </section>
   }
 </section>

@@ -1,14 +1,13 @@
 package com.safostudio.payment.ledger.audit.domain;
 
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -17,8 +16,7 @@ import java.util.UUID;
 @Table("audit_log")
 public class AuditLog {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private String entityType;
 
@@ -27,6 +25,12 @@ public class AuditLog {
   private String action;
 
   private UUID userId;
+
+  private UUID organizationId;
+
+  private String actorKind;
+
+  private String correlationId;
 
   private String userRole;
 
@@ -42,23 +46,29 @@ public class AuditLog {
 
   private Instant createdAt;
 
-  public static AuditLog create(String entityType, UUID recordId,
-                                String action, UUID userId,
-                                String oldData, String newData,
-                                String ipAddress, String userAgent,
-                                UUID outboxEventId) {
+  public static AuditLog create(
+      String entityType,
+      UUID recordId,
+      String action,
+      UUID userId,
+      String oldData,
+      String newData,
+      String ipAddress,
+      String userAgent,
+      UUID outboxEventId) {
     return AuditLog.builder()
-            .id(null)
-            .entityType(entityType)
-            .recordId(recordId)
-            .action(action)
-            .userId(userId)
-            .oldData(oldData)
-            .newData(newData)
-            .ipAddress(ipAddress)
-            .userAgent(userAgent)
-            .outboxEventId(outboxEventId)
-            .createdAt(Instant.now())
-            .build();
+        .id(null)
+        .entityType(entityType)
+        .recordId(recordId)
+        .action(action)
+        .userId(userId)
+        .actorKind("USER")
+        .oldData(oldData)
+        .newData(newData)
+        .ipAddress(ipAddress)
+        .userAgent(userAgent)
+        .outboxEventId(outboxEventId)
+        .createdAt(Instant.now())
+        .build();
   }
 }

@@ -11,15 +11,14 @@ import com.safostudio.payment.routing.dto.UpdateRoutingRuleRequest;
 import com.safostudio.payment.routing.service.ProviderRoutingService;
 import com.safostudio.payment.routing.service.RoutingRuleService;
 import com.safostudio.payment.shared.exception.BusinessException;
+import java.math.BigDecimal;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
-
-import java.math.BigDecimal;
-import java.util.UUID;
 
 @Controller
 @RequiredArgsConstructor
@@ -28,29 +27,28 @@ public class RoutingRuleController {
   private final RoutingRuleService routingRuleService;
   private final ProviderRoutingService providerRoutingService;
 
-  @PreAuthorize("hasAnyAuthority('routing:read:all','routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @QueryMapping
-  public RoutingRulePageResponse routingRules(@Argument PaymentMethod method,
-                                              @Argument String currency,
-                                              @Argument Boolean enabled,
-                                              @Argument Integer limit,
-                                              @Argument String after) {
+  public RoutingRulePageResponse routingRules(
+      @Argument PaymentMethod method,
+      @Argument String currency,
+      @Argument Boolean enabled,
+      @Argument Integer limit,
+      @Argument String after) {
     return routingRuleService.getRoutingRules(
-            method == null ? null : method.name(),
-            currency, enabled, limit, after);
+        method == null ? null : method.name(), currency, enabled, limit, after);
   }
 
-  @PreAuthorize("hasAnyAuthority('routing:read:all','routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @QueryMapping
   public RoutingRuleResponse routingRule(@Argument UUID id) {
     return routingRuleService.getRoutingRule(id);
   }
 
-  @PreAuthorize("hasAuthority('routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @QueryMapping
-  public ResolvedProvider resolveProvider(@Argument PaymentMethod method,
-                                          @Argument String currency,
-                                          @Argument String amount) {
+  public ResolvedProvider resolveProvider(
+      @Argument PaymentMethod method, @Argument String currency, @Argument String amount) {
     BigDecimal parsed;
     try {
       parsed = new BigDecimal(amount);
@@ -60,35 +58,39 @@ public class RoutingRuleController {
     return providerRoutingService.resolve(method.name(), currency, parsed);
   }
 
-  @PreAuthorize("hasAuthority('routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @MutationMapping
   public RoutingRuleResponse createRoutingRule(@Argument CreateRoutingRuleInput input) {
-    return routingRuleService.create(new CreateRoutingRuleRequest(
-            input.method(), input.currency(), input.providerId(),
-            input.priority(), input.weight()));
+    return routingRuleService.create(
+        new CreateRoutingRuleRequest(
+            input.method(),
+            input.currency(),
+            input.providerId(),
+            input.priority(),
+            input.weight()));
   }
 
-  @PreAuthorize("hasAuthority('routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @MutationMapping
-  public RoutingRuleResponse updateRoutingRule(@Argument UUID id,
-                                               @Argument UpdateRoutingRuleInput input) {
-    return routingRuleService.update(id, new UpdateRoutingRuleRequest(
-            input.priority(), input.weight(), input.enabled()));
+  public RoutingRuleResponse updateRoutingRule(
+      @Argument UUID id, @Argument UpdateRoutingRuleInput input) {
+    return routingRuleService.update(
+        id, new UpdateRoutingRuleRequest(input.priority(), input.weight(), input.enabled()));
   }
 
-  @PreAuthorize("hasAuthority('routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @MutationMapping
   public RoutingRuleResponse enableRoutingRule(@Argument UUID id) {
     return routingRuleService.enable(id);
   }
 
-  @PreAuthorize("hasAuthority('routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @MutationMapping
   public RoutingRuleResponse disableRoutingRule(@Argument UUID id) {
     return routingRuleService.disable(id);
   }
 
-  @PreAuthorize("hasAuthority('routing:manage:all')")
+  @PreAuthorize("denyAll()")
   @MutationMapping
   public Boolean deleteRoutingRule(@Argument UUID id) {
     routingRuleService.delete(id);

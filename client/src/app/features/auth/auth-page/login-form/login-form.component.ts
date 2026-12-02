@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { InputComponent } from '@shared/ui/input/input.component';
@@ -8,13 +8,19 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-login-form',
-  imports: [ButtonComponent, InputComponent, FormFieldComponent],
+  imports: [RouterLink, ButtonComponent, InputComponent, FormFieldComponent],
   templateUrl: './login-form.component.html',
   styleUrl: './login-form.component.scss',
 })
 export class LoginFormComponent {
   private readonly auth: AuthService = inject(AuthService);
   private readonly router: Router = inject(Router);
+
+  private readonly route = inject(ActivatedRoute);
+  private destination(): string {
+    const url = this.route.snapshot.queryParamMap.get('returnUrl');
+    return url?.startsWith('/') && !url.startsWith('//') ? url : '/organizations';
+  }
 
   protected readonly email = signal('');
   protected readonly password = signal('');
@@ -42,7 +48,7 @@ export class LoginFormComponent {
 
     try {
       await this.auth.loginWithPasskey(this.email());
-      await this.router.navigate(['/dashboard']);
+      await this.router.navigateByUrl(this.destination());
     } catch (e) {
       this.error.set(toErrorMessage(e, 'Passkey login failed'));
     } finally {
@@ -59,7 +65,7 @@ export class LoginFormComponent {
 
     try {
       await this.auth.loginWithPassword(this.email(), this.password());
-      await this.router.navigate(['/dashboard']);
+      await this.router.navigateByUrl(this.destination());
     } catch (e) {
       this.error.set(toErrorMessage(e, 'Login failed'));
     } finally {

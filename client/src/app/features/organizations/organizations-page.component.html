@@ -1,0 +1,196 @@
+<section class="workspace">
+  <header class="workspace__header"><h1 class="workspace__title">Organizations</h1></header>
+  @if (error()) {
+    <p class="ui-alert" role="alert">{{ error() }}</p>
+  }
+  @if (message()) {
+    <p class="ui-panel" role="status">{{ message() }}</p>
+  }
+  @if (!auth.user()?.emailVerified) {
+    <section class="ui-panel ui-section">
+      <h2>Verify your email</h2>
+      <p>Verify {{ auth.user()?.email }} to create an organization or accept an invitation.</p>
+      <div class="ui-actions">
+        <button class="ui-button" [disabled]="busy()" (click)="verifyEmail()">
+          Send verification email
+        </button>
+        <button
+          class="ui-button ui-button--secondary"
+          [disabled]="busy()"
+          (click)="refreshIdentity()"
+        >
+          Refresh account
+        </button>
+      </div>
+    </section>
+  } @else {
+    <form class="ui-panel ui-form" (ngSubmit)="create()">
+      <h2>Create an organization</h2>
+      <label class="ui-field"
+        >Organization name
+        <input
+          class="ui-control"
+          name="name"
+          [(ngModel)]="name"
+          required
+          minlength="2"
+          maxlength="160"
+        />
+      </label>
+      <button class="ui-button" [disabled]="busy() || name.trim().length < 2">
+        Create organization
+      </button>
+    </form>
+  }
+  <section class="ui-section">
+    <h2>Your organizations</h2>
+    <div class="ui-actions">
+      @for (view of organizations(); track view.organization.id) {
+        <button
+          class="ui-button ui-button--secondary"
+          [disabled]="busy() || view.membership.status !== 'ACTIVE'"
+          [attr.aria-pressed]="selected()?.organization?.id === view.organization.id"
+          (click)="select(view.organization.id)"
+        >
+          {{ view.organization.name }} · {{ view.membership.role }} · {{ view.membership.status }}
+        </button>
+      } @empty {
+        @if (!loading()) {
+          <p>No organizations yet. Create one or accept an invitation sent to your email.</p>
+        }
+      }
+    </div>
+    <button class="ui-button ui-button--secondary" [disabled]="busy()" (click)="reload()">
+      Refresh organizations
+    </button>
+  </section>
+  @if (loading()) {
+    <p role="status">Loading organization…</p>
+  }
+  @if (selected(); as view) {
+    <section class="ui-panel ui-section">
+      <h2>{{ view.organization.name }}</h2>
+      <p>
+        Your role: <strong>{{ view.membership.role }}</strong> · {{ view.organization.status }}
+      </p>
+    </section>
+    @if (can('org:member:read')) {
+      <section class="ui-section">
+        <h2>Members</h2>
+        <div class="ui-table-scroll">
+          <table class="ui-table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (member of members(); track member.membership.id) {
+                <tr>
+                  <td>{{ member.fullName }}<br />{{ member.email }}</td>
+                  @if (manageable(member)) {
+                    <td>
+                      <select
+                        class="ui-control"
+                        #role
+                        [disabled]="busy()"
+                        [value]="member.membership.role"
+                        aria-label="Member role"
+                      >
+                        @for (option of roles(); track option) {
+                          <option [value]="option">{{ option }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        class="ui-control"
+                        #status
+                        [disabled]="busy()"
+                        [value]="member.membership.status"
+                        aria-label="Member status"
+                      >
+                        <option>ACTIVE</option>
+                        <option>SUSPENDED</option>
+                        <option>REMOVED</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        class="ui-button ui-button--secondary"
+                        [disabled]="busy()"
+                        (click)="change(member, role.value, status.value)"
+                      >
+                        Save
+                      </button>
+                      @if (can('org:ownership:transfer') && member.membership.status === 'ACTIVE') {
+                        <button
+                          class="ui-button ui-button--secondary"
+                          [disabled]="busy()"
+                          (click)="transfer(member)"
+                        >
+                          Transfer ownership
+                        </button>
+                      }
+                    </td>
+                  } @else {
+                    <td>{{ member.membership.role }}</td>
+                    <td>{{ member.membership.status }}</td>
+                    <td></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+    @if (can('org:member:invite')) {
+      <section class="ui-section">
+        <h2>Invite a member</h2>
+        <form class="ui-form ui-panel" (ngSubmit)="invite()">
+          <label class="ui-field"
+            >Email<input
+              class="ui-control"
+              name="email"
+              type="email"
+              required
+              maxlength="255"
+              [(ngModel)]="email"
+          /></label>
+          <label class="ui-field"
+            >Role<select class="ui-control" name="invitationRole" [(ngModel)]="invitationRole">
+              @for (role of roles(); track role) {
+                <option [value]="role">{{ role }}</option>
+              }
+            </select></label
+          >
+          <button class="ui-button" [disabled]="busy() || !email">Send invitation</button>
+        </form>
+        <h3>Invitations</h3>
+        @for (invitation of invitations(); track invitation.id) {
+          <div class="ui-panel ui-actions">
+            <span
+              >{{ invitation.email }} · {{ invitation.role }} · {{ invitation.status }} · expires
+              {{ invitation.expiresAt }}</span
+            >
+            @if (invitation.status === 'PENDING') {
+              <button
+                class="ui-button ui-button--secondary"
+                [disabled]="busy()"
+                (click)="revoke(invitation.id)"
+              >
+                Revoke
+              </button>
+            }
+          </div>
+        } @empty {
+          <p>No invitations.</p>
+        }
+      </section>
+    }
+  }
+</section>

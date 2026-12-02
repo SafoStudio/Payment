@@ -7,7 +7,7 @@ query Users($filter: UserFilterInput, $limit: Int, $after: String) {
       firstName
       lastName
       fullName
-      roles
+      platformRoles
       status
       createdAt
       updatedAt

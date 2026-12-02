@@ -1,0 +1,92 @@
+fragment OrganizationContext on OrganizationView {
+  organization {
+    id
+    name
+    status
+    version
+  }
+  membership {
+    id
+    organizationId
+    userId
+    role
+    status
+    version
+  }
+  permissions
+}
+query MyOrganizations {
+  myOrganizations {
+    ...OrganizationContext
+  }
+}
+query CurrentOrganization {
+  currentOrganization {
+    ...OrganizationContext
+  }
+}
+query OrganizationMembers {
+  organizationMembers {
+    email
+    fullName
+    membership {
+      id
+      organizationId
+      userId
+      role
+      status
+      version
+    }
+  }
+}
+query OrganizationInvitations {
+  organizationInvitations {
+    id
+    email
+    role
+    status
+    expiresAt
+  }
+}
+mutation CreateOrganization($name: String!) {
+  createOrganization(name: $name) {
+    ...OrganizationContext
+  }
+}
+mutation InviteOrganizationMember($email: String!, $role: OrganizationRole!) {
+  inviteOrganizationMember(email: $email, role: $role) {
+    id
+    email
+    role
+    status
+    expiresAt
+  }
+}
+mutation AcceptOrganizationInvitation($token: String!) {
+  acceptOrganizationInvitation(token: $token) {
+    ...OrganizationContext
+  }
+}
+mutation RevokeOrganizationInvitation($id: ID!) {
+  revokeOrganizationInvitation(id: $id)
+}
+mutation UpdateOrganizationMember(
+  $id: ID!
+  $version: String!
+  $role: OrganizationRole!
+  $status: MembershipStatus!
+) {
+  updateOrganizationMember(id: $id, version: $version, role: $role, status: $status) {
+    membership {
+      id
+      version
+      role
+      status
+    }
+  }
+}
+mutation TransferOrganizationOwnership($memberId: ID!, $version: String!) {
+  transferOrganizationOwnership(memberId: $memberId, version: $version) {
+    ...OrganizationContext
+  }
+}

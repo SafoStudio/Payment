@@ -1,74 +1,76 @@
 type User {
-    id: ID!
-    email: String!
-    phone: String
-    firstName: String!
-    lastName: String!
-    fullName: String!
-    roles: [String!]!
-    permissions: [String!]!
-    hasPasskey: Boolean
-    status: UserStatus!
-    wallets: [Wallet!]!
-    createdAt: String!
-    updatedAt: String!
+  id: ID!
+  email: String!
+  phone: String
+  firstName: String!
+  lastName: String!
+  fullName: String!
+  platformRoles: [PlatformRole!]!
+  emailVerified: Boolean!
+  permissions: [String!]!
+  hasPasskey: Boolean
+  status: UserStatus!
+  createdAt: String!
+  updatedAt: String!
 }
 
 enum UserStatus {
-    ACTIVE
-    BLOCKED
-    DELETED
+  ACTIVE
+  BLOCKED
+  DELETED
 }
 
 input CreateUserInput {
-    email: String!
-    phone: String
-    firstName: String!
-    lastName: String!
-    roleCodes: [String!]!
+  email: String!
+  phone: String
+  firstName: String!
+  lastName: String!
 }
 
 input UpdateUserInput {
-    email: String
-    phone: String
-    firstName: String
-    lastName: String
+  email: String
+  phone: String
+  firstName: String
+  lastName: String
 }
 
 input UpdateMeInput {
-    phone: String
-    firstName: String
-    lastName: String
+  phone: String
+  firstName: String
+  lastName: String
 }
 
 input UserFilterInput {
-    status: UserStatus
-    roleCode: String
+  status: UserStatus
+  platformRole: PlatformRole
 }
 
 type UserPage {
-    items: [User!]!
-    nextCursor: String
-    hasMore: Boolean!
+  items: [User!]!
+  nextCursor: String
+  hasMore: Boolean!
 }
 
 extend type Query {
-    me: User!
-    user(id: ID!): User!
-    userByEmail(email: String!): User!
-    users(filter: UserFilterInput, limit: Int = 20, after: String): UserPage!
-    activeUsers: [User!]!
-    usersByRole(roleCode: String!): [User!]!
+  me: User!
+  user(id: ID!): User!
+  userByEmail(email: String!): User!
+  users(filter: UserFilterInput, limit: Int = 20, after: String): UserPage!
+  activeUsers: [User!]!
+  usersByPlatformRole(platformRole: PlatformRole!): [User!]!
 }
 
 extend type Mutation {
-    createUser(input: CreateUserInput!): User!
-    updateMe(input: UpdateMeInput!): User!
-    updateUser(id: ID!, input: UpdateUserInput!): User!
-    blockUser(id: ID!): User!
-    activateUser(id: ID!): User!
-    deleteUser(id: ID!): User!
-    assignRoles(userId: ID!, roleCodes: [String!]!): User!
-    addRole(userId: ID!, roleCode: String!): User!
-    removeRole(userId: ID!, roleCode: String!): User!
+  createUser(input: CreateUserInput!): User!
+  updateMe(input: UpdateMeInput!): User!
+  updateUser(id: ID!, input: UpdateUserInput!): User!
+  blockUser(id: ID!): User!
+  activateUser(id: ID!): User!
+  deleteUser(id: ID!): User!
+}
+enum PlatformRole {
+  PLATFORM_ADMIN
+  PLATFORM_SUPPORT
+  PLATFORM_FINANCE
+  PLATFORM_RISK
 }

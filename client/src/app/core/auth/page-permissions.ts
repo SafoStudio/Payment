@@ -4,7 +4,7 @@ export const PAGE_PERMISSIONS = {
   payments: ['payment:read:own', 'payment:read:all', 'payment:manage:own'],
   transactions: ['transaction:read:own', 'transaction:read:all'],
   refunds: ['refund:read:own', 'refund:read:all'],
-  users: ['user:read:all'],
+  users: ['platform:user:read'],
   providers: ['provider:read:own', 'provider:manage:all'],
   'admin/fees': ['fee:read', 'fee_rule:manage'],
   'admin/audit': ['audit:read:all'],

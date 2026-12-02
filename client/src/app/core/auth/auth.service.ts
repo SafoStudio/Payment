@@ -7,7 +7,8 @@ import { AppError, toAppError } from '../graphql/error-handler';
 export interface AppUser {
   id: string;
   email: string;
-  roles: string[];
+  platformRoles: string[];
+  emailVerified: boolean;
   permissions: string[];
   hasPasskey: boolean;
 }
@@ -35,7 +36,7 @@ export class AuthService {
   }
 
   hasRole(code: string): boolean {
-    return this._user()?.roles.includes(code) ?? false;
+    return this._user()?.platformRoles.includes(code) ?? false;
   }
 
   async loadSession(): Promise<void> {
@@ -57,7 +58,8 @@ export class AuthService {
         this._user.set({
           id: result.data.me.id,
           email: result.data.me.email,
-          roles: result.data.me.roles,
+          platformRoles: result.data.me.platformRoles,
+          emailVerified: result.data.me.emailVerified,
           permissions: result.data.me.permissions,
           hasPasskey: result.data.me.hasPasskey ?? false,
         });
@@ -132,7 +134,8 @@ export class AuthService {
 
     if (!optionsResponse.ok) {
       const body = await optionsResponse.json().catch(() => ({}));
-      const message = typeof body?.error === 'string' ? body.error : 'Failed to get registration options';
+      const message =
+        typeof body?.error === 'string' ? body.error : 'Failed to get registration options';
       throw new AppError('UNKNOWN', message);
     }
 
@@ -179,10 +182,7 @@ export class AuthService {
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       const message = typeof body?.error === 'string' ? body.error : 'Login failed';
-      throw new AppError(
-        response.status === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN',
-        message,
-      );
+      throw new AppError(response.status === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN', message);
     }
 
     await this.loadSession();

@@ -6,17 +6,11 @@ query User($id: ID!) {
     firstName
     lastName
     fullName
-    roles
+    platformRoles
     status
     hasPasskey
     createdAt
     updatedAt
-    wallets {
-      id
-      currency
-      balance
-      status
-    }
   }
 }
 
@@ -38,13 +32,6 @@ mutation DeleteUser($id: ID!) {
   deleteUser(id: $id) {
     id
     status
-  }
-}
-
-mutation AssignRoles($userId: ID!, $roleCodes: [String!]!) {
-  assignRoles(userId: $userId, roleCodes: $roleCodes) {
-    id
-    roles
   }
 }
 

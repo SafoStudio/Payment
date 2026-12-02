@@ -1,6 +1,11 @@
 spring:
   application:
     name: payment
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   task:
     scheduling:
       pool:
@@ -34,7 +39,7 @@ spring:
     schema:
       locations: classpath:graphql/
     cors:
-      allowed-origins: "*"
+      allowed-origins: '*'
       allowed-methods: GET, POST, OPTIONS
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
@@ -42,7 +47,7 @@ spring:
     serialization:
       INDENT_OUTPUT: true
     deserialization:
-      fail-on-trailing-tokens: "false"
+      fail-on-trailing-tokens: 'false'
 
 server:
   port: 8080
@@ -73,8 +78,8 @@ logging:
     org.springframework.transaction.interceptor: TRACE
     org.springframework.transaction.support: TRACE
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
-    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    console: '%d{yyyy-MM-dd HH:mm:ss} - %msg%n'
+    file: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n'
   file:
     name: logs/payment.log
   logback:
@@ -83,7 +88,7 @@ logging:
       max-file-size: 10MB
       total-size-cap: 100MB
       clean-history-on-start: false
-      file-name-pattern: "${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz"
+      file-name-pattern: '${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz'
 
 payment:
   outbox:

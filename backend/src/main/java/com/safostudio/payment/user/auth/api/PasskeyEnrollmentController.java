@@ -2,6 +2,7 @@ package com.safostudio.payment.user.auth.api;
 
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.repository.UserRepository;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -11,8 +12,6 @@ import org.springframework.security.web.webauthn.management.UserCredentialReposi
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
@@ -51,13 +50,7 @@ public class PasskeyEnrollmentController {
       return ResponseEntity.badRequest().body(Map.of(ERROR, NO_PASSKEY_REGISTERED));
     }
 
-    user.updatePasswordHash(null);
-    userRepository.save(user);
-
-    return ResponseEntity.ok(Map.of(
-            "email", email,
-            "passwordCleared", true,
-            "credentialsCount", credentials.size()
-    ));
+    return ResponseEntity.ok(
+        Map.of("email", email, "enrolled", true, "credentialsCount", credentials.size()));
   }
 }

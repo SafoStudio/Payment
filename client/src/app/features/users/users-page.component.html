@@ -70,7 +70,7 @@
               <td>{{ user.fullName }}</td>
               <td>
                 <span class="ui-actions">
-                  @for (role of user.roles; track role) {
+                  @for (role of user.platformRoles; track role) {
                     <span class="status">{{ role }}</span>
                   }
                 </span>

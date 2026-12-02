@@ -11,7 +11,6 @@ import { AuthService } from '@core/auth/auth.service';
 import { toAppError, type AppError } from '@core/graphql/error-handler';
 import {
   ActivateUserDocument,
-  AssignRolesDocument,
   BlockUserDocument,
   DeleteUserDocument,
   UpdateUserDocument,
@@ -47,10 +46,8 @@ export class UserDetailPageComponent implements OnInit {
   protected readonly error = signal<AppError | null>(null);
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
-  protected readonly allRoles = ['ADMIN', 'MERCHANT', 'SUPPORT'] as const;
-  protected readonly canUpdate = computed(() => this.auth.hasPermission('user:update'));
-  protected readonly canBlock = computed(() => this.auth.hasPermission('user:block'));
-  protected readonly canAssignRole = computed(() => this.auth.hasPermission('user:assign_role'));
+  protected readonly canUpdate = computed(() => this.auth.hasPermission('platform:user:manage'));
+  protected readonly canBlock = computed(() => this.auth.hasPermission('platform:user:manage'));
   protected readonly formatAmount = formatAmount;
   protected readonly formatDate = formatDate;
   protected readonly statusClass = userStatusClass;
@@ -80,26 +77,6 @@ export class UserDetailPageComponent implements OnInit {
   protected changeStatus(action: keyof typeof userActions): Promise<void> {
     if (!this.canBlock()) return Promise.resolve();
     return this.run(() => userActions[action](this.userId));
-  }
-
-  protected hasRole(code: string): boolean {
-    return this.user()?.roles.includes(code) ?? false;
-  }
-
-  protected async toggleRole(code: string, checkbox: HTMLInputElement): Promise<void> {
-    const user = this.user();
-    checkbox.checked = this.hasRole(code);
-    if (!user || !this.canAssignRole() || this.busy()) return;
-
-    const roles = new Set(user.roles);
-    if (!roles.delete(code)) roles.add(code);
-    if (!roles.size) {
-      this.actionError.set('A user must have at least one role.');
-      return;
-    }
-    await this.run(() =>
-      mutate(AssignRolesDocument, { userId: this.userId, roleCodes: [...roles] }),
-    );
   }
 
   private async refresh(): Promise<void> {

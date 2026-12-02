@@ -1,14 +1,13 @@
 package com.safostudio.payment.user.domain;
 
+import java.time.Instant;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -17,8 +16,7 @@ import java.util.UUID;
 @Table("users")
 public class User {
 
-  @Id
-  private UUID id;
+  @Id private UUID id;
 
   private String email;
 
@@ -32,25 +30,30 @@ public class User {
 
   private UserStatus status;
 
+  private Instant emailVerifiedAt;
+
+  private long authVersion;
+
   private Instant createdAt;
 
   private Instant updatedAt;
 
   public static User create(String email, String firstName, String lastName) {
     return User.builder()
-            .id(null)
-            .email(email)
-            .firstName(firstName)
-            .lastName(lastName)
-            .status(UserStatus.ACTIVE)
-            .createdAt(Instant.now())
-            .updatedAt(Instant.now())
-            .build();
+        .id(null)
+        .email(email)
+        .firstName(firstName)
+        .lastName(lastName)
+        .status(UserStatus.ACTIVE)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
   }
 
   public void block() {
     if (this.status == UserStatus.ACTIVE) {
       this.status = UserStatus.BLOCKED;
+      this.authVersion++;
     }
   }
 
@@ -62,6 +65,7 @@ public class User {
 
   public void delete() {
     this.status = UserStatus.DELETED;
+    this.authVersion++;
   }
 
   public boolean isActive() {

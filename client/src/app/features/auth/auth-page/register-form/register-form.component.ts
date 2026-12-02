@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { InputComponent } from '@shared/ui/input/input.component';
@@ -9,7 +9,6 @@ import { toErrorMessage } from '@shared/utils/error';
 interface RegisterResponse {
   userId: string;
   email: string;
-  passkeyEnrollmentRequired: boolean;
 }
 
 @Component({
@@ -20,6 +19,12 @@ interface RegisterResponse {
 export class RegisterFormComponent {
   private readonly auth: AuthService = inject(AuthService);
   private readonly router: Router = inject(Router);
+
+  private readonly route = inject(ActivatedRoute);
+  private destination(): string {
+    const url = this.route.snapshot.queryParamMap.get('returnUrl');
+    return url?.startsWith('/') && !url.startsWith('//') ? url : '/organizations';
+  }
 
   protected readonly email = signal('');
   protected readonly firstName = signal('');
@@ -71,12 +76,7 @@ export class RegisterFormComponent {
 
       await this.auth.loadSession();
 
-      const user = this.auth.user();
-      if (user && !user.hasPasskey) {
-        await this.router.navigate(['/passkey-enrollment']);
-      } else {
-        await this.router.navigate(['/dashboard']);
-      }
+      await this.router.navigateByUrl(this.destination());
     } catch (e) {
       this.error.set(toErrorMessage(e, 'Registration failed'));
     } finally {
