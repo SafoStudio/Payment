@@ -1,0 +1,22 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  min-inline-size: 0;
+}
+
+.ui-button {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ui-section-title {
+  margin-block-start: var(--space-md);
+}

@@ -1,6 +1,8 @@
-<div class="shell">
-  <app-header></app-header>
-  <main class="shell__main">
-    <router-outlet></router-outlet>
-  </main>
-</div>
+@for (identity of identities(); track identity) {
+  <div class="shell">
+    <app-header></app-header>
+    <main class="shell__main">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+}

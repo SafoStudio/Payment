@@ -33,7 +33,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Platform users',
     icon: '♙',
     permissions: ['platform:user:read'],
-    link: '/users',
+    link: '/platform/users',
   },
   { id: 'settings', label: 'Settings', icon: '⚙', link: '/settings' },
 ];

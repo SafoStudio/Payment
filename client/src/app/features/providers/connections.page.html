@@ -1,37 +1,49 @@
-<section class="workspace-page">
-  <h1>PSP connections — {{ organizationName() }}</h1>
+<section class="workspace">
+  <h1 class="workspace__title">PSP connections — {{ organizationName() }}</h1>
   <p>Organization {{ org }} · SANDBOX</p>
   @if (error()) {
-    <p role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() }}</p>
   }
-  <button type="button" [disabled]="busy()" (click)="load()">Refresh</button>
+  <button class="ui-button ui-button--secondary" type="button" [disabled]="busy()" (click)="load()">
+    Refresh
+  </button>
   @if (data(); as view) {
     @if (can('org:provider_connection:request')) {
-      <h2>Request a connection</h2>
-      <label
+      <h2 class="ui-section-title">Request a connection</h2>
+      <label class="ui-field"
         >Provider
-        <select [(ngModel)]="providerId">
+        <select class="ui-control" [(ngModel)]="providerId">
           <option value="">Select</option>
           @for (p of view.providerCatalog; track p.id) {
             <option [value]="p.id">{{ p.code }}</option>
           }
         </select></label
       >
-      <button type="button" [disabled]="busy() || !providerId" (click)="request()">
+      <button
+        class="ui-button ui-button--secondary"
+        type="button"
+        [disabled]="busy() || !providerId"
+        (click)="request()"
+      >
         Request in SANDBOX
       </button>
     }
-    <h2>Requests</h2>
+    <h2 class="ui-section-title">Requests</h2>
     @for (request of view.providerConnectionRequests; track request.id) {
       <p>{{ request.id }} · {{ request.status }}</p>
     }
-    <h2>Connections</h2>
+    <h2 class="ui-section-title">Connections</h2>
     @for (connection of view.providerConnections; track connection.id) {
       <p>
         {{ connection.id }} · {{ connection.verificationStatus }} · Sales
         {{ connection.salesEnabled }} · Refunds {{ connection.refundsEnabled }} · Status
         {{ connection.statusEnabled }}
-        <button type="button" [disabled]="busy()" (click)="inspect(connection.id)">
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="inspect(connection.id)"
+        >
           Capabilities
         </button>
       </p>
@@ -48,34 +60,41 @@
       }
     }
     @if (can('org:routing:read')) {
-      <h2>Routing</h2>
-      <label
+      <h2 class="ui-section-title">Routing</h2>
+      <label class="ui-field"
         >Method
-        <select [(ngModel)]="method" (ngModelChange)="load()">
+        <select class="ui-control" [(ngModel)]="method" (ngModelChange)="load()">
           <option>CARD</option>
           <option>BANK_TRANSFER</option>
           <option>WALLET</option>
         </select></label
       >
-      <label
+      <label class="ui-field"
         >Currency
-        <select [(ngModel)]="currency" (ngModelChange)="load()">
+        <select class="ui-control" [(ngModel)]="currency" (ngModelChange)="load()">
           <option>USD</option>
           <option>EUR</option>
         </select></label
       >
       @if (can('org:routing:write')) {
-        <label
+        <label class="ui-field"
           >Connection
-          <select [(ngModel)]="bindingId">
+          <select class="ui-control" [(ngModel)]="bindingId">
             <option value="">Select</option>
             @for (c of view.providerConnections; track c.id) {
               <option [value]="c.id">{{ c.id }}</option>
             }
           </select></label
         >
-        <label>Priority <input type="number" min="0" [(ngModel)]="priority" /></label>
-        <button type="button" [disabled]="busy() || !bindingId" (click)="createRule()">
+        <label class="ui-field"
+          >Priority <input class="ui-control" type="number" min="0" [(ngModel)]="priority"
+        /></label>
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy() || !bindingId"
+          (click)="createRule()"
+        >
           Create disabled rule
         </button>
       }
@@ -83,15 +102,36 @@
         <p>
           {{ rule.bindingId }} · Priority {{ rule.priority }} · Enabled {{ rule.enabled }}
           @if (can('org:routing:write')) {
-            <button type="button" [disabled]="busy()" (click)="toggle(rule)">
+            <button
+              class="ui-button ui-button--secondary"
+              type="button"
+              [disabled]="busy()"
+              (click)="toggle(rule)"
+            >
               {{ rule.enabled ? 'Disable' : 'Enable' }}
             </button>
-            <button type="button" [disabled]="busy()" (click)="remove(rule)">Delete rule</button>
+            <button
+              class="ui-button ui-button--secondary"
+              type="button"
+              [disabled]="busy()"
+              (click)="remove(rule)"
+            >
+              Delete rule
+            </button>
           }
         </p>
       }
-      <label>Amount <input inputmode="decimal" [(ngModel)]="amount" /></label>
-      <button type="button" [disabled]="busy()" (click)="preview()">Preview SANDBOX routing</button>
+      <label class="ui-field"
+        >Amount <input class="ui-control" inputmode="decimal" [(ngModel)]="amount"
+      /></label>
+      <button
+        class="ui-button ui-button--secondary"
+        type="button"
+        [disabled]="busy()"
+        (click)="preview()"
+      >
+        Preview SANDBOX routing
+      </button>
       <p>{{ decision() }}</p>
     }
   }

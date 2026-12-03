@@ -1,0 +1,47 @@
+query OrganizationAccounts {
+  organizationAccounts {
+    id
+    currency
+    kind
+  }
+}
+query OrganizationFeeAgreements($currency: String!) {
+  organizationFeeAgreements(currency: $currency) {
+    id
+    currency
+    fixedAmount
+    percentage
+    version
+  }
+}
+query OrganizationAudit($after: String) {
+  organizationAudit(after: $after) {
+    items {
+      id
+      subjectId
+      action
+      result
+      actorKind
+      actorId
+      correlationId
+      createdAt
+    }
+    hasMore
+    nextCursor
+  }
+}
+query OrganizationNotifications($after: String) {
+  organizationNotifications(after: $after) {
+    items {
+      id
+      message
+      readAt
+      createdAt
+    }
+    hasMore
+    nextCursor
+  }
+}
+mutation MarkOrganizationNotificationRead($id: ID!) {
+  markOrganizationNotificationRead(id: $id)
+}

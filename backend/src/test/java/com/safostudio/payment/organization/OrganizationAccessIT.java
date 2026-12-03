@@ -437,6 +437,21 @@ class OrganizationAccessIT {
   }
 
   @Test
+  void workspaceGraphQlRequiresTenantScopeAndKeepsPlatformMetadataSeparate() throws Exception {
+    successful(
+        gql(
+            aliceSession,
+            "{organizationAccounts{id kind} organizationFeeAgreements(currency:\"USD\"){id fixedAmount percentage} organizationAudit{items{id action} hasMore} organizationNotifications{items{id message} hasMore}}",
+            a));
+    assertDenied(gql(aliceSession, "{organizationAccounts{id}}", null));
+    assertDenied(gql(aliceSession, "{organizationAudit{items{id}}}", b));
+    operatorSession = login(operator);
+    assertDenied(gql(operatorSession, "{organizationAccounts{id}}", a));
+    assertDenied(
+        gql(operatorSession, "{platformProviderAccounts{id} organizationAudit{items{id}}}", null));
+  }
+
+  @Test
   void platformProviderApiResolvesConcreteServerEntityAndDoesNotAcceptTenantScope()
       throws Exception {
     operatorSession = login(operator);

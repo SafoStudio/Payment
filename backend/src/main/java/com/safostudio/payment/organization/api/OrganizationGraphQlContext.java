@@ -43,6 +43,13 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
           "revokeOrganizationInvitation",
           "updateOrganizationMember",
           "transferOrganizationOwnership");
+  private static final Set<String> WORKSPACE_TENANT =
+      Set.of(
+          "organizationAccounts",
+          "organizationFeeAgreements",
+          "organizationAudit",
+          "organizationNotifications",
+          "markOrganizationNotificationRead");
   private static final Set<String> PROVIDER_TENANT =
       Set.of(
           "providerCatalog",
@@ -114,7 +121,12 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
       return chain.next(request);
     }
     boolean tenant =
-        fields.stream().anyMatch(f -> TENANT.contains(f) || PROVIDER_TENANT.contains(f));
+        fields.stream()
+            .anyMatch(
+                f ->
+                    TENANT.contains(f)
+                        || PROVIDER_TENANT.contains(f)
+                        || WORKSPACE_TENANT.contains(f));
     boolean identity = fields.stream().anyMatch(IDENTITY::contains);
     boolean platform = fields.stream().anyMatch(PLATFORM::contains);
     boolean providerPlatform = fields.stream().anyMatch(PROVIDER_PLATFORM::contains);

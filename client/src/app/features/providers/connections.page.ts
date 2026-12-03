@@ -4,13 +4,13 @@ import {
   DestroyRef,
   inject,
   signal,
-  type OnInit,
+  effect,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { OrganizationContext } from '@core/organization/organization-context';
+import { StaleRequestError, type OrganizationScope } from '@core/graphql/request-lifetime';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import {
-  CurrentOrganizationDocument,
   TenantProviderConnectionsDocument,
   RequestProviderConnectionDocument,
   RoutingRulesDocument,
@@ -29,11 +29,12 @@ import { toErrorMessage } from '@shared/utils/error';
   selector: 'app-provider-connections',
   imports: [FormsModule],
   templateUrl: './connections.page.html',
+  styleUrl: './providers-workspace.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ConnectionsPage implements OnInit {
+export class ConnectionsPage {
   private readonly api = inject(OrganizationApi);
-  private readonly route = inject(ActivatedRoute);
+  private readonly context = inject(OrganizationContext);
   private readonly destroy = inject(DestroyRef);
   protected readonly data = signal<TenantProviderConnectionsQuery | null>(null);
   protected readonly rules = signal<RoutingRulesQuery['routingRules']>([]);
@@ -55,9 +56,12 @@ export class ConnectionsPage implements OnInit {
   protected org = '';
   private generation = 0;
 
-  ngOnInit(): void {
-    const subscription = this.route.paramMap.subscribe((params) => {
-      this.org = params.get('organizationId') ?? '';
+  constructor() {
+    effect(() => {
+      const scope = this.context.scope();
+      const view = this.context.view();
+      this.generation++;
+      this.org = scope?.organizationId ?? '';
       this.data.set(null);
       this.rules.set([]);
       this.capabilities.set([]);
@@ -65,12 +69,17 @@ export class ConnectionsPage implements OnInit {
       this.permissions.set([]);
       this.bindingId = '';
       this.providerId = '';
+      this.method = 'CARD';
+      this.currency = 'USD';
+      this.amount = '10.00';
+      this.priority = 10;
+      this.error.set('');
+      this.busy.set(false);
       this.decision.set('');
-      void this.load();
+      if (scope && view) void this.load();
     });
     this.destroy.onDestroy(() => {
       this.generation++;
-      subscription.unsubscribe();
     });
   }
 
@@ -80,29 +89,36 @@ export class ConnectionsPage implements OnInit {
 
   protected async inspect(bindingId: string): Promise<void> {
     const generation = this.generation;
+    const scope = this.scope();
     this.capabilityBinding = bindingId;
     this.capabilities.set([]);
     try {
       const data = await this.api.query(
         ProviderConnectionCapabilitiesDocument,
         { bindingId },
-        this.org,
+        scope,
       );
       if (
         generation === this.generation &&
         this.capabilityBinding === bindingId &&
-        !this.destroy.destroyed
+        !this.destroy.destroyed &&
+        this.context.isCurrent(scope)
       )
         this.capabilities.set(data.providerConnectionCapabilities);
     } catch (e) {
-      if (generation === this.generation && this.capabilityBinding === bindingId)
+      if (this.context.handleFailure(scope, e)) return;
+      if (
+        generation === this.generation &&
+        this.context.isCurrent(scope) &&
+        this.capabilityBinding === bindingId
+      )
         this.error.set(toErrorMessage(e, 'Unable to load capabilities'));
     }
   }
 
   protected async load(): Promise<void> {
     const generation = ++this.generation;
-    const org = this.org;
+    const scope = this.scope();
     this.error.set('');
     this.busy.set(true);
     this.data.set(null);
@@ -113,38 +129,48 @@ export class ConnectionsPage implements OnInit {
     this.capabilities.set([]);
     this.capabilityBinding = '';
     try {
-      const current = await this.api.query(CurrentOrganizationDocument, {}, org);
-      const permissions = current.currentOrganization.permissions;
+      const permissions = this.context.permissions();
       if (!permissions.includes('org:provider_connection:read'))
         throw new Error('Connection access denied');
       const [data, routes] = await Promise.all([
-        this.api.query(TenantProviderConnectionsDocument, {}, org),
+        this.api.query(TenantProviderConnectionsDocument, {}, scope),
         permissions.includes('org:routing:read')
           ? this.api
-              .query(RoutingRulesDocument, { method: this.method, currency: this.currency }, org)
+              .query(RoutingRulesDocument, { method: this.method, currency: this.currency }, scope)
               .then((r) => r.routingRules)
           : Promise.resolve([]),
       ]);
-      if (generation !== this.generation || this.destroy.destroyed) return;
-      this.organizationName.set(current.currentOrganization.organization.name);
+      if (
+        generation !== this.generation ||
+        this.destroy.destroyed ||
+        !this.context.isCurrent(scope)
+      )
+        return;
+      this.organizationName.set(this.context.view()?.organization.name ?? '');
       this.permissions.set(permissions);
       this.data.set(data);
       this.rules.set(routes);
     } catch (e) {
-      if (generation === this.generation)
+      if (this.context.handleFailure(scope, e)) return;
+      if (generation === this.generation && this.context.isCurrent(scope))
         this.error.set(toErrorMessage(e, 'Unable to load connections'));
     } finally {
-      if (generation === this.generation && !this.destroy.destroyed) this.busy.set(false);
+      if (
+        generation === this.generation &&
+        !this.destroy.destroyed &&
+        this.context.isCurrent(scope)
+      )
+        this.busy.set(false);
     }
   }
 
   protected async request(): Promise<void> {
-    await this.change(() =>
-      this.api.mutate(RequestProviderConnectionDocument, { providerId: this.providerId }, this.org),
+    await this.change((scope) =>
+      this.api.mutate(RequestProviderConnectionDocument, { providerId: this.providerId }, scope),
     );
   }
   protected async createRule(): Promise<void> {
-    await this.change(() =>
+    await this.change((scope) =>
       this.api.mutate(
         CreateRoutingRuleDocument,
         {
@@ -153,12 +179,12 @@ export class ConnectionsPage implements OnInit {
           currency: this.currency,
           priority: this.priority,
         },
-        this.org,
+        scope,
       ),
     );
   }
   protected async toggle(rule: RoutingRulesQuery['routingRules'][number]): Promise<void> {
-    await this.change(() =>
+    await this.change((scope) =>
       this.api.mutate(
         UpdateRoutingRuleDocument,
         {
@@ -167,21 +193,22 @@ export class ConnectionsPage implements OnInit {
           priority: rule.priority,
           enabled: !rule.enabled,
         },
-        this.org,
+        scope,
       ),
     );
   }
   protected async remove(rule: RoutingRulesQuery['routingRules'][number]): Promise<void> {
-    await this.change(() =>
+    await this.change((scope) =>
       this.api.mutate(
         DeleteRoutingRuleDocument,
         { id: rule.id, expectedVersion: rule.version },
-        this.org,
+        scope,
       ),
     );
   }
   protected async preview(): Promise<void> {
     const generation = this.generation;
+    const scope = this.scope();
     this.decision.set('');
     this.error.set('');
     this.busy.set(true);
@@ -189,29 +216,57 @@ export class ConnectionsPage implements OnInit {
       const result = await this.api.query(
         PreviewRoutingDocument,
         { method: this.method, currency: this.currency, amount: this.amount },
-        this.org,
+        scope,
       );
-      if (generation === this.generation && !this.destroy.destroyed)
+      if (
+        generation === this.generation &&
+        !this.destroy.destroyed &&
+        this.context.isCurrent(scope)
+      )
         this.decision.set(`Selected connection: ${result.previewRouting.bindingId}`);
     } catch (e) {
-      if (generation === this.generation)
+      if (this.context.handleFailure(scope, e)) return;
+      if (generation === this.generation && this.context.isCurrent(scope))
         this.error.set(toErrorMessage(e, 'No eligible connection'));
     } finally {
-      if (generation === this.generation && !this.destroy.destroyed) this.busy.set(false);
+      if (
+        generation === this.generation &&
+        !this.destroy.destroyed &&
+        this.context.isCurrent(scope)
+      )
+        this.busy.set(false);
     }
   }
-  private async change(action: () => Promise<unknown>): Promise<void> {
+  private async change(action: (scope: OrganizationScope) => Promise<unknown>): Promise<void> {
     if (this.busy()) return;
+    const scope = this.scope();
     const generation = this.generation;
     this.busy.set(true);
     this.error.set('');
     try {
-      await action();
-      if (generation === this.generation && !this.destroy.destroyed) await this.load();
+      await action(scope);
+      if (
+        generation === this.generation &&
+        !this.destroy.destroyed &&
+        this.context.isCurrent(scope)
+      )
+        await this.load();
     } catch (e) {
-      if (generation === this.generation) this.error.set(toErrorMessage(e, 'Change failed'));
+      if (this.context.handleFailure(scope, e)) return;
+      if (generation === this.generation && this.context.isCurrent(scope))
+        this.error.set(toErrorMessage(e, 'Change failed'));
     } finally {
-      if (!this.destroy.destroyed && generation === this.generation) this.busy.set(false);
+      if (
+        !this.destroy.destroyed &&
+        generation === this.generation &&
+        this.context.isCurrent(scope)
+      )
+        this.busy.set(false);
     }
+  }
+  private scope(): OrganizationScope {
+    const scope = this.context.scope();
+    if (!scope || scope.signal.aborted) throw new StaleRequestError();
+    return scope;
   }
 }

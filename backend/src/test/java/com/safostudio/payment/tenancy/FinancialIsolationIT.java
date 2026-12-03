@@ -93,7 +93,109 @@ class FinancialIsolationIT {
   @Autowired FeeRepository fees;
   @Autowired NotificationRepository notifications;
   @Autowired IdentityTokenService identityTokens;
+  @Autowired com.safostudio.payment.ledger.account.service.TenantAccountQuery accountQueries;
+  @Autowired com.safostudio.payment.fee.service.TenantFeeQuery feeQueries;
+  @Autowired com.safostudio.payment.ledger.audit.service.TenantAuditQuery auditQueries;
+
+  @Autowired
+  com.safostudio.payment.notification.service.TenantNotificationQuery notificationQueries;
+
   private UUID alice, bob, a, b, bindingA, bindingB, paymentA, paymentB, service, grant;
+
+  @Test
+  void workspaceMetadataUsesTheSameAuthorityAndNeverReturnsPooledAssets() {
+    var metadata = ExecutionContexts.call(ca, accountQueries::accounts);
+    assertEquals(1, metadata.size());
+    assertEquals("MERCHANT_AVAILABLE", metadata.getFirst().kind());
+    assertTrue(ExecutionContexts.call(ca, () -> feeQueries.agreements("USD")).isEmpty());
+    assertThrows(AccessDeniedException.class, accountQueries::accounts);
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            ExecutionContexts.call(
+                platform(alice, "platform:treasury:read"), accountQueries::accounts));
+    assertThrows(
+        AccessDeniedException.class,
+        () ->
+            ExecutionContexts.call(
+                context(alice, b, Environment.SANDBOX, OrganizationRole.VIEWER),
+                accountQueries::accounts));
+  }
+
+  @Test
+  void workspaceAuditPaginationBindsCursorToOrganizationEnvironmentAndResource() {
+    tx.write(
+        ca,
+        () -> {
+          for (int i = 0; i < 51; i++) auditWriter.record(paymentA, "WORKSPACE_PAGE_TEST");
+          return null;
+        });
+    var first = ExecutionContexts.call(ca, () -> auditQueries.page(null));
+    assertEquals(50, first.items().size());
+    assertTrue(first.hasMore());
+    var next = ExecutionContexts.call(ca, () -> auditQueries.page(first.nextCursor()));
+    assertEquals(1, next.items().size());
+    assertFalse(next.hasMore());
+    assertTrue(
+        next.items().stream()
+            .noneMatch(
+                row ->
+                    first.items().stream().anyMatch(previous -> previous.id().equals(row.id()))));
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(cb, () -> auditQueries.page(first.nextCursor())));
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(ca, () -> notificationQueries.page(first.nextCursor())));
+  }
+
+  @Test
+  void workspaceInboxOnlyReadsAndMarksCurrentRecipientsNotifications() throws Exception {
+    UUID event =
+        tx.write(ca, () -> outbox.append("PAYMENT", paymentA, 1, "WORKSPACE_INBOX_TEST", 1, "{}"));
+    UUID own = UUID.randomUUID();
+    UUID other = UUID.randomUUID();
+    try (var connection = owner()) {
+      sql(
+          connection,
+          "INSERT INTO organization_memberships(id,organization_id,user_id,role) VALUES(?,?,?,'VIEWER')",
+          UUID.randomUUID(),
+          a,
+          bob);
+      sql(
+          connection,
+          "INSERT INTO notifications(id,organization_id,environment,recipient_id,event_id,message) VALUES(?,?,'SANDBOX',?,?,'Own inbox'),(?,?,'SANDBOX',?,?,'Another recipient')",
+          own,
+          a,
+          alice,
+          event,
+          other,
+          a,
+          bob,
+          event);
+    }
+    var inbox = ExecutionContexts.call(ca, () -> notificationQueries.page(null));
+    assertEquals(List.of(own), inbox.items().stream().map(row -> row.id()).toList());
+    assertFalse(ExecutionContexts.call(ca, () -> notificationQueries.markRead(other)));
+    assertTrue(ExecutionContexts.call(ca, () -> notificationQueries.markRead(own)));
+    var bobInA = context(bob, a, Environment.SANDBOX, OrganizationRole.VIEWER);
+    assertEquals(
+        List.of(other),
+        ExecutionContexts.call(bobInA, () -> notificationQueries.page(null)).items().stream()
+            .map(row -> row.id())
+            .toList());
+    var recipientCursor =
+        ExecutionContexts.call(
+            ca,
+            () ->
+                com.safostudio.payment.shared.cursor.ScopedCursorCodec.encode(
+                    "notifications:" + alice, Instant.now(), own));
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(bobInA, () -> notificationQueries.page(recipientCursor)));
+    assertTrue(ExecutionContexts.call(cb, () -> notificationQueries.page(null)).items().isEmpty());
+  }
+
   private ExecutionContext ca, cb;
 
   @BeforeEach

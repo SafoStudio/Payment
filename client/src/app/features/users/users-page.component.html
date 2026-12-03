@@ -63,7 +63,7 @@
           @for (user of page.items(); track user.id) {
             <tr class="ui-clickable-row">
               <td>
-                <a class="ui-row-link" [routerLink]="['/users', user.id]">
+                <a class="ui-row-link" [routerLink]="['/platform/users', user.id]">
                   {{ user.email }}
                 </a>
               </td>

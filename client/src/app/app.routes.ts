@@ -2,6 +2,10 @@ import { Routes } from '@angular/router';
 import { authGuard } from '@core/auth/auth.guard';
 import { permissionGuard } from '@core/auth/permission.guard';
 import { PAGE_PERMISSIONS } from '@core/auth/page-permissions';
+import {
+  organizationGuard,
+  organizationPermissionGuard,
+} from '@core/organization/organization.guard';
 
 export const routes: Routes = [
   ...['verify-email', 'forgot-password', 'reset-password', 'accept-invitation'].map((path) => ({
@@ -31,11 +35,55 @@ export const routes: Routes = [
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('@layout/shell/shell.component').then((m) => m.ShellComponent),
+    canActivateChild: [authGuard],
     children: [
       {
-        path: 'organizations/:organizationId/connections',
+        path: 'organizations/:organizationId/:environment',
+        canActivate: [organizationGuard],
+        canActivateChild: [organizationPermissionGuard],
+        runGuardsAndResolvers: 'always',
         loadComponent: () =>
-          import('@features/providers/connections.page').then((m) => m.ConnectionsPage),
+          import('@features/organizations/organization-workspace.component').then(
+            (m) => m.OrganizationWorkspaceComponent,
+          ),
+        children: [
+          {
+            path: 'overview',
+            data: { permission: 'org:organization:read' },
+            loadComponent: () =>
+              import('@features/organizations/organization-overview.page').then(
+                (m) => m.OrganizationOverviewPage,
+              ),
+          },
+          {
+            path: 'members',
+            data: { permission: 'org:member:read' },
+            loadComponent: () =>
+              import('@features/organizations/organization-members.page').then(
+                (m) => m.OrganizationMembersPage,
+              ),
+          },
+          {
+            path: 'connections',
+            data: { permission: 'org:provider_connection:read' },
+            loadComponent: () =>
+              import('@features/providers/connections.page').then((m) => m.ConnectionsPage),
+          },
+          ...[
+            { path: 'accounts', permission: 'org:ledger:read' },
+            { path: 'fees', permission: 'org:fee:read' },
+            { path: 'audit', permission: 'org:audit:read' },
+            { path: 'notifications', permission: 'org:notification:read' },
+          ].map((page) => ({
+            path: page.path,
+            data: { permission: page.permission, kind: page.path },
+            loadComponent: () =>
+              import('@features/organizations/organization-records.page').then(
+                (m) => m.OrganizationRecordsPage,
+              ),
+          })),
+          { path: '', redirectTo: 'overview', pathMatch: 'full' },
+        ],
       },
       {
         path: 'platform/providers',
@@ -48,8 +96,8 @@ export const routes: Routes = [
       {
         path: 'organizations',
         loadComponent: () =>
-          import('@features/organizations/organizations-page.component').then(
-            (m) => m.OrganizationsPageComponent,
+          import('@features/organizations/organizations-directory.page').then(
+            (m) => m.OrganizationsDirectoryPage,
           ),
       },
       {
@@ -58,7 +106,7 @@ export const routes: Routes = [
           import('@features/settings/settings-page.component').then((m) => m.SettingsPageComponent),
       },
       {
-        path: 'users',
+        path: 'platform/users',
         canActivate: [permissionGuard(PAGE_PERMISSIONS.users)],
         children: [
           {

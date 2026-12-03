@@ -230,6 +230,11 @@ textarea.ui-control {
   opacity: 0.6;
 }
 
+.ui-button--active {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
 .ui-control:focus-visible,
 .ui-button:focus-visible,
 .ui-table-scroll:focus-visible {

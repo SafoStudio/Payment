@@ -5,6 +5,7 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { InputComponent } from '@shared/ui/input/input.component';
 import { FormFieldComponent } from '@shared/ui/form-field/form-field.component';
 import { toErrorMessage } from '@shared/utils/error';
+import { identityRequests } from '@core/graphql/request-lifetime';
 
 interface RegisterResponse {
   userId: string;
@@ -52,12 +53,15 @@ export class RegisterFormComponent {
 
     this.loading.set(true);
     this.error.set(null);
+    this.auth.clearSession();
+    const identity = identityRequests.capture();
 
     try {
       const response = await fetch('/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: identity,
         body: JSON.stringify({
           email: this.email(),
           firstName: this.firstName(),
@@ -74,6 +78,7 @@ export class RegisterFormComponent {
 
       (await response.json()) as RegisterResponse;
 
+      identityRequests.requireCurrent(identity);
       await this.auth.loadSession();
 
       await this.router.navigateByUrl(this.destination());

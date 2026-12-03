@@ -1,21 +1,24 @@
 import { Injectable } from '@angular/core';
 import { createClient, fetchExchange, type AnyVariables } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { identityRequests, StaleRequestError, type OrganizationScope } from './request-lifetime';
 
 /** Each request carries its own scope and has no shared cache across organizations. */
 @Injectable({ providedIn: 'root' })
 export class OrganizationApi {
-  private client(organizationId?: string) {
+  private client(signal: AbortSignal, scope?: OrganizationScope) {
     return createClient({
       url: '/graphql',
       preferGetMethod: false,
       exchanges: [fetchExchange],
       fetchOptions: {
         credentials: 'include',
+        signal,
         headers: {
           'Content-Type': 'application/json',
-          'X-Environment': 'SANDBOX',
-          ...(organizationId ? { 'X-Organization-Id': organizationId } : {}),
+          ...(scope
+            ? { 'X-Organization-Id': scope.organizationId, 'X-Environment': scope.environment }
+            : {}),
         },
       },
     });
@@ -23,9 +26,14 @@ export class OrganizationApi {
   async query<T, V extends AnyVariables>(
     document: TypedDocumentNode<T, V>,
     variables: V,
-    org?: string,
+    scope?: OrganizationScope,
   ): Promise<T> {
-    const result = await this.client(org).query(document, variables).toPromise();
+    const identity = identityRequests.capture();
+    const signal = scope ? AbortSignal.any([identity, scope.signal]) : identity;
+    if (signal.aborted) throw new StaleRequestError();
+    const result = await this.client(signal, scope).query(document, variables).toPromise();
+    identityRequests.requireCurrent(identity);
+    if (signal.aborted) throw new StaleRequestError();
     if (result.error) throw result.error;
     if (!result.data) throw new Error('No response received');
     return result.data;
@@ -33,9 +41,14 @@ export class OrganizationApi {
   async mutate<T, V extends AnyVariables>(
     document: TypedDocumentNode<T, V>,
     variables: V,
-    org?: string,
+    scope?: OrganizationScope,
   ): Promise<T> {
-    const result = await this.client(org).mutation(document, variables).toPromise();
+    const identity = identityRequests.capture();
+    const signal = scope ? AbortSignal.any([identity, scope.signal]) : identity;
+    if (signal.aborted) throw new StaleRequestError();
+    const result = await this.client(signal, scope).mutation(document, variables).toPromise();
+    identityRequests.requireCurrent(identity);
+    if (signal.aborted) throw new StaleRequestError();
     if (result.error) throw result.error;
     if (!result.data) throw new Error('No response received');
     return result.data;

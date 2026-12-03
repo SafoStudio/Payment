@@ -41,6 +41,7 @@ type Secret = ProviderSecretMetadataQuery['providerSecretMetadata'][number];
   selector: 'app-platform-providers',
   imports: [FormsModule],
   templateUrl: './platform-providers.page.html',
+  styleUrl: './providers-workspace.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlatformProvidersPage implements OnInit {

@@ -1,0 +1,47 @@
+type OrganizationAccount {
+  id: ID!
+  currency: String!
+  kind: String!
+}
+type OrganizationFeeAgreement {
+  id: ID!
+  currency: String!
+  fixedAmount: String!
+  percentage: String!
+  version: String!
+}
+type OrganizationAuditEntry {
+  id: ID!
+  subjectId: ID!
+  action: String!
+  result: String!
+  actorKind: String!
+  actorId: ID!
+  correlationId: String!
+  createdAt: String!
+}
+type OrganizationAuditPage {
+  items: [OrganizationAuditEntry!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
+type OrganizationNotification {
+  id: ID!
+  message: String!
+  readAt: String
+  createdAt: String!
+}
+type OrganizationNotificationPage {
+  items: [OrganizationNotification!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
+extend type Query {
+  organizationAccounts: [OrganizationAccount!]!
+  organizationFeeAgreements(currency: String!): [OrganizationFeeAgreement!]!
+  organizationAudit(after: String): OrganizationAuditPage!
+  organizationNotifications(after: String): OrganizationNotificationPage!
+}
+extend type Mutation {
+  markOrganizationNotificationRead(id: ID!): Boolean!
+}

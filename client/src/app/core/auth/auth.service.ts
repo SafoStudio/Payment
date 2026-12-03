@@ -1,8 +1,9 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, type OnDestroy } from '@angular/core';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { gqlClient } from '../graphql/client';
 import { MeDocument } from '../graphql/graphql';
 import { AppError, toAppError } from '../graphql/error-handler';
+import { identityRequests } from '../graphql/request-lifetime';
 
 export interface AppUser {
   id: string;
@@ -14,7 +15,21 @@ export interface AppUser {
 }
 
 @Injectable({ providedIn: 'root' })
-export class AuthService {
+export class AuthService implements OnDestroy {
+  private sessionRead = 0;
+  private readonly sessionChannel =
+    typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function'
+      ? new window.BroadcastChannel('psp-hub-identity')
+      : null;
+  constructor() {
+    if (this.sessionChannel)
+      this.sessionChannel.onmessage = (event) => {
+        if (event.data === 'reset') this.clearSession(false);
+      };
+  }
+  ngOnDestroy(): void {
+    this.sessionChannel?.close();
+  }
   private readonly _user = signal<AppUser | null>(null);
   private readonly _loading = signal(true);
   private readonly _lastError = signal<AppError | null>(null);
@@ -40,21 +55,33 @@ export class AuthService {
   }
 
   async loadSession(): Promise<void> {
+    const read = ++this.sessionRead;
+    const identity = identityRequests.capture();
     this._loading.set(true);
     this._lastError.set(null);
 
     try {
       const result = await gqlClient
-        .query(MeDocument, {}, { requestPolicy: 'network-only' })
+        .query(
+          MeDocument,
+          {},
+          {
+            requestPolicy: 'network-only',
+            fetchOptions: { credentials: 'include', signal: identity },
+          },
+        )
         .toPromise();
+
+      if (read !== this.sessionRead || !identityRequests.isCurrent(identity)) return;
 
       if (result.error) {
         const appError = toAppError(result.error);
+        this.clearSession();
         if (appError.type !== 'UNAUTHENTICATED') {
           this._lastError.set(appError);
         }
-        this._user.set(null);
       } else if (result.data?.me) {
+        if (this._user() && this._user()?.id !== result.data.me.id) this.clearSession();
         this._user.set({
           id: result.data.me.id,
           email: result.data.me.email,
@@ -64,23 +91,28 @@ export class AuthService {
           hasPasskey: result.data.me.hasPasskey ?? false,
         });
       } else {
-        this._user.set(null);
+        this.clearSession();
       }
     } catch (e) {
+      if (read !== this.sessionRead || !identityRequests.isCurrent(identity)) return;
       // Network/transport error before urql wraps it into result.error.
       // Treat as unauthenticated view but surface as error to callers that care.
+      this.clearSession();
       this._lastError.set(toAppError(e));
-      this._user.set(null);
     } finally {
-      this._loading.set(false);
+      if (read === this.sessionRead && identityRequests.isCurrent(identity))
+        this._loading.set(false);
     }
   }
 
   async loginWithPasskey(email: string): Promise<void> {
+    this.clearSession();
+    const identity = identityRequests.capture();
     const optionsResponse = await fetch('/webauthn/authenticate/options', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
+      signal: identity,
       body: JSON.stringify({ username: email }),
     });
 
@@ -109,7 +141,10 @@ export class AuthService {
       },
     };
 
+    identityRequests.requireCurrent(identity);
+
     const verifyResponse = await fetch('/login/webauthn', {
+      signal: identity,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -122,6 +157,7 @@ export class AuthService {
       throw new AppError('UNAUTHENTICATED', message);
     }
 
+    identityRequests.requireCurrent(identity);
     await this.loadSession();
   }
 
@@ -172,10 +208,13 @@ export class AuthService {
   }
 
   async loginWithPassword(email: string, password: string): Promise<void> {
+    this.clearSession();
+    const identity = identityRequests.capture();
     const response = await fetch('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
+      signal: identity,
       body: JSON.stringify({ email, password }),
     });
 
@@ -185,22 +224,24 @@ export class AuthService {
       throw new AppError(response.status === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN', message);
     }
 
+    identityRequests.requireCurrent(identity);
     await this.loadSession();
   }
 
   async logout(): Promise<void> {
-    try {
-      await fetch('/auth/logout', {
-        method: 'POST',
-        credentials: 'include',
-      });
-    } finally {
-      this.clearSession();
-    }
+    this.clearSession();
+    await fetch('/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => undefined);
   }
 
-  clearSession(): void {
+  clearSession(broadcast = true): void {
+    this.sessionRead++;
+    if (broadcast) this.sessionChannel?.postMessage('reset');
+    identityRequests.invalidate();
     this._user.set(null);
     this._lastError.set(null);
+    this._loading.set(false);
   }
 }

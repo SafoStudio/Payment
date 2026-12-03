@@ -1,0 +1,114 @@
+<section class="ui-section">
+  <header class="ui-section-header">
+    <h2 class="ui-section-title">
+      {{
+        kind === 'fees'
+          ? 'Fee agreements'
+          : kind === 'audit'
+            ? 'Audit'
+            : kind === 'notifications'
+              ? 'Notifications'
+              : 'Account metadata'
+      }}
+      · SANDBOX
+    </h2>
+    <button
+      class="ui-button ui-button--secondary"
+      type="button"
+      [disabled]="busy()"
+      (click)="load(false)"
+    >
+      Refresh
+    </button>
+  </header>
+  @if (error()) {
+    <p class="ui-alert" role="alert">{{ error() }}</p>
+  }
+  @if (busy()) {
+    <p role="status">Loading…</p>
+  }
+  @switch (kind) {
+    @case ('accounts') {
+      @for (account of accounts(); track account.id) {
+        <article class="ui-panel">
+          <h3>{{ account.kind }}</h3>
+          <p>{{ account.currency }} · {{ account.id }}</p>
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p>No organization accounts provisioned yet.</p>
+        }
+      }
+    }
+    @case ('fees') {
+      <label class="ui-field"
+        >Currency<input
+          class="ui-control"
+          maxlength="3"
+          [(ngModel)]="currency"
+          (ngModelChange)="load(false)"
+      /></label>
+      @for (fee of fees(); track fee.id) {
+        <article class="ui-panel">
+          <h3>{{ fee.currency }}</h3>
+          <p>
+            Fixed {{ fee.fixedAmount }} · Percentage {{ fee.percentage }}% · Revision
+            {{ fee.version }}
+          </p>
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p>No fee agreement assigned for this currency.</p>
+        }
+      }
+    }
+    @case ('audit') {
+      @for (entry of audit(); track entry.id) {
+        <article class="ui-panel ui-section">
+          <h3>{{ entry.action }}</h3>
+          <p>{{ entry.result }}</p>
+          <p>{{ entry.createdAt }} · {{ entry.actorKind }} {{ entry.actorId }}</p>
+          <p>Subject {{ entry.subjectId }} · Request {{ entry.correlationId }}</p>
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p>No audit entries.</p>
+        }
+      }
+    }
+    @case ('notifications') {
+      @for (notification of notifications(); track notification.id) {
+        <article class="ui-panel ui-section">
+          <p>{{ notification.message }}</p>
+          <p>{{ notification.createdAt }}</p>
+          @if (!notification.readAt) {
+            <button
+              class="ui-button ui-button--secondary"
+              type="button"
+              [disabled]="busy()"
+              (click)="markRead(notification.id)"
+            >
+              Mark read
+            </button>
+          } @else {
+            <p>Read {{ notification.readAt }}</p>
+          }
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p>No notifications for you in this organization.</p>
+        }
+      }
+    }
+  }
+  @if (hasMore()) {
+    <button
+      class="ui-button ui-button--secondary"
+      type="button"
+      [disabled]="busy()"
+      (click)="load(true)"
+    >
+      Load more
+    </button>
+  }
+</section>

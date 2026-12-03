@@ -1,86 +1,12 @@
 <section class="workspace">
-  <header class="workspace__header"><h1 class="workspace__title">Organizations</h1></header>
+  <h2 class="ui-section-title">Members · SANDBOX</h2>
   @if (error()) {
     <p class="ui-alert" role="alert">{{ error() }}</p>
   }
-  @if (message()) {
-    <p class="ui-panel" role="status">{{ message() }}</p>
-  }
-  @if (!auth.user()?.emailVerified) {
-    <section class="ui-panel ui-section">
-      <h2>Verify your email</h2>
-      <p>Verify {{ auth.user()?.email }} to create an organization or accept an invitation.</p>
-      <div class="ui-actions">
-        <button class="ui-button" [disabled]="busy()" (click)="verifyEmail()">
-          Send verification email
-        </button>
-        <button
-          class="ui-button ui-button--secondary"
-          [disabled]="busy()"
-          (click)="refreshIdentity()"
-        >
-          Refresh account
-        </button>
-      </div>
-    </section>
-  } @else {
-    <form class="ui-panel ui-form" (ngSubmit)="create()">
-      <h2>Create an organization</h2>
-      <label class="ui-field"
-        >Organization name
-        <input
-          class="ui-control"
-          name="name"
-          [(ngModel)]="name"
-          required
-          minlength="2"
-          maxlength="160"
-        />
-      </label>
-      <button class="ui-button" [disabled]="busy() || name.trim().length < 2">
-        Create organization
-      </button>
-    </form>
-  }
-  <section class="ui-section">
-    <h2>Your organizations</h2>
-    <div class="ui-actions">
-      @for (view of organizations(); track view.organization.id) {
-        <button
-          class="ui-button ui-button--secondary"
-          [disabled]="busy() || view.membership.status !== 'ACTIVE'"
-          [attr.aria-pressed]="selected()?.organization?.id === view.organization.id"
-          (click)="select(view.organization.id)"
-        >
-          {{ view.organization.name }} · {{ view.membership.role }} · {{ view.membership.status }}
-        </button>
-      } @empty {
-        @if (!loading()) {
-          <p>No organizations yet. Create one or accept an invitation sent to your email.</p>
-        }
-      }
-    </div>
-    <button class="ui-button ui-button--secondary" [disabled]="busy()" (click)="reload()">
-      Refresh organizations
-    </button>
-  </section>
   @if (loading()) {
-    <p role="status">Loading organization…</p>
+    <p role="status">Loading members…</p>
   }
-  @if (selected(); as view) {
-    <section class="ui-panel ui-section">
-      <h2>{{ view.organization.name }}</h2>
-      @if (can('org:provider_connection:read')) {
-        <a
-          class="ui-button ui-button--secondary"
-          [routerLink]="['/organizations', view.organization.id, 'connections']"
-          >PSP connections and routing · SANDBOX</a
-        >
-      }
-      <p>
-        Your role: <strong>{{ view.membership.role }}</strong> · {{ view.organization.status }}
-      </p>
-    </section>
+  @if (selected()) {
     @if (can('org:member:read')) {
       <section class="ui-section">
         <h2>Members</h2>

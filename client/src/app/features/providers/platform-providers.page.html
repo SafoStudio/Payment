@@ -1,134 +1,223 @@
-<section class="workspace-page">
-  <h1>Platform PSP accounts · SANDBOX</h1>
+<section class="workspace">
+  <h1 class="workspace__title">Platform PSP accounts · SANDBOX</h1>
   @if (error()) {
-    <p role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() }}</p>
   }
-  <button type="button" [disabled]="busy()" (click)="load()">Refresh</button>
+  <button class="ui-button ui-button--secondary" type="button" [disabled]="busy()" (click)="load()">
+    Refresh
+  </button>
   @if (data(); as view) {
     @if (auth.hasPermission('platform:catalog:manage')) {
-      <h2>Provider catalog</h2>
-      <label>Code <input [(ngModel)]="catalogCode" /></label>
-      <label>Adapter <input [(ngModel)]="catalogAdapter" /></label>
-      <label><input type="checkbox" [(ngModel)]="sandboxOnly" />Sandbox only</label>
-      <button type="button" [disabled]="busy() || !catalogCode" (click)="createCatalog()">
+      <h2 class="ui-section-title">Provider catalog</h2>
+      <label class="ui-field">Code <input class="ui-control" [(ngModel)]="catalogCode" /></label>
+      <label class="ui-field"
+        >Adapter <input class="ui-control" [(ngModel)]="catalogAdapter"
+      /></label>
+      <label class="ui-field ui-field--checkbox"
+        ><input type="checkbox" [(ngModel)]="sandboxOnly" />Sandbox only</label
+      >
+      <button
+        class="ui-button ui-button--secondary"
+        type="button"
+        [disabled]="busy() || !catalogCode"
+        (click)="createCatalog()"
+      >
         Add catalog entry
       </button>
     }
     @if (auth.hasPermission('platform:provider_account:manage')) {
-      <h2>Create root account</h2>
-      <label
+      <h2 class="ui-section-title">Create root account</h2>
+      <label class="ui-field"
         >Provider
-        <select [(ngModel)]="providerId">
+        <select class="ui-control" [(ngModel)]="providerId">
           <option value="">Select</option>
           @for (p of view.platformProviderCatalog; track p.id) {
             <option [value]="p.id">{{ p.code }}</option>
           }
         </select></label
       >
-      <label>Region <input [(ngModel)]="region" /></label>
-      <button type="button" [disabled]="busy() || !providerId" (click)="createAccount()">
+      <label class="ui-field">Region <input class="ui-control" [(ngModel)]="region" /></label>
+      <button
+        class="ui-button ui-button--secondary"
+        type="button"
+        [disabled]="busy() || !providerId"
+        (click)="createAccount()"
+      >
         Create disabled SANDBOX account
       </button>
     }
-    <h2>Root accounts</h2>
+    <h2 class="ui-section-title">Root accounts</h2>
     @for (account of view.platformProviderAccounts; track account.id) {
       <p>
-        <button type="button" [disabled]="busy()" (click)="select(account)">
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="select(account)"
+        >
           {{ account.id }}
         </button>
         {{ account.region }} · {{ account.status }} Sales {{ account.salesEnabled }} · Refunds
         {{ account.refundsEnabled }} · Status {{ account.statusEnabled }}
         @if (auth.hasPermission('platform:provider_account:manage')) {
-          <button type="button" [disabled]="busy()" (click)="activate(account)">
+          <button
+            class="ui-button ui-button--secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="activate(account)"
+          >
             {{ account.status === 'ACTIVE' ? 'Disable sales account' : 'Activate account' }}
           </button>
-          <button type="button" [disabled]="busy()" (click)="mode(account, 'sales')">
+          <button
+            class="ui-button ui-button--secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="mode(account, 'sales')"
+          >
             Toggle sales
           </button>
-          <button type="button" [disabled]="busy()" (click)="mode(account, 'refunds')">
+          <button
+            class="ui-button ui-button--secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="mode(account, 'refunds')"
+          >
             Toggle refunds
           </button>
-          <button type="button" [disabled]="busy()" (click)="mode(account, 'status')">
+          <button
+            class="ui-button ui-button--secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="mode(account, 'status')"
+          >
             Toggle status
           </button>
         }
       </p>
     }
     @if (selected(); as account) {
-      <h2>Selected account {{ account.id }}</h2>
+      <h2 class="ui-section-title">Selected account {{ account.id }}</h2>
       @for (cap of capabilities(); track cap.method + cap.currency) {
         <p>
           {{ cap.method }} {{ cap.currency }} · {{ cap.minAmount }}–{{ cap.maxAmount }} · Sales
           {{ cap.salesEnabled }} · Refunds {{ cap.refundsEnabled }} · Status {{ cap.statusEnabled }}
         </p>
       }
-      <label
+      <label class="ui-field"
         >Method
-        <select [(ngModel)]="method">
+        <select class="ui-control" [(ngModel)]="method">
           <option>CARD</option>
           <option>BANK_TRANSFER</option>
           <option>WALLET</option>
         </select></label
       >
-      <label
+      <label class="ui-field"
         >Currency
-        <select [(ngModel)]="currency">
+        <select class="ui-control" [(ngModel)]="currency">
           <option>USD</option>
           <option>EUR</option>
         </select></label
       >
-      <label><input type="checkbox" [(ngModel)]="capSales" />Sales capability</label>
-      <label><input type="checkbox" [(ngModel)]="capRefunds" />Refund capability</label>
-      <label><input type="checkbox" [(ngModel)]="capStatus" />Status capability</label>
+      <label class="ui-field ui-field--checkbox"
+        ><input type="checkbox" [(ngModel)]="capSales" />Sales capability</label
+      >
+      <label class="ui-field ui-field--checkbox"
+        ><input type="checkbox" [(ngModel)]="capRefunds" />Refund capability</label
+      >
+      <label class="ui-field ui-field--checkbox"
+        ><input type="checkbox" [(ngModel)]="capStatus" />Status capability</label
+      >
       @if (auth.hasPermission('platform:provider_account:manage')) {
-        <label>Minimum <input inputmode="decimal" [(ngModel)]="minAmount" /></label>
-        <label>Maximum <input inputmode="decimal" [(ngModel)]="maxAmount" /></label>
-        <button type="button" [disabled]="busy()" (click)="capability()">
+        <label class="ui-field"
+          >Minimum <input class="ui-control" inputmode="decimal" [(ngModel)]="minAmount"
+        /></label>
+        <label class="ui-field"
+          >Maximum <input class="ui-control" inputmode="decimal" [(ngModel)]="maxAmount"
+        /></label>
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="capability()"
+        >
           Save root capability
         </button>
       }
       @if (auth.hasPermission('platform:provider_secret:manage')) {
-        <h2>Credentials and webhook secrets</h2>
+        <h2 class="ui-section-title">Credentials and webhook secrets</h2>
         @for (secret of secrets(); track secret.credentialKey) {
           <p>
             {{ secret.credentialKey }} · •••••••• · Key {{ secret.keyVersion }} · Revision
             {{ secret.version }} · Revoked {{ secret.revoked }}
-            <button type="button" [disabled]="busy() || secret.revoked" (click)="revoke(secret)">
+            <button
+              class="ui-button ui-button--secondary"
+              type="button"
+              [disabled]="busy() || secret.revoked"
+              (click)="revoke(secret)"
+            >
               Revoke
             </button>
           </p>
         }
-        <label>Name <input [(ngModel)]="secretName" autocomplete="off" /></label>
-        <label
-          >Expected revision (−1 for new) <input type="number" min="-1" [(ngModel)]="secretVersion"
+        <label class="ui-field"
+          >Name <input class="ui-control" [(ngModel)]="secretName" autocomplete="off"
         /></label>
-        <label
-          >New secret <input type="password" [(ngModel)]="secretValue" autocomplete="new-password"
+        <label class="ui-field"
+          >Expected revision (−1 for new)
+          <input class="ui-control" type="number" min="-1" [(ngModel)]="secretVersion"
         /></label>
-        <button type="button" [disabled]="busy() || !secretValue" (click)="rotate()">
+        <label class="ui-field"
+          >New secret
+          <input
+            class="ui-control"
+            type="password"
+            [(ngModel)]="secretValue"
+            autocomplete="new-password"
+        /></label>
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy() || !secretValue"
+          (click)="rotate()"
+        >
           Write secret in SANDBOX
         </button>
-        <button type="button" [disabled]="busy()" (click)="reencrypt()">
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="reencrypt()"
+        >
           Re-encrypt with active master key
         </button>
       }
     }
     @if (onboarding(); as onboarding) {
-      <h2>Connection requests</h2>
+      <h2 class="ui-section-title">Connection requests</h2>
       @for (request of onboarding.platformConnectionRequests; track request.id) {
         <p>
           {{ request.organizationId }} · Provider {{ request.providerId }} · {{ request.status }}
           @if (request.status === 'REQUESTED') {
-            <button type="button" [disabled]="busy() || !selected()" (click)="bind(request.id)">
+            <button
+              class="ui-button ui-button--secondary"
+              type="button"
+              [disabled]="busy() || !selected()"
+              (click)="bind(request.id)"
+            >
               Bind to selected root account
             </button>
           }
         </p>
       }
-      <h2>Merchant bindings</h2>
+      <h2 class="ui-section-title">Merchant bindings</h2>
       @for (item of onboarding.platformProviderBindings; track item.id) {
         <p>
-          <button type="button" [disabled]="busy()" (click)="chooseBinding(item)">
+          <button
+            class="ui-button ui-button--secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="chooseBinding(item)"
+          >
             {{ item.id }}
           </button>
           · Organization {{ item.organizationId }} · {{ item.verificationStatus }}
@@ -142,25 +231,47 @@
             {{ cap.refundsEnabled }} · Status {{ cap.statusEnabled }}
           </p>
         }
-        <label
+        <label class="ui-field"
           >Verification
-          <select [(ngModel)]="verification">
+          <select class="ui-control" [(ngModel)]="verification">
             <option>PENDING</option>
             <option>VERIFIED</option>
             <option>REJECTED</option>
           </select></label
         >
-        <label>Merchant reference <input [(ngModel)]="merchantRef" /></label>
-        <label>Account holder reference <input [(ngModel)]="holderRef" /></label>
-        <label>Balance account reference <input [(ngModel)]="balanceRef" /></label>
-        <label><input type="checkbox" [(ngModel)]="bindingSales" />New sales</label>
-        <label><input type="checkbox" [(ngModel)]="bindingRefunds" />Refunds</label>
-        <label><input type="checkbox" [(ngModel)]="bindingStatus" />Status queries</label>
-        <button type="button" [disabled]="busy()" (click)="review()">
+        <label class="ui-field"
+          >Merchant reference <input class="ui-control" [(ngModel)]="merchantRef"
+        /></label>
+        <label class="ui-field"
+          >Account holder reference <input class="ui-control" [(ngModel)]="holderRef"
+        /></label>
+        <label class="ui-field"
+          >Balance account reference <input class="ui-control" [(ngModel)]="balanceRef"
+        /></label>
+        <label class="ui-field ui-field--checkbox"
+          ><input type="checkbox" [(ngModel)]="bindingSales" />New sales</label
+        >
+        <label class="ui-field ui-field--checkbox"
+          ><input type="checkbox" [(ngModel)]="bindingRefunds" />Refunds</label
+        >
+        <label class="ui-field ui-field--checkbox"
+          ><input type="checkbox" [(ngModel)]="bindingStatus" />Status queries</label
+        >
+        <button
+          class="ui-button ui-button--secondary"
+          type="button"
+          [disabled]="busy()"
+          (click)="review()"
+        >
           Save verification and modes
         </button>
         @if (selected()) {
-          <button type="button" [disabled]="busy()" (click)="merchantCapability()">
+          <button
+            class="ui-button ui-button--secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="merchantCapability()"
+          >
             Save merchant capability for selected method/currency
           </button>
         }

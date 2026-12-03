@@ -27,13 +27,19 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class OrganizationAuthorization {
+public class OrganizationAuthorization
+    implements com.safostudio.payment.shared.security.TenantAuthorization {
   private final OrganizationRepository repository;
   private final MemberIdentityDirectory identities;
   private final ExecutionTransactions transactions;
 
   @Value("${payment.platform.entity-id:10000000-0000-0000-0000-000000000001}")
   private UUID platformEntityId;
+
+  @Override
+  public void require(ExecutionContext context, String permission) {
+    require(context, context.organizationId(), permission, false);
+  }
 
   /** Server-owned entity selection; a client header is never an entity grant. */
   public ExecutionContext resolvePlatformData(Environment environment, String requestId) {
