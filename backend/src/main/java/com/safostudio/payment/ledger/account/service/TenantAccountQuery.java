@@ -18,6 +18,16 @@ public class TenantAccountQuery {
 
   public record Account(UUID id, String currency, String kind) {}
 
+  public List<AccountRepository.Balance> balances() {
+    var context = ExecutionContexts.require();
+    return transactions.read(
+        context,
+        () -> {
+          authorization.require(context, "org:ledger:read");
+          return repository.merchantBalances();
+        });
+  }
+
   public List<Account> accounts() {
     var context = ExecutionContexts.require();
     return transactions.read(

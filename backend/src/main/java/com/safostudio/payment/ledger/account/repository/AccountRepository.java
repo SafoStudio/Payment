@@ -1,6 +1,7 @@
 package com.safostudio.payment.ledger.account.repository;
 
 import com.safostudio.payment.shared.security.DataScope;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,34 @@ public class AccountRepository {
   public record MerchantAccount(UUID id, String currency, String kind) {}
 
   public record Book(UUID id, String currency) {}
+
+  public record Balance(
+      UUID id,
+      String currency,
+      String kind,
+      String amount,
+      long postingCount,
+      Instant lastPostedAt,
+      Instant asOf) {}
+
+  public List<Balance> merchantBalances() {
+    var s = DataScope.tenant();
+    return jdbc.query(
+        "SELECT * FROM merchant_account_balances WHERE organization_id=? AND environment=? ORDER BY currency,account_kind,id",
+        (r, n) ->
+            new Balance(
+                r.getObject("id", UUID.class),
+                r.getString("currency"),
+                r.getString("account_kind"),
+                r.getBigDecimal("balance").toPlainString(),
+                r.getLong("posting_count"),
+                r.getTimestamp("last_posted_at") == null
+                    ? null
+                    : r.getTimestamp("last_posted_at").toInstant(),
+                r.getTimestamp("as_of").toInstant()),
+        s.id(),
+        s.environment().name());
+  }
 
   public List<MerchantAccount> merchantAccounts() {
     var s = DataScope.tenant();
