@@ -52,7 +52,8 @@
         <article class="ui-panel">
           <h3>{{ fee.currency }}</h3>
           <p>
-            Fixed {{ fee.fixedAmount }} · Percentage {{ fee.percentage }}% · Revision
+            Fixed {{ formatAmount(fee.fixedAmount, fee.currency) }} · Percentage
+            {{ fee.percentage }}% · Revision
             {{ fee.version }}
           </p>
         </article>

@@ -123,6 +123,7 @@ export class AuthService implements OnDestroy {
     }
 
     const optionsJSON = await optionsResponse.json();
+    identityRequests.requireCurrent(identity);
 
     let credential;
     try {
@@ -158,14 +159,16 @@ export class AuthService implements OnDestroy {
     }
 
     identityRequests.requireCurrent(identity);
-    await this.loadSession();
+    await this.completeLogin(identity);
   }
 
   async enrollPasskey(): Promise<void> {
+    const identity = identityRequests.capture();
     const optionsResponse = await fetch('/webauthn/register/options', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
+      signal: identity,
     });
 
     if (!optionsResponse.ok) {
@@ -176,6 +179,7 @@ export class AuthService implements OnDestroy {
     }
 
     const optionsJSON = await optionsResponse.json();
+    identityRequests.requireCurrent(identity);
 
     let credential;
     try {
@@ -185,10 +189,12 @@ export class AuthService implements OnDestroy {
       throw new AppError('UNKNOWN', message);
     }
 
+    identityRequests.requireCurrent(identity);
     const verifyResponse = await fetch('/webauthn/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
+      signal: identity,
       body: JSON.stringify({
         publicKey: {
           credential: credential,
@@ -203,8 +209,15 @@ export class AuthService implements OnDestroy {
       throw new AppError('UNKNOWN', message);
     }
 
-    await fetch('/auth/passkey-enrolled', { method: 'POST', credentials: 'include' });
+    identityRequests.requireCurrent(identity);
+    await fetch('/auth/passkey-enrolled', {
+      method: 'POST',
+      credentials: 'include',
+      signal: identity,
+    });
+    identityRequests.requireCurrent(identity);
     await this.loadSession();
+    identityRequests.requireCurrent(identity);
   }
 
   async loginWithPassword(email: string, password: string): Promise<void> {
@@ -225,15 +238,27 @@ export class AuthService implements OnDestroy {
     }
 
     identityRequests.requireCurrent(identity);
+    await this.completeLogin(identity);
+  }
+
+  async completeLogin(identity: AbortSignal): Promise<void> {
+    identityRequests.requireCurrent(identity);
+    // The shared session cookie has changed. Invalidate reads started in other
+    // tabs between the login's initial reset and the server's response.
+    this.clearSession();
+    const authenticatedIdentity = identityRequests.capture();
     await this.loadSession();
+    identityRequests.requireCurrent(authenticatedIdentity);
   }
 
   async logout(): Promise<void> {
     this.clearSession();
+    const identity = identityRequests.capture();
     await fetch('/auth/logout', {
       method: 'POST',
       credentials: 'include',
     }).catch(() => undefined);
+    if (identityRequests.isCurrent(identity)) this.clearSession();
   }
 
   clearSession(broadcast = true): void {

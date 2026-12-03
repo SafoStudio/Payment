@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.safostudio.payment.provider.adapter.ProviderRequest;
+import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -38,13 +39,32 @@ class MockProviderAdapterTest {
   }
 
   private static ProviderRequest request(Environment env) {
+    return request(env, BigDecimal.TEN, "USD");
+  }
+
+  @Test
+  void invalidMoneyIsRejectedBeforeAProviderRequestCanBeSent() {
+    for (var amount : new String[] {"0", "-1", "1.001", "1000000000000000"})
+      assertThrows(
+          BusinessException.class,
+          () -> request(Environment.SANDBOX, new BigDecimal(amount), "USD"));
+    assertThrows(
+        BusinessException.class, () -> request(Environment.SANDBOX, BigDecimal.ONE, "ZZZ"));
+    assertThrows(
+        BusinessException.class, () -> request(Environment.SANDBOX, new BigDecimal("1.1"), "JPY"));
+    assertEquals(
+        new BigDecimal("1.001"),
+        request(Environment.SANDBOX, new BigDecimal("1.001"), "KWD").amount());
+  }
+
+  private static ProviderRequest request(Environment env, BigDecimal amount, String currency) {
     return new ProviderRequest(
         env,
         UUID.randomUUID(),
         UUID.randomUUID(),
         "original-reference",
-        BigDecimal.TEN,
-        "USD",
+        amount,
+        currency,
         "CARD",
         null,
         Map.of(),

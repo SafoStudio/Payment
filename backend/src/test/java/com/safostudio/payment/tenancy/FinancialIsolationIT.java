@@ -3,6 +3,7 @@ package com.safostudio.payment.tenancy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -197,6 +198,63 @@ class FinancialIsolationIT {
   }
 
   private ExecutionContext ca, cb;
+
+  @Test
+  void workspaceInboxPaginationKeepsEqualTimestampRowsAndRejectsForeignCursors() throws Exception {
+    var events =
+        tx.write(
+            ca,
+            () ->
+                java.util.stream.IntStream.range(0, 51)
+                    .mapToObj(
+                        i ->
+                            outbox.append(
+                                "PAYMENT", paymentA, i + 1, "WORKSPACE_INBOX_PAGE_TEST", 1, "{}"))
+                    .toList());
+    var expected = new java.util.HashSet<UUID>();
+    try (var connection = owner()) {
+      sql(
+          connection,
+          "INSERT INTO organization_memberships(id,organization_id,user_id,role) VALUES(?,?,?,'VIEWER')",
+          UUID.randomUUID(),
+          a,
+          bob);
+      for (var event : events) {
+        UUID own = UUID.randomUUID();
+        expected.add(own);
+        sql(
+            connection,
+            "INSERT INTO notifications(id,organization_id,environment,recipient_id,event_id,message,created_at) VALUES(?,?,'SANDBOX',?,?,'Own page','2026-12-03T00:00:00Z'),(?,?,'SANDBOX',?,?,'Other recipient','2026-12-03T00:00:00Z')",
+            own,
+            a,
+            alice,
+            event,
+            UUID.randomUUID(),
+            a,
+            bob,
+            event);
+      }
+    }
+    var first = ExecutionContexts.call(ca, () -> notificationQueries.page(null));
+    assertEquals(50, first.items().size());
+    assertTrue(first.hasMore());
+    assertNotNull(first.nextCursor());
+    var next = ExecutionContexts.call(ca, () -> notificationQueries.page(first.nextCursor()));
+    assertEquals(1, next.items().size());
+    assertFalse(next.hasMore());
+    assertNull(next.nextCursor());
+    var received = new java.util.HashSet<UUID>();
+    first.items().forEach(row -> assertTrue(received.add(row.id())));
+    next.items().forEach(row -> assertTrue(received.add(row.id())));
+    assertEquals(expected, received);
+    var bobInA = context(bob, a, Environment.SANDBOX, OrganizationRole.VIEWER);
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(bobInA, () -> notificationQueries.page(first.nextCursor())));
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(cb, () -> notificationQueries.page(first.nextCursor())));
+  }
 
   @BeforeEach
   void fixture() throws Exception {

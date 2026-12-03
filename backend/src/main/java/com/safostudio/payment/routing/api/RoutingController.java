@@ -2,10 +2,9 @@ package com.safostudio.payment.routing.api;
 
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.routing.service.RoutingService;
-import com.safostudio.payment.shared.exception.BusinessException;
+import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -38,11 +37,7 @@ public class RoutingController {
       @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(
         executionContext,
-        () -> {
-          if (amount == null || !amount.matches("[0-9]{1,15}(\\.[0-9]{1,4})?"))
-            throw BusinessException.validationError("Invalid routing amount");
-          return routing.preview(method, currency, new BigDecimal(amount));
-        });
+        () -> routing.preview(method, currency, Money.parse(amount, currency).positive().amount()));
   }
 
   @MutationMapping

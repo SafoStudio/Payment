@@ -1,5 +1,6 @@
 package com.safostudio.payment.provider.adapter;
 
+import com.safostudio.payment.shared.money.Money;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -23,12 +24,7 @@ public record ProviderRequest(
     if (operationId == null) {
       throw new IllegalArgumentException("operationId is required");
     }
-    if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-      throw new IllegalArgumentException("amount must be positive");
-    }
-    if (currency == null || !currency.matches("^[A-Z]{3}$")) {
-      throw new IllegalArgumentException("currency must be ISO-4217");
-    }
+    amount = new Money(amount, currency).positive().amount();
     if (method == null || method.isBlank()) {
       throw new IllegalArgumentException("method is required");
     }

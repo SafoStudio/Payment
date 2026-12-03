@@ -22,6 +22,7 @@ import {
   type OrganizationNotificationsQuery,
 } from '@core/graphql/graphql';
 import type { OrganizationScope } from '@core/graphql/request-lifetime';
+import { formatAmount } from '@shared/utils/money';
 
 type Audit = OrganizationAuditQuery['organizationAudit'];
 type Notifications = OrganizationNotificationsQuery['organizationNotifications'];
@@ -33,6 +34,7 @@ type Notifications = OrganizationNotificationsQuery['organizationNotifications']
   styles: ':host { display:block; min-inline-size:0; overflow-wrap:anywhere; }',
 })
 export class OrganizationRecordsPage {
+  protected readonly formatAmount = formatAmount;
   protected readonly context = inject(OrganizationContext);
   private readonly api = inject(OrganizationApi);
   private readonly route = inject(ActivatedRoute);

@@ -79,7 +79,7 @@ export class RegisterFormComponent {
       (await response.json()) as RegisterResponse;
 
       identityRequests.requireCurrent(identity);
-      await this.auth.loadSession();
+      await this.auth.completeLogin(identity);
 
       await this.router.navigateByUrl(this.destination());
     } catch (e) {

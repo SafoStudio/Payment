@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { OrganizationContext } from '@core/organization/organization-context';
+import { StaleRequestError } from '@core/graphql/request-lifetime';
 
 @Component({
   selector: 'app-organization-workspace',
@@ -47,6 +48,7 @@ import { OrganizationContext } from '@core/organization/organization-context';
 export class OrganizationWorkspaceComponent {
   protected readonly context = inject(OrganizationContext);
   private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
   protected readonly links = [
     { path: 'overview', label: 'Overview', permission: 'org:organization:read' },
     { path: 'members', label: 'Members', permission: 'org:member:read' },
@@ -63,8 +65,9 @@ export class OrganizationWorkspaceComponent {
   protected async refresh(): Promise<void> {
     try {
       await this.context.refresh();
-    } catch {
-      await this.router.navigate(['/forbidden']);
+    } catch (error) {
+      if (!(error instanceof StaleRequestError) && !this.destroy.destroyed && !this.context.scope())
+        await this.router.navigate(['/forbidden']);
     }
   }
 }

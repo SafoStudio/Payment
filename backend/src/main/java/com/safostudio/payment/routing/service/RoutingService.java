@@ -5,6 +5,7 @@ import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.provider.service.ProviderService;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
+import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
 import java.math.BigDecimal;
@@ -78,8 +79,7 @@ public class RoutingService {
         false,
         () -> {
           ProviderService.validatePair(method, currency);
-          if (amount == null || amount.signum() <= 0 || amount.scale() > 4)
-            throw BusinessException.validationError("Invalid routing amount");
+          new Money(amount, currency).positive();
           for (var rule : repository.list(method, currency)) {
             if (!rule.enabled()) continue;
             var selection =

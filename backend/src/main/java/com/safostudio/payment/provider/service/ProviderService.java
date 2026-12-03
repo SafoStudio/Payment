@@ -7,6 +7,7 @@ import com.safostudio.payment.provider.domain.ProviderCapability;
 import com.safostudio.payment.provider.repository.ProviderAccountRepository;
 import com.safostudio.payment.provider.repository.ProviderLifecycleRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
+import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
@@ -284,8 +285,7 @@ public class ProviderService {
         false,
         () -> {
           validatePair(method, currency);
-          if (!"STATUS".equals(operation)
-              && (amount == null || amount.signum() <= 0 || amount.scale() > 4)) throw invalid();
+          if (!"STATUS".equals(operation)) new Money(amount, currency).positive();
           var candidate =
               repository
                   .eligibility(binding, operation, method, currency, amount)

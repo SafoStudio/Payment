@@ -64,6 +64,23 @@ class ProviderLifecycleIT {
   private UUID alice, bob, operator, risk, a, b, root, bindingA, bindingB;
   private ExecutionContext ca, cb, admin, reviewer;
 
+  @Test
+  void routingAndBindingSelectionRejectInvalidCurrencyPrecisionBeforeEligibility() {
+    for (var amount : new String[] {"0", "1.001", "1000000000000000"}) {
+      assertThrows(
+          BusinessException.class,
+          () -> call(ca, () -> routing.preview("CARD", "USD", new BigDecimal(amount))));
+      assertThrows(
+          BusinessException.class,
+          () ->
+              call(
+                  ca,
+                  () ->
+                      providers.findEligible(
+                          bindingA, "SALE", "CARD", "USD", new BigDecimal(amount))));
+    }
+  }
+
   @BeforeEach
   void fixture() throws Exception {
     alice = UUID.randomUUID();

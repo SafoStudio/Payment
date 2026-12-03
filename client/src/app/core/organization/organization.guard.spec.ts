@@ -40,7 +40,8 @@ describe('organization route guards', () => {
   it('does not use a different organization or platform permission for a tenant page', () => {
     context.view.mockReturnValue({ membership: { role: 'VIEWER' } });
     context.can.mockReturnValue(false);
-    const child = { data: { permission: 'org:member:read' } } as ActivatedRouteSnapshot;
+    const child = route('sandbox');
+    child.data = { permission: 'org:member:read' };
     const result = TestBed.runInInjectionContext(() =>
       organizationPermissionGuard(child, {} as RouterStateSnapshot),
     );

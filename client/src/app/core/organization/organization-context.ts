@@ -85,7 +85,7 @@ export class OrganizationContext {
     const scope = Object.freeze({
       organizationId,
       environment: 'SANDBOX' as const,
-      signal: this.lifetime.capture(),
+      signal: AbortSignal.any([this.lifetime.capture(), identityRequests.capture()]),
     });
     this.partition.set(scope);
     this.loading.set(true);
@@ -101,7 +101,8 @@ export class OrganizationContext {
           : [...rows, data.currentOrganization],
       );
     } catch (error) {
-      if (this.isCurrent(scope)) this.clear();
+      if (!this.isCurrent(scope)) throw new StaleRequestError();
+      this.clear();
       throw error;
     } finally {
       if (this.isCurrent(scope)) this.loading.set(false);
