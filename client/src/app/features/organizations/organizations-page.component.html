@@ -70,6 +70,13 @@
   @if (selected(); as view) {
     <section class="ui-panel ui-section">
       <h2>{{ view.organization.name }}</h2>
+      @if (can('org:provider_connection:read')) {
+        <a
+          class="ui-button ui-button--secondary"
+          [routerLink]="['/organizations', view.organization.id, 'connections']"
+          >PSP connections and routing · SANDBOX</a
+        >
+      }
       <p>
         Your role: <strong>{{ view.membership.role }}</strong> · {{ view.organization.status }}
       </p>

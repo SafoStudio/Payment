@@ -1,19 +1,22 @@
 spring:
+  # Separate database in the shared Payment PostgreSQL container; never use POSTGRES_DB here.
   application:
     name: payment-access-test
+  config:
+    import: optional:file:../.env[.properties]
   datasource:
-    url: jdbc:postgresql://127.0.0.1:55433/payment_test
+    url: jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/payment_test
     username: app_user
-    password: ''
+    password: ${POSTGRES_APP_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       auto-commit: false
       maximum-pool-size: 1
       minimum-idle: 1
   flyway:
-    url: jdbc:postgresql://127.0.0.1:55433/payment_test
-    user: postgres
-    password: ''
+    url: jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/payment_test
+    user: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD}
     baseline-on-migrate: false
     validate-on-migrate: true
     clean-disabled: true

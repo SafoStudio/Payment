@@ -1,0 +1,138 @@
+type ProviderCatalogEntry {
+  id: ID!
+  code: String!
+  adapterKey: String!
+  sandboxOnly: Boolean!
+}
+type PlatformProviderAccount {
+  id: ID!
+  providerId: ID!
+  region: String!
+  status: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+  version: Int!
+}
+type ProviderConnection {
+  id: ID!
+  verificationStatus: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+  version: Int!
+}
+type ProviderConnectionRequest {
+  id: ID!
+  organizationId: ID!
+  providerId: ID!
+  status: String!
+  bindingId: ID
+  version: Int!
+}
+type PlatformProviderBinding {
+  id: ID!
+  organizationId: ID!
+  providerAccountId: ID!
+  verificationStatus: String!
+  externalMerchantRef: String
+  externalAccountHolderRef: String
+  externalBalanceRef: String
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+  version: Int!
+}
+type ProviderCapability {
+  method: String!
+  currency: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+  minAmount: String!
+  maxAmount: String!
+}
+type ProviderSecretMetadata {
+  credentialKey: String!
+  keyVersion: Int!
+  version: Int!
+  revoked: Boolean!
+}
+type MerchantProviderCapability {
+  method: String!
+  currency: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+}
+input ProviderAccountUpdate {
+  id: ID!
+  expectedVersion: Int!
+  status: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+}
+input ProviderCapabilityInput {
+  accountId: ID!
+  expectedVersion: Int!
+  method: String!
+  currency: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+  minAmount: String!
+  maxAmount: String!
+}
+input ProviderBindingReview {
+  id: ID!
+  expectedVersion: Int!
+  verificationStatus: String!
+  externalMerchantRef: String
+  externalAccountHolderRef: String
+  externalBalanceRef: String
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+}
+input MerchantCapabilityInput {
+  bindingId: ID!
+  expectedVersion: Int!
+  method: String!
+  currency: String!
+  salesEnabled: Boolean!
+  refundsEnabled: Boolean!
+  statusEnabled: Boolean!
+}
+input ProviderSecretInput {
+  accountId: ID!
+  name: String!
+  value: String!
+  expectedVersion: Int!
+}
+extend type Query {
+  providerCatalog: [ProviderCatalogEntry!]!
+  providerConnections: [ProviderConnection!]!
+  providerConnectionCapabilities(bindingId: ID!): [MerchantProviderCapability!]!
+  providerConnectionRequests: [ProviderConnectionRequest!]!
+  platformProviderCatalog: [ProviderCatalogEntry!]!
+  platformProviderAccounts: [PlatformProviderAccount!]!
+  platformProviderCapabilities(accountId: ID!): [ProviderCapability!]!
+  platformConnectionRequests: [ProviderConnectionRequest!]!
+  platformProviderBindings: [PlatformProviderBinding!]!
+  platformMerchantProviderCapabilities(bindingId: ID!): [MerchantProviderCapability!]!
+  providerSecretMetadata(accountId: ID!): [ProviderSecretMetadata!]!
+}
+extend type Mutation {
+  requestProviderConnection(providerId: ID!): ID!
+  createProviderCatalogEntry(code: String!, adapterKey: String!, sandboxOnly: Boolean!): ID!
+  createPlatformProviderAccount(providerId: ID!, region: String!): ID!
+  updatePlatformProviderAccount(input: ProviderAccountUpdate!): Boolean!
+  setPlatformProviderCapability(input: ProviderCapabilityInput!): Boolean!
+  bindProviderConnection(requestId: ID!, accountId: ID!): ID!
+  reviewProviderBinding(input: ProviderBindingReview!): Boolean!
+  setMerchantProviderCapability(input: MerchantCapabilityInput!): Boolean!
+  rotateProviderSecret(input: ProviderSecretInput!): Boolean!
+  revokeProviderSecret(accountId: ID!, name: String!, expectedVersion: Int!): Boolean!
+  reencryptProviderSecrets(accountId: ID!): Int!
+}

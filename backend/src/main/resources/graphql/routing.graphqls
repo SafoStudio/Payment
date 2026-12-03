@@ -1,0 +1,22 @@
+type RoutingRule {
+  id: ID!
+  bindingId: ID!
+  method: String!
+  currency: String!
+  priority: Int!
+  enabled: Boolean!
+  version: Int!
+}
+type RoutingDecision {
+  ruleId: ID!
+  bindingId: ID!
+}
+extend type Query {
+  routingRules(method: String!, currency: String!): [RoutingRule!]!
+  previewRouting(method: String!, currency: String!, amount: String!): RoutingDecision!
+}
+extend type Mutation {
+  createRoutingRule(bindingId: ID!, method: String!, currency: String!, priority: Int!): ID!
+  updateRoutingRule(id: ID!, expectedVersion: Int!, priority: Int!, enabled: Boolean!): Boolean!
+  deleteRoutingRule(id: ID!, expectedVersion: Int!): Boolean!
+}

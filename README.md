@@ -91,23 +91,23 @@ Run from the repository root; Node.js and JDK 21 must be installed. First run `n
 | `npm run fmt` | Format Java and supported project sources/configuration. |
 | `npm run fmt:check` | Check formatting without changing source files. |
 | `npm run check` | Check formatting, lint and production builds; no database or tests. |
-| `npm run test:access` | Run organization authorization and context tests against the standalone test database. |
-| `npm run test:tenancy` | Run authorization, schema, repository and worker isolation tests against the standalone test database. |
+| `npm run test:access` | Run organization authorization and context tests against payment_test in local PostgreSQL. |
+| `npm run test:tenancy` | Run authorization, schema, repository and worker isolation tests against payment_test in local PostgreSQL. |
 | `npm run help` | Show all commands, including per-app variants. |
 
 Backend equivalents from `backend/`: `.\mvnw.cmd checkstyle:check`, `.\mvnw.cmd spotless:check`, `.\mvnw.cmd spotless:apply`. Frontend equivalents from `client/`: `npm run lint`, `npm run lint:fix`, `npm run format:check`, `npm run format`. On Linux/macOS use `./mvnw`.
 
 Maven checks Java formatting and lint during `validate`; frontend builds run codegen, ESLint and Prettier checks. Check commands never apply source fixes automatically. Generated GraphQL code, build outputs and local working notes/reports are excluded from formatting/linting. SQL migrations are not formatted.
 
-When replacing the old baseline, recreate only this disposable test container first with `docker compose -f docker-compose.test.yml -p payment-tests down`, then start it again. Its tmpfs data is discarded. Do not reset the dev Compose database.
-
-The access and tenancy test suites use a separate PostgreSQL on `127.0.0.1:55433`, with disposable storage and no dev database settings or volumes:
+The access and tenancy suites use a separate `payment_test` database inside the main `payment-postgres` container, on `POSTGRES_PORT` (5432 by default). Development data stays in `POSTGRES_DB`. Both databases persist in the same named volume.
 
 ```powershell
-docker compose -f docker-compose.test.yml -p payment-tests up -d --wait
-npm run fmt
+docker compose up -d --wait
+# Required once for an existing PostgreSQL volume; new volumes initialize automatically.
+docker compose exec postgres sh /docker-entrypoint-initdb.d/init-test-db.sh
 npm run test:tenancy
-docker compose -f docker-compose.test.yml -p payment-tests down
 ```
 
-Flyway creates the schema as `postgres`; application requests execute as the restricted `app_user` role. The suite covers HTTP sessions, tenant isolation, authorization revocation, mixed GraphQL operations, transaction scope and asynchronous context cleanup. Its test configuration is loaded separately from the application's `.env` and local profile. The Compose database uses trust authentication on a loopback-only port for disposable test data. Stopping the container discards the database. `test:access` selects the identity/context suite; `test:tenancy` also checks repositories, composite foreign keys, RLS, scoped idempotency, recipient isolation, worker grants and fencing. The obsolete financial fixtures have been replaced. Test/build commands clean obsolete compiled classes before compilation.
+Test configuration imports the root `.env` for the port and passwords, but always connects to `payment_test`. Flyway and fixture connections use `POSTGRES_USER` / `POSTGRES_PASSWORD`; application requests use `app_user` with `POSTGRES_APP_PASSWORD`. The initialization script also configures `app_worker` with that password for queue tests.
+
+When replacing an incompatible test baseline, recreate only `payment_test`; keep the development database and volume. Stopping Compose preserves both databases. `test:access` selects the identity/context suite; `test:tenancy` also checks repositories, composite foreign keys, RLS, scoped idempotency, recipient isolation, worker grants and fencing. Test/build commands clean obsolete compiled classes before compilation.

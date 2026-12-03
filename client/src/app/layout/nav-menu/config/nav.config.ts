@@ -22,6 +22,13 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'organizations', label: 'Organizations', icon: '▦', link: '/organizations' },
   {
+    id: 'platform-providers',
+    label: 'Platform PSP accounts',
+    icon: '▤',
+    permissions: ['platform:provider_account:read'],
+    link: '/platform/providers',
+  },
+  {
     id: 'users',
     label: 'Platform users',
     icon: '♙',

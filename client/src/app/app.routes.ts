@@ -33,6 +33,19 @@ export const routes: Routes = [
     loadComponent: () => import('@layout/shell/shell.component').then((m) => m.ShellComponent),
     children: [
       {
+        path: 'organizations/:organizationId/connections',
+        loadComponent: () =>
+          import('@features/providers/connections.page').then((m) => m.ConnectionsPage),
+      },
+      {
+        path: 'platform/providers',
+        canActivate: [permissionGuard(['platform:provider_account:read'])],
+        loadComponent: () =>
+          import('@features/providers/platform-providers.page').then(
+            (m) => m.PlatformProvidersPage,
+          ),
+      },
+      {
         path: 'organizations',
         loadComponent: () =>
           import('@features/organizations/organizations-page.component').then(

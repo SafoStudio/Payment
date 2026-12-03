@@ -7,6 +7,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import {
@@ -29,7 +30,7 @@ import {
 type Member = OrganizationMembersQuery['organizationMembers'][number];
 @Component({
   selector: 'app-organizations-page',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './organizations-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

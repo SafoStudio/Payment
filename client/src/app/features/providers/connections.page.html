@@ -1,0 +1,98 @@
+<section class="workspace-page">
+  <h1>PSP connections — {{ organizationName() }}</h1>
+  <p>Organization {{ org }} · SANDBOX</p>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <button type="button" [disabled]="busy()" (click)="load()">Refresh</button>
+  @if (data(); as view) {
+    @if (can('org:provider_connection:request')) {
+      <h2>Request a connection</h2>
+      <label
+        >Provider
+        <select [(ngModel)]="providerId">
+          <option value="">Select</option>
+          @for (p of view.providerCatalog; track p.id) {
+            <option [value]="p.id">{{ p.code }}</option>
+          }
+        </select></label
+      >
+      <button type="button" [disabled]="busy() || !providerId" (click)="request()">
+        Request in SANDBOX
+      </button>
+    }
+    <h2>Requests</h2>
+    @for (request of view.providerConnectionRequests; track request.id) {
+      <p>{{ request.id }} · {{ request.status }}</p>
+    }
+    <h2>Connections</h2>
+    @for (connection of view.providerConnections; track connection.id) {
+      <p>
+        {{ connection.id }} · {{ connection.verificationStatus }} · Sales
+        {{ connection.salesEnabled }} · Refunds {{ connection.refundsEnabled }} · Status
+        {{ connection.statusEnabled }}
+        <button type="button" [disabled]="busy()" (click)="inspect(connection.id)">
+          Capabilities
+        </button>
+      </p>
+    }
+    @if (capabilityBinding) {
+      <h3>Effective capabilities · {{ capabilityBinding }}</h3>
+      @for (cap of capabilities(); track cap.method + cap.currency) {
+        <p>
+          {{ cap.method }} · {{ cap.currency }} · Sales {{ cap.salesEnabled }} · Refunds
+          {{ cap.refundsEnabled }} · Status {{ cap.statusEnabled }}
+        </p>
+      } @empty {
+        <p>No effective method capabilities.</p>
+      }
+    }
+    @if (can('org:routing:read')) {
+      <h2>Routing</h2>
+      <label
+        >Method
+        <select [(ngModel)]="method" (ngModelChange)="load()">
+          <option>CARD</option>
+          <option>BANK_TRANSFER</option>
+          <option>WALLET</option>
+        </select></label
+      >
+      <label
+        >Currency
+        <select [(ngModel)]="currency" (ngModelChange)="load()">
+          <option>USD</option>
+          <option>EUR</option>
+        </select></label
+      >
+      @if (can('org:routing:write')) {
+        <label
+          >Connection
+          <select [(ngModel)]="bindingId">
+            <option value="">Select</option>
+            @for (c of view.providerConnections; track c.id) {
+              <option [value]="c.id">{{ c.id }}</option>
+            }
+          </select></label
+        >
+        <label>Priority <input type="number" min="0" [(ngModel)]="priority" /></label>
+        <button type="button" [disabled]="busy() || !bindingId" (click)="createRule()">
+          Create disabled rule
+        </button>
+      }
+      @for (rule of rules(); track rule.id) {
+        <p>
+          {{ rule.bindingId }} · Priority {{ rule.priority }} · Enabled {{ rule.enabled }}
+          @if (can('org:routing:write')) {
+            <button type="button" [disabled]="busy()" (click)="toggle(rule)">
+              {{ rule.enabled ? 'Disable' : 'Enable' }}
+            </button>
+            <button type="button" [disabled]="busy()" (click)="remove(rule)">Delete rule</button>
+          }
+        </p>
+      }
+      <label>Amount <input inputmode="decimal" [(ngModel)]="amount" /></label>
+      <button type="button" [disabled]="busy()" (click)="preview()">Preview SANDBOX routing</button>
+      <p>{{ decision() }}</p>
+    }
+  }
+</section>

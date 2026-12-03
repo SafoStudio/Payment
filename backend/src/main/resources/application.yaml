@@ -53,10 +53,10 @@ server:
   port: 8080
   error:
     include:
-      message: always
-      binding-errors: always
-      stacktrace: always
-      exception: true
+      message: never
+      binding-errors: never
+      stacktrace: never
+      exception: false
   compression:
     enabled: true
     mime-types: application/json,application/graphql+json
@@ -65,15 +65,15 @@ server:
 logging:
   level:
     com.safostudio: DEBUG
-    org.springframework.jdbc.core: DEBUG
-    org.springframework.jdbc.core.JdbcTemplate: TRACE
-    org.springframework.jdbc.core.StatementCreatorUtils: TRACE
+    org.springframework.jdbc.core: WARN
+    org.springframework.jdbc.core.JdbcTemplate: WARN
+    org.springframework.jdbc.core.StatementCreatorUtils: WARN
     org.springframework.security.web.webauthn: DEBUG
     org.springframework.security.config.annotation.web.configurers.webauthn: DEBUG
     org.springframework.security.web.webauthn.authentication: TRACE
     com.webauthn4j: TRACE
     org.flywaydb: INFO
-    org.springframework.graphql: DEBUG
+    org.springframework.graphql: WARN
     org.springframework.transaction: TRACE
     org.springframework.transaction.interceptor: TRACE
     org.springframework.transaction.support: TRACE
@@ -93,3 +93,7 @@ logging:
 payment:
   provider:
     credentials-key: ${PROVIDER_CREDENTIALS_KEY}
+    active-key-version: ${PROVIDER_ACTIVE_KEY_VERSION:1}
+    previous-keys: ${PROVIDER_PREVIOUS_KEYS:}
+  platform:
+    entity-id: ${PLATFORM_ENTITY_ID:10000000-0000-0000-0000-000000000001}

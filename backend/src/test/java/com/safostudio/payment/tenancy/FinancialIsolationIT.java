@@ -44,6 +44,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -54,16 +55,28 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Runtime-role SQL against only the disposable Compose database; never the dev database. */
+/** Runtime-role SQL against only the payment_test database; never the dev database. */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "spring.config.location=classpath:application-access-test.yaml")
 @ActiveProfiles("access-test")
 class FinancialIsolationIT {
-  private static final String DB = "jdbc:postgresql://127.0.0.1:55433/payment_test";
+  @Value("${spring.flyway.url}")
+  private String DB;
+
+  @Value("${spring.flyway.user}")
+  private String ownerUser;
+
+  @Value("${spring.flyway.password}")
+  private String ownerPassword;
+
   private static final UUID ENTITY = UUID.fromString("10000000-0000-0000-0000-000000000001");
   private static final UUID ROOT = UUID.fromString("10000000-0000-0000-0000-000000000003");
   private static final UUID BOOK = UUID.fromString("10000000-0000-0000-0000-000000000004");
+
+  @Value("${spring.datasource.password}")
+  private String workerPassword;
+
   @Autowired ExecutionTransactions tx;
   @Autowired PlatformTransactionManager manager;
   @Autowired JdbcTemplate jdbc;
@@ -413,11 +426,12 @@ class FinancialIsolationIT {
           assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM payments", Integer.class));
           return null;
         });
-    var admin = platform(bob, "platform:catalog:manage");
+    var admin = platform(bob, "platform:provider_account:read");
     tx.read(
         admin,
         () -> {
-          assertEquals(1, providers.platformAccounts().size());
+          assertTrue(
+              providers.platformAccounts().stream().anyMatch(account -> account.id().equals(ROOT)));
           assertTrue(accounts.books().isEmpty());
           assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM payments", Integer.class));
           return null;
@@ -486,7 +500,7 @@ class FinancialIsolationIT {
                     service,
                     1,
                     "{\"payment\":\"" + paymentA + "\"}"));
-    var queue = new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", ""));
+    var queue = new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", workerPassword));
     assertTrue(queue.claim(UUID.randomUUID(), "SAGA", 60).isEmpty());
     var first = queue.claim(service, "SAGA", 60).orElseThrow();
     assertEquals(task, first.taskId());
@@ -519,7 +533,7 @@ class FinancialIsolationIT {
           return null;
         });
     assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
-    try (var c = DriverManager.getConnection(DB, "app_worker", "");
+    try (var c = DriverManager.getConnection(DB, "app_worker", workerPassword);
         var statement = c.createStatement()) {
       assertThrows(SQLException.class, () -> statement.executeQuery("SELECT * FROM payments"));
     }
@@ -529,7 +543,7 @@ class FinancialIsolationIT {
   void revokedGrantOrStaleMembershipInvalidatesStoredExecution() throws Exception {
     tx.write(ca, () -> tasks.enqueue("SAGA", "PAYMENT", paymentA, null, grant, service, 1, "{}"));
     WorkerLease lease =
-        new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", ""))
+        new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", workerPassword))
             .claim(service, "SAGA", 60)
             .orElseThrow();
     try (var c = owner()) {
@@ -683,7 +697,7 @@ class FinancialIsolationIT {
     UUID task =
         tx.write(
             ca, () -> tasks.enqueue("SAGA", "PAYMENT", paymentA, null, grant, service, 1, "{}"));
-    var queue = new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", ""));
+    var queue = new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", workerPassword));
     var lease = queue.claim(service, "SAGA", 60).orElseThrow();
     tx.write(
         lease.execution(),
@@ -899,7 +913,7 @@ class FinancialIsolationIT {
     tx.write(
         ca, () -> tasks.enqueue("OUTBOX", "DELIVER", paymentA, event, grant, service, 1, "{}"));
     var lease =
-        new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", ""))
+        new WorkerClaims(new DriverManagerDataSource(DB, "app_worker", workerPassword))
             .claim(service, "OUTBOX", 60)
             .orElseThrow();
     tx.write(
@@ -984,8 +998,8 @@ class FinancialIsolationIT {
         Instant.now());
   }
 
-  private static Connection owner() throws SQLException {
-    return DriverManager.getConnection(DB, "postgres", "");
+  private Connection owner() throws SQLException {
+    return DriverManager.getConnection(DB, ownerUser, ownerPassword);
   }
 
   private static void sql(Connection c, String sql, Object... args) throws SQLException {

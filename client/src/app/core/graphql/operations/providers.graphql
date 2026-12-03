@@ -1,0 +1,171 @@
+query TenantProviderConnections {
+  providerCatalog {
+    id
+    code
+    adapterKey
+    sandboxOnly
+  }
+  providerConnections {
+    id
+    verificationStatus
+    salesEnabled
+    refundsEnabled
+    statusEnabled
+    version
+  }
+  providerConnectionRequests {
+    id
+    organizationId
+    providerId
+    status
+    bindingId
+    version
+  }
+}
+query PlatformProviderAccounts {
+  platformProviderCatalog {
+    id
+    code
+    adapterKey
+    sandboxOnly
+  }
+  platformProviderAccounts {
+    id
+    providerId
+    region
+    status
+    salesEnabled
+    refundsEnabled
+    statusEnabled
+    version
+  }
+}
+query PlatformProviderCapabilities($accountId: ID!) {
+  platformProviderCapabilities(accountId: $accountId) {
+    method
+    currency
+    salesEnabled
+    refundsEnabled
+    statusEnabled
+    minAmount
+    maxAmount
+  }
+}
+query ProviderConnectionCapabilities($bindingId: ID!) {
+  providerConnectionCapabilities(bindingId: $bindingId) {
+    method
+    currency
+    salesEnabled
+    refundsEnabled
+    statusEnabled
+  }
+}
+query PlatformMerchantProviderCapabilities($bindingId: ID!) {
+  platformMerchantProviderCapabilities(bindingId: $bindingId) {
+    method
+    currency
+    salesEnabled
+    refundsEnabled
+    statusEnabled
+  }
+}
+query PlatformProviderOnboarding {
+  platformConnectionRequests {
+    id
+    organizationId
+    providerId
+    status
+    bindingId
+    version
+  }
+  platformProviderBindings {
+    id
+    organizationId
+    providerAccountId
+    verificationStatus
+    externalMerchantRef
+    externalAccountHolderRef
+    externalBalanceRef
+    salesEnabled
+    refundsEnabled
+    statusEnabled
+    version
+  }
+}
+query ProviderSecretMetadata($accountId: ID!) {
+  providerSecretMetadata(accountId: $accountId) {
+    credentialKey
+    keyVersion
+    version
+    revoked
+  }
+}
+mutation RequestProviderConnection($providerId: ID!) {
+  requestProviderConnection(providerId: $providerId)
+}
+mutation CreateProviderCatalogEntry($code: String!, $adapterKey: String!, $sandboxOnly: Boolean!) {
+  createProviderCatalogEntry(code: $code, adapterKey: $adapterKey, sandboxOnly: $sandboxOnly)
+}
+mutation CreatePlatformProviderAccount($providerId: ID!, $region: String!) {
+  createPlatformProviderAccount(providerId: $providerId, region: $region)
+}
+mutation UpdatePlatformProviderAccount($input: ProviderAccountUpdate!) {
+  updatePlatformProviderAccount(input: $input)
+}
+mutation SetPlatformProviderCapability($input: ProviderCapabilityInput!) {
+  setPlatformProviderCapability(input: $input)
+}
+mutation BindProviderConnection($requestId: ID!, $accountId: ID!) {
+  bindProviderConnection(requestId: $requestId, accountId: $accountId)
+}
+mutation ReviewProviderBinding($input: ProviderBindingReview!) {
+  reviewProviderBinding(input: $input)
+}
+mutation SetMerchantProviderCapability($input: MerchantCapabilityInput!) {
+  setMerchantProviderCapability(input: $input)
+}
+mutation RotateProviderSecret($input: ProviderSecretInput!) {
+  rotateProviderSecret(input: $input)
+}
+mutation RevokeProviderSecret($accountId: ID!, $name: String!, $expectedVersion: Int!) {
+  revokeProviderSecret(accountId: $accountId, name: $name, expectedVersion: $expectedVersion)
+}
+mutation ReencryptProviderSecrets($accountId: ID!) {
+  reencryptProviderSecrets(accountId: $accountId)
+}
+query RoutingRules($method: String!, $currency: String!) {
+  routingRules(method: $method, currency: $currency) {
+    id
+    bindingId
+    method
+    currency
+    priority
+    enabled
+    version
+  }
+}
+query PreviewRouting($method: String!, $currency: String!, $amount: String!) {
+  previewRouting(method: $method, currency: $currency, amount: $amount) {
+    ruleId
+    bindingId
+  }
+}
+mutation CreateRoutingRule($bindingId: ID!, $method: String!, $currency: String!, $priority: Int!) {
+  createRoutingRule(
+    bindingId: $bindingId
+    method: $method
+    currency: $currency
+    priority: $priority
+  )
+}
+mutation UpdateRoutingRule($id: ID!, $expectedVersion: Int!, $priority: Int!, $enabled: Boolean!) {
+  updateRoutingRule(
+    id: $id
+    expectedVersion: $expectedVersion
+    priority: $priority
+    enabled: $enabled
+  )
+}
+mutation DeleteRoutingRule($id: ID!, $expectedVersion: Int!) {
+  deleteRoutingRule(id: $id, expectedVersion: $expectedVersion)
+}

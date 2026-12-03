@@ -16,6 +16,7 @@ import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.user.auth.DatabaseUserDetailsService;
+import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -40,16 +41,28 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Real HTTP sessions and runtime app_user SQL against the standalone Compose test database. */
+/**
+ * Real HTTP sessions and runtime app_user SQL against the payment_test database in the development
+ * PostgreSQL container.
+ */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "spring.config.location=classpath:application-access-test.yaml")
 @ActiveProfiles("access-test")
 class OrganizationAccessIT {
-  private static final String DATABASE = "jdbc:postgresql://127.0.0.1:55433/payment_test";
+  @Value("${spring.flyway.url}")
+  private String DATABASE;
+
+  @Value("${spring.flyway.user}")
+  private String ownerUser;
+
+  @Value("${spring.flyway.password}")
+  private String ownerPassword;
+
   private static final String PASSWORD = "Access-test-password";
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final HttpClient HTTP =
@@ -67,6 +80,10 @@ class OrganizationAccessIT {
   @Autowired ExecutionTransactions transactions;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate runtime;
+
+  // Authorization scenarios share one loopback address and exceed the production login budget.
+  // Keep real authentication/session handling; request throttling is outside this suite's scope.
+  @MockitoBean IdentityRequestLimiter requestLimiter;
 
   private UUID alice;
   private UUID bob;
@@ -419,6 +436,82 @@ class OrganizationAccessIT {
     return authorization.resolve(org, Environment.SANDBOX, false, UUID.randomUUID().toString());
   }
 
+  @Test
+  void platformProviderApiResolvesConcreteServerEntityAndDoesNotAcceptTenantScope()
+      throws Exception {
+    operatorSession = login(operator);
+    var platform =
+        successful(gql(operatorSession, "{platformProviderAccounts{id region status}}", null));
+    assertTrue(platform.path("platformProviderAccounts").isArray());
+    assertDenied(gql(aliceSession, "{platformProviderAccounts{id}}", a));
+    assertDenied(gql(operatorSession, "{providerConnections{id}}", a));
+    assertDenied(gql(operatorSession, "{users{items{id}} platformProviderAccounts{id}}", null));
+  }
+
+  @Test
+  void tenantConnectionRequestIsScopedAndMixedPlatformMutationHasNoSideEffects() throws Exception {
+    String provider = "10000000-0000-0000-0000-000000000002";
+    String mutation = "mutation{requestProviderConnection(providerId:\"" + provider + "\")}";
+    assertDenied(gql(aliceSession, mutation, null));
+    var requested = successful(gql(aliceSession, mutation, a));
+    String id = requested.path("requestProviderConnection").asText();
+    assertFalse(id.isBlank());
+    assertEquals(
+        id,
+        successful(gql(aliceSession, "{providerConnectionRequests{id status}}", a))
+            .path("providerConnectionRequests")
+            .get(0)
+            .path("id")
+            .asText());
+    assertTrue(
+        successful(gql(bobSession, "{providerConnectionRequests{id}}", b))
+            .path("providerConnectionRequests")
+            .isEmpty());
+    String mixed =
+        "mutation{requestProviderConnection(providerId:\""
+            + provider
+            + "\") createPlatformProviderAccount(providerId:\""
+            + provider
+            + "\",region:\"LOCAL\")}";
+    assertDenied(gql(aliceSession, mixed, a));
+    assertEquals(
+        1, count("SELECT count(*) FROM provider_connection_requests WHERE organization_id=?", a));
+  }
+
+  @Test
+  void credentialMutationIsWriteOnlyAndOwnerCannotUseIt() throws Exception {
+    operatorSession = login(operator);
+    String root = "10000000-0000-0000-0000-000000000003";
+    String name = "test_" + UUID.randomUUID().toString().replace("-", "");
+    String secret = "never-echo-this-value-" + UUID.randomUUID();
+    String mutation =
+        "mutation{rotateProviderSecret(input:{accountId:\""
+            + root
+            + "\",name:\""
+            + name
+            + "\",value:\""
+            + secret
+            + "\",expectedVersion:-1})}";
+    assertDenied(gql(aliceSession, mutation, a));
+    var result = gql(operatorSession, mutation, null);
+    assertTrue(successful(result).path("rotateProviderSecret").asBoolean());
+    assertFalse(result.toString().contains(secret));
+    var metadata =
+        gql(
+            operatorSession,
+            "{providerSecretMetadata(accountId:\""
+                + root
+                + "\"){credentialKey keyVersion version revoked}}",
+            null);
+    successful(metadata);
+    assertFalse(metadata.toString().contains(secret));
+    assertDenied(
+        gql(
+            aliceSession,
+            "{providerSecretMetadata(accountId:\"" + root + "\"){credentialKey}}",
+            a));
+  }
+
   private void changeViewer(String role, String status, String version) throws Exception {
     String mutation =
         """
@@ -499,8 +592,8 @@ class OrganizationAccessIT {
         "FORBIDDEN", response.path("errors").get(0).at("/extensions/classification").asText());
   }
 
-  private static Connection owner() throws Exception {
-    return DriverManager.getConnection(DATABASE, "postgres", "");
+  private Connection owner() throws Exception {
+    return DriverManager.getConnection(DATABASE, ownerUser, ownerPassword);
   }
 
   private static void sql(Connection connection, String sql, Object... args) throws Exception {
@@ -510,13 +603,13 @@ class OrganizationAccessIT {
     }
   }
 
-  private static void ownerUpdate(String sql, Object... args) throws Exception {
+  private void ownerUpdate(String sql, Object... args) throws Exception {
     try (var connection = owner()) {
       sql(connection, sql, args);
     }
   }
 
-  private static long count(String sql, Object... args) throws Exception {
+  private long count(String sql, Object... args) throws Exception {
     try (var connection = owner();
         var statement = connection.prepareStatement(sql)) {
       for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public record ProviderRequest(
+    com.safostudio.payment.shared.security.ExecutionContext.Environment environment,
     UUID paymentId,
     UUID operationId,
     String paymentReference,
@@ -15,6 +16,7 @@ public record ProviderRequest(
     Map<String, String> metadata,
     Map<String, String> credentials) {
   public ProviderRequest {
+    if (environment == null) throw new IllegalArgumentException("Environment required");
     if (paymentId == null) {
       throw new IllegalArgumentException("paymentId is required");
     }

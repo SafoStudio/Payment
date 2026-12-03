@@ -43,6 +43,37 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
           "revokeOrganizationInvitation",
           "updateOrganizationMember",
           "transferOrganizationOwnership");
+  private static final Set<String> PROVIDER_TENANT =
+      Set.of(
+          "providerCatalog",
+          "providerConnections",
+          "providerConnectionCapabilities",
+          "providerConnectionRequests",
+          "requestProviderConnection",
+          "routingRules",
+          "createRoutingRule",
+          "updateRoutingRule",
+          "deleteRoutingRule",
+          "previewRouting");
+  private static final Set<String> PROVIDER_PLATFORM =
+      Set.of(
+          "platformProviderCatalog",
+          "createProviderCatalogEntry",
+          "platformProviderAccounts",
+          "createPlatformProviderAccount",
+          "updatePlatformProviderAccount",
+          "setPlatformProviderCapability",
+          "platformProviderCapabilities",
+          "platformConnectionRequests",
+          "bindProviderConnection",
+          "platformProviderBindings",
+          "platformMerchantProviderCapabilities",
+          "reviewProviderBinding",
+          "setMerchantProviderCapability",
+          "providerSecretMetadata",
+          "rotateProviderSecret",
+          "revokeProviderSecret",
+          "reencryptProviderSecrets");
   private static final Set<String> IDENTITY =
       Set.of("createOrganization", "acceptOrganizationInvitation", "myOrganizations", "updateMe");
   private static final Set<String> PLATFORM =
@@ -70,8 +101,7 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
       if (selected != null && !org.toString().equalsIgnoreCase(selected))
         throw new IllegalArgumentException();
       environment = env == null ? Environment.SANDBOX : Environment.valueOf(env);
-      if (environment != Environment.SANDBOX || env != null && org == null)
-        throw new IllegalArgumentException();
+      if (environment != Environment.SANDBOX && org != null) throw new IllegalArgumentException();
     } catch (IllegalArgumentException invalid) {
       return Mono.error(
           new ResponseStatusException(
@@ -83,16 +113,22 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     } catch (InvalidSyntaxException invalid) {
       return chain.next(request);
     }
-    boolean tenant = fields.stream().anyMatch(TENANT::contains);
+    boolean tenant =
+        fields.stream().anyMatch(f -> TENANT.contains(f) || PROVIDER_TENANT.contains(f));
     boolean identity = fields.stream().anyMatch(IDENTITY::contains);
     boolean platform = fields.stream().anyMatch(PLATFORM::contains);
+    boolean providerPlatform = fields.stream().anyMatch(PROVIDER_PLATFORM::contains);
+    platform = platform || providerPlatform;
     if (tenant && org == null
         || org != null && (identity || platform)
         || tenant && (identity || platform)
-        || platform && identity) return denied(request);
+        || platform && identity
+        || providerPlatform && fields.stream().anyMatch(PLATFORM::contains)) return denied(request);
     try {
       ExecutionContext context =
-          authorization.resolve(org, environment, platform, UUID.randomUUID().toString());
+          providerPlatform
+              ? authorization.resolvePlatformData(environment, UUID.randomUUID().toString())
+              : authorization.resolve(org, environment, platform, UUID.randomUUID().toString());
       request.configureExecutionInput(
           (input, builder) ->
               builder

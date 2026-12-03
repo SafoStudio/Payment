@@ -36,7 +36,7 @@ const tasks = {
   ],
   'test:tenancy': [
     backend(
-      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT',
+      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,CryptoServiceTest,MockProviderAdapterTest',
       'clean',
       'test',
     ),
@@ -57,9 +57,10 @@ const descriptions = {
   'fmt:check': 'Check formatting without changing source files',
   build: 'Build both apps; includes format/lint checks, skips backend tests',
   check: 'Check project formatting, lint and build both apps; no DB or tests',
-  'test:access': 'Run context and organization access tests (requires standalone test PostgreSQL)',
+  'test:access':
+    'Run context and organization access tests (requires payment_test in local PostgreSQL)',
   'test:tenancy':
-    'Run authorization, schema, repository and worker isolation tests (standalone test PostgreSQL)',
+    'Run authorization, schema, repository and worker isolation tests (payment_test in local PostgreSQL)',
 };
 
 function run(task) {

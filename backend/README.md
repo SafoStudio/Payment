@@ -50,4 +50,4 @@ npm run check
 npm run test:tenancy
 ```
 
-The tests use only `127.0.0.1:55433/payment_test` and `application-access-test.yaml`. Their owner connections provision fixtures; application requests and repository SQL use `app_user`. Queue tests use `app_worker`. Clean builds remove obsolete classes from the replaced financial model. GraphQL codegen runs as part of the frontend build; generated files are not edited by hand.
+The tests use only `payment_test` in the main PostgreSQL container (port from `POSTGRES_PORT`, default 5432) and `application-access-test.yaml`, which imports credentials from the root `.env`. Their owner connections provision fixtures; application requests and repository SQL use `app_user`. Queue tests use `app_worker`. Clean builds remove obsolete classes from the replaced financial model. GraphQL codegen runs as part of the frontend build; generated files are not edited by hand.

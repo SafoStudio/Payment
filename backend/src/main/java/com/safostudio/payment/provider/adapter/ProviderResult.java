@@ -32,4 +32,9 @@ public record ProviderResult(
   public boolean isApproved() {
     return status == Status.APPROVED;
   }
+
+  @Override
+  public String toString() {
+    return "ProviderResult[status=" + status + ", details=REDACTED]";
+  }
 }

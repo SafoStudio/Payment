@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,31 @@ public class OrganizationAuthorization {
   private final OrganizationRepository repository;
   private final MemberIdentityDirectory identities;
   private final ExecutionTransactions transactions;
+
+  @Value("${payment.platform.entity-id:10000000-0000-0000-0000-000000000001}")
+  private UUID platformEntityId;
+
+  /** Server-owned entity selection; a client header is never an entity grant. */
+  public ExecutionContext resolvePlatformData(Environment environment, String requestId) {
+    var c = resolve(null, environment, true, requestId);
+    return new ExecutionContext(
+        c.scope(),
+        c.actor(),
+        c.actorId(),
+        c.actorEmail(),
+        c.authenticationVersion(),
+        null,
+        platformEntityId,
+        environment,
+        c.permissions(),
+        c.authorizationVersion(),
+        c.correlationId(),
+        c.causationId(),
+        null,
+        null,
+        null,
+        c.authenticatedAt());
+  }
 
   public ExecutionContext resolve(
       UUID org, Environment environment, boolean platform, String requestId) {

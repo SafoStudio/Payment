@@ -36,9 +36,17 @@ public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter
           .build();
     }
     if (ex instanceof org.springframework.validation.BindException
-        || ex instanceof jakarta.validation.ConstraintViolationException) {
+        || ex instanceof jakarta.validation.ConstraintViolationException
+        || ex instanceof IllegalArgumentException) {
       return GraphqlErrorBuilder.newError(env)
           .message("Invalid request fields")
+          .errorType(ErrorType.BAD_REQUEST)
+          .extensions(Map.of("code", "VALIDATION_ERROR"))
+          .build();
+    }
+    if (ex instanceof org.springframework.dao.DataAccessException) {
+      return GraphqlErrorBuilder.newError(env)
+          .message("Resource unavailable or version changed")
           .errorType(ErrorType.BAD_REQUEST)
           .extensions(Map.of("code", "VALIDATION_ERROR"))
           .build();
