@@ -5,7 +5,7 @@ export function formatAmount(amount: string, currency: string, locale?: string):
   try {
     const fraction = (match[3] ?? '').replace(/0+$/, '');
     const standard = new Intl.NumberFormat(locale, { style: 'currency', currency });
-    const digits = Math.max(standard.resolvedOptions().minimumFractionDigits, fraction.length);
+    const digits = Math.max(standard.resolvedOptions().minimumFractionDigits ?? 0, fraction.length);
     const formatter = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,

@@ -24,14 +24,10 @@ public class JournalPostingService {
     return post(() -> repository.capture(evidenceEvent));
   }
 
-  public UUID funding(UUID evidenceEvent, Money providerFee, Money platformFee) {
-    if (evidenceEvent == null
-        || providerFee == null
-        || platformFee == null
-        || !providerFee.currency().equals(platformFee.currency()))
-      throw BusinessException.validationError(
-          "Funding evidence and matching fee currencies required");
-    return post(() -> repository.funding(evidenceEvent, providerFee, platformFee));
+  public UUID funding(UUID evidenceEvent, Money providerFee) {
+    if (evidenceEvent == null || providerFee == null)
+      throw BusinessException.validationError("Funding evidence and provider fee required");
+    return post(() -> repository.funding(evidenceEvent, providerFee));
   }
 
   private <T> T post(Supplier<T> action) {

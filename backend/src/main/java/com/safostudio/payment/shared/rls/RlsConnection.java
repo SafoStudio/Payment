@@ -54,7 +54,8 @@ final class RlsConnection implements Connection {
                 + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true), "
                 + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
                 + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
-                + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true)")) {
+                + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true), "
+                + "set_config('app.authenticated_at', ?, true)")) {
       ps.setString(
           1,
           context == null || context.actor() != ExecutionContext.Actor.USER
@@ -86,6 +87,11 @@ final class RlsConnection implements Connection {
           context == null || context.serviceGrantId() == null
               ? ""
               : context.serviceGrantId().toString());
+      ps.setString(
+          14,
+          context == null || context.authenticatedAt() == null
+              ? ""
+              : context.authenticatedAt().toString());
       ps.execute();
     }
     cachedContext = context;

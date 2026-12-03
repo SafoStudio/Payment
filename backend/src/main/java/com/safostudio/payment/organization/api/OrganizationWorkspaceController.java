@@ -33,6 +33,20 @@ public class OrganizationWorkspaceController {
   }
 
   @QueryMapping
+  public List<TenantAccountQuery.Balance> organizationBalances(
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, accounts::balanceView);
+  }
+
+  @QueryMapping
+  public TenantAccountQuery.Statement organizationStatement(
+      @Argument String currency,
+      @Argument String after,
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> accounts.statement(currency, after));
+  }
+
+  @QueryMapping
   public List<TenantFeeQuery.Agreement> organizationFeeAgreements(
       @Argument String currency, @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> fees.agreements(currency));

@@ -12,11 +12,15 @@ import { OrganizationContext } from '@core/organization/organization-context';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import {
   OrganizationAccountsDocument,
+  OrganizationBalancesDocument,
+  OrganizationStatementDocument,
   OrganizationFeeAgreementsDocument,
   OrganizationAuditDocument,
   OrganizationNotificationsDocument,
   MarkOrganizationNotificationReadDocument,
   type OrganizationAccountsQuery,
+  type OrganizationBalancesQuery,
+  type OrganizationStatementQuery,
   type OrganizationFeeAgreementsQuery,
   type OrganizationAuditQuery,
   type OrganizationNotificationsQuery,
@@ -42,6 +46,10 @@ export class OrganizationRecordsPage {
   protected readonly kind = this.route.snapshot.data['kind'] as
     'accounts' | 'fees' | 'audit' | 'notifications';
   protected readonly accounts = signal<OrganizationAccountsQuery['organizationAccounts']>([]);
+  protected readonly balances = signal<OrganizationBalancesQuery['organizationBalances']>([]);
+  protected readonly statement = signal<
+    OrganizationStatementQuery['organizationStatement']['items']
+  >([]);
   protected readonly fees = signal<OrganizationFeeAgreementsQuery['organizationFeeAgreements']>([]);
   protected readonly audit = signal<Audit['items']>([]);
   protected readonly notifications = signal<Notifications['items']>([]);
@@ -64,6 +72,8 @@ export class OrganizationRecordsPage {
   }
   private reset(): void {
     this.accounts.set([]);
+    this.balances.set([]);
+    this.statement.set([]);
     this.fees.set([]);
     this.audit.set([]);
     this.notifications.set([]);
@@ -83,8 +93,21 @@ export class OrganizationRecordsPage {
     try {
       switch (this.kind) {
         case 'accounts': {
-          const data = await this.api.query(OrganizationAccountsDocument, {}, scope);
-          if (this.current(scope, generation)) this.accounts.set(data.organizationAccounts);
+          const [metadata, balances, { organizationStatement: page }] = await Promise.all([
+            more ? Promise.resolve(null) : this.api.query(OrganizationAccountsDocument, {}, scope),
+            more ? Promise.resolve(null) : this.api.query(OrganizationBalancesDocument, {}, scope),
+            this.api.query(
+              OrganizationStatementDocument,
+              { currency: this.currency, after },
+              scope,
+            ),
+          ]);
+          if (!this.current(scope, generation)) return;
+          if (metadata) this.accounts.set(metadata.organizationAccounts);
+          if (balances) this.balances.set(balances.organizationBalances);
+          this.statement.update((rows) => (more ? [...rows, ...page.items] : page.items));
+          this.cursor = page.nextCursor ?? null;
+          this.hasMore.set(page.hasMore);
           break;
         }
         case 'fees': {

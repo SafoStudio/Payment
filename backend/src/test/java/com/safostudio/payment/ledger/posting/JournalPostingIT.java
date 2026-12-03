@@ -1,11 +1,16 @@
 package com.safostudio.payment.ledger.posting;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.safostudio.payment.fee.domain.FeeCalculator;
+import com.safostudio.payment.fee.repository.FeeRepository;
 import com.safostudio.payment.ledger.account.service.TenantAccountQuery;
 import com.safostudio.payment.ledger.posting.domain.PostingPlan;
 import com.safostudio.payment.ledger.posting.domain.PostingTemplates;
@@ -24,6 +29,7 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,9 +73,11 @@ class JournalPostingIT {
   @Autowired TenantAccountQuery accounts;
   @Autowired ExecutionTransactions transactions;
   @Autowired JdbcTemplate runtime;
+  @Autowired FeeRepository fees;
 
   private UUID entity, book, root, a, b, alice, bob, bindingA, bindingB, paymentA, paymentB;
   private UUID service, grant, captureA, fundingA, captureB, fundingB;
+  private UUID agreementA, agreementB;
   private ExecutionContext executor, tenantA, tenantB;
 
   @BeforeEach
@@ -163,6 +171,8 @@ class JournalPostingIT {
     fundingA = evidence(a, paymentA, "FUNDING", 2);
     captureB = evidence(b, paymentB, "CAPTURE", 1);
     fundingB = evidence(b, paymentB, "FUNDING", 2);
+    agreementA = agreement(a, null, "USD", "SANDBOX", 100, "1", "0", null, null);
+    agreementB = agreement(b, null, "USD", "SANDBOX", 100, "1", "0", null, null);
   }
 
   @AfterEach
@@ -173,8 +183,7 @@ class JournalPostingIT {
   @Test
   void captureAndFundingPersistBalancedCanonicalBooksWithTemplateParity() {
     var capture = ExecutionContexts.call(executor, () -> postings.capture(captureA));
-    var funding =
-        ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"), usd("1")));
+    var funding = ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
     var balances =
         ExecutionContexts.call(executor, () -> transactions.read(executor, journals::balances));
     amount("97", balance(balances, "PSP_AVAILABLE"));
@@ -217,12 +226,9 @@ class JournalPostingIT {
     var duplicateEvidence = evidence(a, paymentA, "CAPTURE", 3);
     assertEquals(
         original, ExecutionContexts.call(executor, () -> postings.capture(duplicateEvidence)));
-    var funded =
-        ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"), usd("1")));
+    var funded = ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
     assertEquals(
-        funded,
-        ExecutionContexts.call(
-            executor, () -> postings.funding(fundingA, usd("3.00"), usd("1.00"))));
+        funded, ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3.00"))));
     assertEquals(2L, count("ledger_journals"));
     assertEquals(7L, count("ledger_entries"));
   }
@@ -230,11 +236,10 @@ class JournalPostingIT {
   @Test
   void conflictingFundingCannotChangePreviouslyPostedFeesOrBalances() {
     ExecutionContexts.call(executor, () -> postings.capture(captureA));
-    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"), usd("1")));
+    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
     sqlState(
         "23505",
-        () ->
-            ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("4"), usd("1"))));
+        () -> ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("4"))));
     assertEquals(2L, count("ledger_journals"));
     var rows = ExecutionContexts.call(tenantA, accounts::balances);
     amount(
@@ -283,16 +288,13 @@ class JournalPostingIT {
     sqlState("23514", () -> ExecutionContexts.call(executor, () -> postings.capture(fundingA)));
     sqlState(
         "23514",
-        () ->
-            ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"), usd("1"))));
+        () -> ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"))));
     ExecutionContexts.call(executor, () -> postings.capture(captureA));
     sqlState(
         "23514",
         () ->
             ExecutionContexts.call(
-                executor,
-                () ->
-                    postings.funding(fundingA, Money.parse("3", "EUR"), Money.parse("1", "EUR"))));
+                executor, () -> postings.funding(fundingA, Money.parse("3", "EUR"))));
     sqlState(
         "23514",
         () ->
@@ -300,7 +302,7 @@ class JournalPostingIT {
                 executor,
                 () ->
                     runtime.queryForObject(
-                        "SELECT ledger_post_funding(?,'USD',0.001,1)", UUID.class, fundingA)));
+                        "SELECT ledger_post_funding(?,'USD',0.001)", UUID.class, fundingA)));
     sqlState(
         "23514",
         () ->
@@ -308,7 +310,7 @@ class JournalPostingIT {
                 executor,
                 () ->
                     runtime.queryForObject(
-                        "SELECT ledger_post_funding(?,'USD',99,2)", UUID.class, fundingA)));
+                        "SELECT ledger_post_funding(?,'USD',100)", UUID.class, fundingA)));
     sqlState(
         "23514",
         () ->
@@ -316,7 +318,7 @@ class JournalPostingIT {
                 executor,
                 () ->
                     runtime.queryForObject(
-                        "SELECT ledger_post_funding(?,'USD','NaN'::numeric,1)",
+                        "SELECT ledger_post_funding(?,'USD','NaN'::numeric)",
                         UUID.class,
                         fundingA)));
     assertEquals(1L, count("ledger_journals"));
@@ -458,8 +460,8 @@ class JournalPostingIT {
   void sharedProviderAssetsNeverAppearInAnotherOrganizationsRebuiltProjection() {
     ExecutionContexts.call(executor, () -> postings.capture(captureA));
     ExecutionContexts.call(executor, () -> postings.capture(captureB));
-    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"), usd("1")));
-    ExecutionContexts.call(executor, () -> postings.funding(fundingB, usd("4"), usd("1")));
+    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    ExecutionContexts.call(executor, () -> postings.funding(fundingB, usd("4")));
     var ownA = ExecutionContexts.call(tenantA, accounts::balances);
     var ownB = ExecutionContexts.call(tenantB, accounts::balances);
     assertTrue(ownA.stream().allMatch(r -> r.kind().startsWith("MERCHANT_")));
@@ -538,13 +540,256 @@ class JournalPostingIT {
             "UPDATE provider_accounts SET status='DISABLED',sales_enabled=false WHERE id=?", root);
     ownerJdbc()
         .update("UPDATE organizations SET status='SUSPENDED',version=version+1 WHERE id=?", a);
-    assertNotNull(
-        ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"), usd("1"))));
+    assertNotNull(ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"))));
     assertEquals(2L, count("ledger_journals"));
   }
 
   @Test
   void concurrentConnectionsCommitOnlyOnePermanentBusinessEffect() throws Exception {
+    parallel("SELECT ledger_post_capture(?)", captureA);
+    assertEquals(1L, count("ledger_journals"));
+    assertEquals(2L, count("ledger_entries"));
+  }
+
+  @Test
+  void concurrentFundingStoresOneJournalOneFeeAndOneSnapshot() throws Exception {
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    parallel("SELECT ledger_post_funding(?,'USD',3)", fundingA);
+    assertEquals(2L, count("ledger_journals"));
+    assertEquals(1L, feeCount());
+    assertEquals(
+        1L,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT count(*) FROM funding_fee_applications WHERE payment_id=?",
+                Long.class,
+                paymentA));
+  }
+
+  @Test
+  void missingAgreementDoesNotFallBackToAnotherOrganizationEnvironmentOrCurrency() {
+    ownerJdbc().update("UPDATE fee_agreements SET enabled=false WHERE id=?", agreementA);
+    agreement(a, null, "EUR", "SANDBOX", 0, "0", "0", null, null);
+    agreement(a, null, "USD", "LIVE", 0, "0", "0", null, null);
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    sqlState(
+        "23514",
+        () -> ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"))));
+    assertEquals(1L, count("ledger_journals"));
+    assertEquals(0L, feeCount());
+  }
+
+  @Test
+  void priorityThenBindingSpecificitySelectTheAgreementAndRetainItsSnapshot() throws Exception {
+    var generic = agreement(a, null, "USD", "SANDBOX", 10, "2", "0", null, null);
+    var specific = agreement(a, bindingA, "USD", "SANDBOX", 10, "0.0050", "0.005000", null, null);
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    var journal = ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    var snapshot = snapshot();
+    var expected =
+        FeeCalculator.quote(
+            usd("100"),
+            new FeeCalculator.Terms(
+                specific, 0, "USD", new BigDecimal("0.0050"), new BigDecimal("0.005000")));
+    assertEquals(specific.toString(), snapshot.path("agreementId").asText());
+    assertEquals("0.01", snapshot.path("fee").asText());
+    assertEquals(expected.fee().decimal(), snapshot.path("fee").asText());
+    assertEquals("0.0050", snapshot.path("fixed").asText());
+    assertEquals("0.005000", snapshot.path("percentage").asText());
+    assertEquals("HALF_UP", snapshot.path("rounding").asText());
+    assertEquals(bindingA.toString(), snapshot.path("merchantProviderAccountId").asText());
+    var own = transactions.read(tenantA, () -> fees.forPayment(paymentA));
+    assertEquals(1, own.size());
+    assertEquals(journal, own.getFirst().journalId());
+    assertEquals(specific, own.getFirst().agreementId());
+    assertTrue(transactions.read(tenantB, () -> fees.forPayment(paymentA)).isEmpty());
+    assertTrue(!generic.equals(own.getFirst().agreementId()));
+  }
+
+  @Test
+  void equalWinningRankIsRejectedInsteadOfSelectingAnArbitraryUuid() {
+    agreement(a, null, "USD", "SANDBOX", 100, "2", "0", null, null);
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    sqlState(
+        "23514",
+        () -> ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"))));
+    assertEquals(0L, feeCount());
+    assertEquals(1L, count("ledger_journals"));
+  }
+
+  @Test
+  void anotherBindingAgreementCannotOverrideThisPaymentsTerms() throws Exception {
+    var otherBinding = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            "INSERT INTO merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id) VALUES(?,?,'SANDBOX',?,?)",
+            otherBinding,
+            a,
+            entity,
+            root);
+    ownerJdbc().update("UPDATE fee_agreements SET enabled=false WHERE id=?", agreementA);
+    agreement(a, otherBinding, "USD", "SANDBOX", 0, "9", "0", null, null);
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    sqlState(
+        "23514",
+        () -> ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"))));
+    var own = agreement(a, null, "USD", "SANDBOX", 10, "2", "0", null, null);
+    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    assertEquals(own.toString(), snapshot().path("agreementId").asText());
+  }
+
+  @Test
+  void effectiveWindowUsesPaymentCreationRatherThanArrivalTime() throws Exception {
+    var created =
+        ownerJdbc()
+            .queryForObject("SELECT created_at FROM payments WHERE id=?", Timestamp.class, paymentA)
+            .toInstant();
+    agreement(a, null, "USD", "SANDBOX", 0, "9", "0", created.plusSeconds(1), null);
+    agreement(a, null, "USD", "SANDBOX", 0, "8", "0", created.minusSeconds(3600), created);
+    agreement(
+        a, null, "USD", "SANDBOX", 5, "2", "0", created.minusSeconds(3600), created.plusSeconds(1));
+    var historical =
+        agreement(
+            a,
+            null,
+            "USD",
+            "SANDBOX",
+            5,
+            "2.50",
+            "0",
+            created.minusSeconds(60),
+            created.plusSeconds(1));
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    assertEquals(historical.toString(), snapshot().path("agreementId").asText());
+    amount("2.50", snapshot().path("fee").asText());
+  }
+
+  @Test
+  void repeatedFundingUsesOriginalAppliedTermsAfterRetirementAndNewPricing() throws Exception {
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    var journal = ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    var saved = snapshot();
+    ownerJdbc().update("UPDATE fee_agreements SET enabled=false WHERE id=?", agreementA);
+    agreement(a, null, "USD", "SANDBOX", 0, "9", "0", null, null);
+    assertEquals(
+        journal, ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3"))));
+    assertEquals(saved, snapshot());
+    assertEquals(1L, feeCount());
+    sqlState(
+        "23505",
+        () -> ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("4"))));
+  }
+
+  @Test
+  void explicitZeroTermsCreateARecordedZeroFeeWithoutFakeMissingAgreementSuccess()
+      throws Exception {
+    var zero = agreement(a, null, "USD", "SANDBOX", 0, "0", "0", null, null);
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    assertEquals(zero.toString(), snapshot().path("agreementId").asText());
+    amount("0", snapshot().path("fee").asText());
+    assertEquals(1L, feeCount());
+    amount(
+        "97",
+        ExecutionContexts.call(tenantA, accounts::balances).stream()
+            .filter(r -> r.kind().equals("MERCHANT_AVAILABLE"))
+            .findFirst()
+            .orElseThrow()
+            .amount());
+  }
+
+  @Test
+  void feeTermsApplicationsAndAppliedSnapshotsAreImmutable() {
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    var journal = ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    sqlState(
+        "23514",
+        () ->
+            ownerJdbc().update("UPDATE fee_agreements SET fixed_amount=2 WHERE id=?", agreementA));
+    sqlState(
+        "23514",
+        () ->
+            ownerJdbc()
+                .update(
+                    "UPDATE payments SET created_at=created_at+interval '1 day' WHERE id=?",
+                    paymentA));
+    sqlState(
+        "23514",
+        () ->
+            ownerJdbc().update("UPDATE fees SET rule_snapshot='{}' WHERE payment_id=?", paymentA));
+    sqlState(
+        "23514",
+        () ->
+            ownerJdbc().update("DELETE FROM funding_fee_applications WHERE journal_id=?", journal));
+    sqlState(
+        "42501",
+        () ->
+            transactions.write(
+                tenantA,
+                () ->
+                    runtime.update(
+                        "UPDATE fee_agreements SET enabled=false WHERE id=?", agreementA)));
+    assertNull(
+        ownerJdbc()
+            .queryForObject(
+                "SELECT to_regprocedure('ledger_post_funding(uuid,text,numeric,numeric)')::text",
+                String.class));
+  }
+
+  @Test
+  void balancedFundingWithoutAnAppliedFeeIsRejectedAtCommit() throws Exception {
+    var captured = ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    try (var c = owner()) {
+      c.setAutoCommit(false);
+      var journal = UUID.randomUUID();
+      rawJournal(c, journal, "FUNDING");
+      sql(
+          c,
+          "INSERT INTO ledger_entries SELECT ?,line_no,platform_entity_id,environment,currency,book_id,account_id,organization_id,side,amount FROM ledger_entries WHERE journal_id=?",
+          journal,
+          captured);
+      var error = assertThrows(SQLException.class, c::commit);
+      assertEquals("23514", error.getSQLState());
+      assertTrue(error.getMessage().contains("snapshot missing"));
+      c.rollback();
+    }
+    assertEquals(1L, count("ledger_journals"));
+    assertEquals(0L, feeCount());
+  }
+
+  @Test
+  void fundingRollbackDoesNotLeaveFeeSnapshotOrAdditionalLedgerEffects() {
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            transactions.write(
+                executor,
+                () -> {
+                  postings.funding(fundingA, usd("3"));
+                  throw new IllegalStateException("Rollback after fee application");
+                }));
+    assertEquals(1L, count("ledger_journals"));
+    assertEquals(2L, count("ledger_entries"));
+    assertEquals(0L, feeCount());
+    assertEquals(
+        0L,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT count(*) FROM funding_fee_applications WHERE payment_id=?",
+                Long.class,
+                paymentA));
+    assertEquals(
+        1L,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT count(*) FROM outbox_events WHERE platform_entity_id=? AND event_type='JOURNAL_POSTED'",
+                Long.class,
+                entity));
+  }
+
+  private void parallel(String query, UUID evidenceEvent) throws Exception {
     var dataSource =
         new RlsDataSource(new DriverManagerDataSource(database, "app_user", runtimePassword));
     var start = new CountDownLatch(1);
@@ -560,9 +805,8 @@ class JournalPostingIT {
                       () -> {
                         try (var c = dataSource.getConnection()) {
                           c.setAutoCommit(false);
-                          try (var statement =
-                              c.prepareStatement("SELECT ledger_post_capture(?)")) {
-                            statement.setObject(1, captureA);
+                          try (var statement = c.prepareStatement(query)) {
+                            statement.setObject(1, evidenceEvent);
                             try (var rows = statement.executeQuery()) {
                               assertTrue(rows.next());
                               var id = rows.getObject(1, UUID.class);
@@ -581,8 +825,112 @@ class JournalPostingIT {
         else assertEquals(expected, id);
       }
     }
-    assertEquals(1L, count("ledger_journals"));
-    assertEquals(2L, count("ledger_entries"));
+  }
+
+  @Test
+  void statementPaginationKeepsEveryLineWhenAPageSplitsOneJournalAndRejectsForeignCursors()
+      throws Exception {
+    ExecutionContexts.call(executor, () -> postings.capture(captureA));
+    ExecutionContexts.call(executor, () -> postings.funding(fundingA, usd("3")));
+    for (int i = 0; i < 17; i++) {
+      var payment = UUID.randomUUID();
+      ownerJdbc()
+          .update(
+              "INSERT INTO payments(id,organization_id,environment,merchant_provider_account_id,platform_entity_id,provider_account_id,amount,currency) VALUES(?,?,'SANDBOX',?,?,?,100,'USD')",
+              payment,
+              a,
+              bindingA,
+              entity,
+              root);
+      var capture = evidence(a, payment, "CAPTURE", 1);
+      var funding = evidence(a, payment, "FUNDING", 2);
+      ExecutionContexts.call(executor, () -> postings.capture(capture));
+      ExecutionContexts.call(executor, () -> postings.funding(funding, usd("3")));
+    }
+    var last = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            "INSERT INTO payments(id,organization_id,environment,merchant_provider_account_id,platform_entity_id,provider_account_id,amount,currency) VALUES(?,?,'SANDBOX',?,?,?,100,'USD')",
+            last,
+            a,
+            bindingA,
+            entity,
+            root);
+    var capture = evidence(a, last, "CAPTURE", 1);
+    ExecutionContexts.call(executor, () -> postings.capture(capture));
+    var first = ExecutionContexts.call(tenantA, () -> accounts.statement("USD", null));
+    assertEquals(50, first.items().size());
+    assertTrue(first.hasMore());
+    var next = ExecutionContexts.call(tenantA, () -> accounts.statement("USD", first.nextCursor()));
+    assertEquals(5, next.items().size());
+    assertFalse(next.hasMore());
+    assertEquals(first.items().getLast().journalId(), next.items().getFirst().journalId());
+    var ids = new java.util.HashSet<String>();
+    first.items().forEach(r -> assertTrue(ids.add(r.id())));
+    next.items().forEach(r -> assertTrue(ids.add(r.id())));
+    assertEquals(55, ids.size());
+    assertTrue(first.items().stream().allMatch(r -> r.kind().startsWith("MERCHANT_")));
+    assertThrows(
+        com.safostudio.payment.shared.exception.BusinessException.class,
+        () -> ExecutionContexts.call(tenantB, () -> accounts.statement("USD", first.nextCursor())));
+    assertThrows(
+        com.safostudio.payment.shared.exception.BusinessException.class,
+        () -> ExecutionContexts.call(tenantA, () -> accounts.statement("EUR", first.nextCursor())));
+    assertThrows(
+        com.safostudio.payment.shared.exception.BusinessException.class,
+        () -> ExecutionContexts.call(tenantA, () -> accounts.statement("USD", "invalid")));
+  }
+
+  private UUID agreement(
+      UUID org,
+      UUID binding,
+      String currency,
+      String environment,
+      int priority,
+      String fixed,
+      String percentage,
+      Instant from,
+      Instant until) {
+    var policy = UUID.randomUUID();
+    var id = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            "INSERT INTO pricing_policies(id,platform_entity_id,environment,code) VALUES(?,?,?,?)",
+            policy,
+            entity,
+            environment,
+            policy.toString());
+    ownerJdbc()
+        .update(
+            "INSERT INTO fee_agreements(id,organization_id,environment,platform_entity_id,pricing_policy_id,currency,fixed_amount,percentage,merchant_provider_account_id,priority,effective_from,effective_until) VALUES(?,?,?,?,?,?,?,?,?,?,COALESCE(?::timestamptz,'-infinity'::timestamptz),?::timestamptz)",
+            id,
+            org,
+            environment,
+            entity,
+            policy,
+            currency,
+            new BigDecimal(fixed),
+            new BigDecimal(percentage),
+            binding,
+            priority,
+            from == null ? null : from.toString(),
+            until == null ? null : until.toString());
+    return id;
+  }
+
+  private JsonNode snapshot() throws Exception {
+    return new ObjectMapper()
+        .readTree(
+            ownerJdbc()
+                .queryForObject(
+                    "SELECT rule_snapshot::text FROM fees WHERE payment_id=?",
+                    String.class,
+                    paymentA));
+  }
+
+  private long feeCount() {
+    return ownerJdbc()
+        .queryForObject("SELECT count(*) FROM fees WHERE platform_entity_id=?", Long.class, entity);
   }
 
   private void assertPlan(UUID journal, PostingPlan plan) {
@@ -615,6 +963,10 @@ class JournalPostingIT {
   }
 
   private void rawJournal(Connection c, UUID journal) throws SQLException {
+    rawJournal(c, journal, "CAPTURE");
+  }
+
+  private void rawJournal(Connection c, UUID journal, String effect) throws SQLException {
     sql(
         c,
         "INSERT INTO ledger_journals(id,platform_entity_id,environment,currency,book_id,organization_id,payment_id,merchant_provider_account_id,provider_account_id,effect,business_reference,fingerprint,evidence_event_id,gross,provider_fee,platform_fee,actor_id,service_grant_id,correlation_id) VALUES(?,?,'SANDBOX','USD',?,?,?,?,?,?,?,repeat('0',64),?,?,0,0,?,?,'raw-fixture')",
@@ -625,9 +977,9 @@ class JournalPostingIT {
         paymentA,
         bindingA,
         root,
-        "CAPTURE",
+        effect,
         "fixture:" + journal,
-        captureA,
+        effect.equals("CAPTURE") ? captureA : fundingA,
         new BigDecimal("100"),
         service,
         grant);

@@ -3,7 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrganizationApi } from '@core/graphql/organization-api';
-import type { OrganizationAuditQuery } from '@core/graphql/graphql';
+import {
+  OrganizationAccountsDocument,
+  OrganizationBalancesDocument,
+  OrganizationStatementDocument,
+  type OrganizationAuditQuery,
+  type OrganizationStatementQuery,
+} from '@core/graphql/graphql';
 import type { OrganizationScope } from '@core/graphql/request-lifetime';
 import { OrganizationContext } from '@core/organization/organization-context';
 import { OrganizationRecordsPage } from './organization-records.page';
@@ -21,6 +27,8 @@ class RecordsHarness extends OrganizationRecordsPage {
   state() {
     return {
       audit: this.audit(),
+      balances: this.balances(),
+      statement: this.statement(),
       hasMore: this.hasMore(),
       currency: this.currency,
       error: this.error(),
@@ -55,7 +63,7 @@ function page(id: string, nextCursor: string | null): AuditPage {
 describe('Organization records scope lifecycle', () => {
   const scope = signal<OrganizationScope | null>(null);
   const query = vi.fn();
-  let kind: 'audit' | 'fees';
+  let kind: 'audit' | 'fees' | 'accounts';
   beforeEach(() => {
     TestBed.resetTestingModule();
     scope.set(partition('A'));
@@ -128,5 +136,47 @@ describe('Organization records scope lifecycle', () => {
     expect(records.state().currency).toBe('USD');
     expect(query).toHaveBeenLastCalledWith(expect.anything(), { currency: 'USD' }, b);
     await vi.waitFor(() => expect(records.state().busy).toBe(false));
+  });
+
+  it('never restores A balances or statement cursor after B has loaded', async () => {
+    kind = 'accounts';
+    let complete!: (value: OrganizationStatementQuery) => void;
+    query.mockImplementation((document, _variables, candidate: OrganizationScope) => {
+      if (document === OrganizationAccountsDocument)
+        return Promise.resolve({ organizationAccounts: [] });
+      if (document === OrganizationBalancesDocument)
+        return Promise.resolve({
+          organizationBalances: [
+            {
+              id: candidate.organizationId + '-account',
+              currency: 'USD',
+              kind: 'MERCHANT_AVAILABLE',
+              amount: '999999999999999.99',
+              postingCount: '1',
+              lastPostedAt: null,
+              asOf: '2026-12-03T00:00:00Z',
+            },
+          ],
+        });
+      if (document === OrganizationStatementDocument) {
+        if (candidate.organizationId === 'A')
+          return new Promise<OrganizationStatementQuery>((resolve) => (complete = resolve));
+        return Promise.resolve({
+          organizationStatement: { items: [], hasMore: false, nextCursor: null },
+        });
+      }
+      return Promise.reject(new Error('Unexpected request'));
+    });
+    const records = TestBed.runInInjectionContext(() => new RecordsHarness());
+    TestBed.tick();
+    scope.set(partition('B'));
+    TestBed.tick();
+    await vi.waitFor(() => expect(records.state().balances[0]?.id).toBe('B-account'));
+    complete({ organizationStatement: { items: [], hasMore: true, nextCursor: 'cursor-A' } });
+    await vi.waitFor(() => expect(records.state().busy).toBe(false));
+    expect(records.state().balances[0]?.id).toBe('B-account');
+    expect(records.state().balances[0]?.amount).toBe('999999999999999.99');
+    expect(records.state().statement).toEqual([]);
+    expect(records.state().hasMore).toBe(false);
   });
 });

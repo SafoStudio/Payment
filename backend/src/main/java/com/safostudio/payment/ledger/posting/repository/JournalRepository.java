@@ -1,6 +1,5 @@
 package com.safostudio.payment.ledger.posting.repository;
 
-import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.DataScope;
 import java.time.Instant;
@@ -34,19 +33,14 @@ public class JournalRepository {
     return jdbc.queryForObject("SELECT ledger_post_capture(?)", UUID.class, evidenceEvent);
   }
 
-  public UUID funding(UUID evidenceEvent, Money providerFee, Money platformFee) {
+  public UUID funding(UUID evidenceEvent, Money providerFee) {
     DataScope.platform();
-    if (providerFee == null
-        || platformFee == null
-        || !providerFee.currency().equals(platformFee.currency()))
-      throw BusinessException.validationError("Funding fee currencies must match");
     return jdbc.queryForObject(
-        "SELECT ledger_post_funding(?,?,?,?)",
+        "SELECT ledger_post_funding(?,?,?)",
         UUID.class,
         evidenceEvent,
         providerFee.currency(),
-        providerFee.amount(),
-        platformFee.amount());
+        providerFee.amount());
   }
 
   public List<Balance> balances() {

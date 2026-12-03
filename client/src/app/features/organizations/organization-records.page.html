@@ -29,6 +29,19 @@
   }
   @switch (kind) {
     @case ('accounts') {
+      <h3>Ledger balances</h3>
+      @for (balance of balances(); track balance.id) {
+        <article class="ui-panel">
+          <h4>{{ balance.kind }} · {{ balance.currency }}</h4>
+          <p>{{ formatAmount(balance.amount, balance.currency) }}</p>
+          <p>{{ balance.postingCount }} postings · Updated {{ balance.asOf }}</p>
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p>No ledger accounts provisioned yet.</p>
+        }
+      }
+      <h3>Account metadata</h3>
       @for (account of accounts(); track account.id) {
         <article class="ui-panel">
           <h3>{{ account.kind }}</h3>
@@ -37,6 +50,25 @@
       } @empty {
         @if (!busy()) {
           <p>No organization accounts provisioned yet.</p>
+        }
+      }
+      <h3>Statement</h3>
+      <label class="ui-field"
+        >Currency<input
+          class="ui-control"
+          maxlength="3"
+          [(ngModel)]="currency"
+          (ngModelChange)="load(false)"
+      /></label>
+      @for (entry of statement(); track entry.id) {
+        <article class="ui-panel">
+          <h4>{{ entry.effect }} · {{ entry.kind }}</h4>
+          <p>{{ entry.side }} {{ formatAmount(entry.amount, entry.currency) }}</p>
+          <p>{{ entry.createdAt }} · {{ entry.reference }}</p>
+        </article>
+      } @empty {
+        @if (!busy()) {
+          <p>No ledger postings for this currency.</p>
         }
       }
     }

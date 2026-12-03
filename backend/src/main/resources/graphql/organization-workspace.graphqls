@@ -3,6 +3,31 @@ type OrganizationAccount {
   currency: String!
   kind: String!
 }
+type OrganizationBalance {
+  id: ID!
+  currency: String!
+  kind: String!
+  amount: String!
+  postingCount: String!
+  lastPostedAt: String
+  asOf: String!
+}
+type OrganizationStatementEntry {
+  id: ID!
+  journalId: ID!
+  currency: String!
+  kind: String!
+  side: String!
+  amount: String!
+  effect: String!
+  reference: String!
+  createdAt: String!
+}
+type OrganizationStatement {
+  items: [OrganizationStatementEntry!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
 type OrganizationFeeAgreement {
   id: ID!
   currency: String!
@@ -38,6 +63,8 @@ type OrganizationNotificationPage {
 }
 extend type Query {
   organizationAccounts: [OrganizationAccount!]!
+  organizationBalances: [OrganizationBalance!]!
+  organizationStatement(currency: String!, after: String): OrganizationStatement!
   organizationFeeAgreements(currency: String!): [OrganizationFeeAgreement!]!
   organizationAudit(after: String): OrganizationAuditPage!
   organizationNotifications(after: String): OrganizationNotificationPage!

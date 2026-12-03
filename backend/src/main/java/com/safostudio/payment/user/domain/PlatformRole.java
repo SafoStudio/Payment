@@ -16,6 +16,8 @@ public enum PlatformRole {
       Set.of(
           "platform:treasury:read",
           "platform:reconciliation:read",
+          "platform:ledger:approve",
+          "platform:ledger:repair:request",
           "platform:provider_account:read")),
   PLATFORM_RISK(
       Set.of(

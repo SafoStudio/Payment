@@ -5,6 +5,34 @@ query OrganizationAccounts {
     kind
   }
 }
+query OrganizationBalances {
+  organizationBalances {
+    id
+    currency
+    kind
+    amount
+    postingCount
+    lastPostedAt
+    asOf
+  }
+}
+query OrganizationStatement($currency: String!, $after: String) {
+  organizationStatement(currency: $currency, after: $after) {
+    items {
+      id
+      journalId
+      currency
+      kind
+      side
+      amount
+      effect
+      reference
+      createdAt
+    }
+    hasMore
+    nextCursor
+  }
+}
 query OrganizationFeeAgreements($currency: String!) {
   organizationFeeAgreements(currency: $currency) {
     id

@@ -441,9 +441,14 @@ class OrganizationAccessIT {
     successful(
         gql(
             aliceSession,
-            "{organizationAccounts{id kind} organizationFeeAgreements(currency:\"USD\"){id fixedAmount percentage} organizationAudit{items{id action} hasMore} organizationNotifications{items{id message} hasMore}}",
+            "{organizationAccounts{id kind} organizationBalances{id amount asOf} organizationStatement(currency:\"USD\"){items{id kind amount} hasMore} organizationFeeAgreements(currency:\"USD\"){id fixedAmount percentage} organizationAudit{items{id action} hasMore} organizationNotifications{items{id message} hasMore}}",
             a));
     assertDenied(gql(aliceSession, "{organizationAccounts{id}}", null));
+    assertDenied(
+        gql(
+            aliceSession,
+            "{organizationBalances{id} organizationStatement(currency:\"USD\"){items{id}}}",
+            null));
     assertDenied(gql(aliceSession, "{organizationAudit{items{id}}}", b));
     operatorSession = login(operator);
     assertDenied(gql(operatorSession, "{organizationAccounts{id}}", a));

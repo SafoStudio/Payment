@@ -100,11 +100,13 @@ class RlsConnectionTest {
     verify(statement).setString(9, service.actorId().toString());
     verify(statement).setString(12, "7");
     verify(statement).setString(13, grant.toString());
+    verify(statement).setString(14, service.authenticatedAt().toString());
     verify(statement).setString(9, "");
     verify(statement).setString(10, "[]");
     verify(statement).setString(11, "");
     verify(statement).setString(12, "");
     verify(statement).setString(13, "");
+    verify(statement).setString(14, "");
   }
 
   private static ExecutionContext tenant() {
