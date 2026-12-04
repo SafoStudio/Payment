@@ -31,34 +31,56 @@ public class MockProviderAdapter implements ProviderAdapter {
   }
 
   @Override
-  public ProviderResult authorize(ProviderRequest request) {
-    return respond("authorize", request);
+  public ProviderResult initiate(ProviderRequest request) {
+    requireOperation(request, ProviderRequest.Operation.SALE);
+    return respond(request, false);
   }
 
   @Override
   public ProviderResult refund(ProviderRequest request) {
-    return respond("refund", request);
+    requireOperation(request, ProviderRequest.Operation.REFUND);
+    if (request.paymentReference() == null || request.paymentReference().isBlank())
+      return new ProviderResult(
+          ProviderResult.Outcome.VALIDATION_REJECTED, null, "REFERENCE_REQUIRED");
+    return respond(request, false);
   }
 
   @Override
   public ProviderResult status(ProviderRequest request) {
-    if (request.paymentReference() == null || request.paymentReference().isBlank())
-      return ProviderResult.error("REFERENCE_REQUIRED", Map.of());
-    var result = respond("status", request);
-    return result.isApproved()
-        ? ProviderResult.approved(request.paymentReference(), Map.of("operation", "status"))
-        : result;
+    return respond(request, true);
   }
 
-  private ProviderResult respond(String operation, ProviderRequest request) {
+  private void requireOperation(ProviderRequest request, ProviderRequest.Operation operation) {
+    requireSandbox(request);
+    if (request.operation() != operation)
+      throw new IllegalArgumentException("Provider operation mismatch");
+  }
+
+  private void requireSandbox(ProviderRequest request) {
     if (request.environment()
         != com.safostudio.payment.shared.security.ExecutionContext.Environment.SANDBOX)
       throw new org.springframework.security.access.AccessDeniedException("Mock requires SANDBOX");
+  }
+
+  private ProviderResult respond(ProviderRequest request, boolean query) {
+    requireSandbox(request);
     String prefix = REFERENCE_PREFIXES.get(request.method());
     if (prefix == null) {
-      return ProviderResult.error("UNSUPPORTED_METHOD", Map.of("method", request.method()));
+      return new ProviderResult(
+          ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_METHOD");
     }
+    if (!java.util.Set.of("USD", "EUR").contains(request.currency()))
+      return new ProviderResult(
+          ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_CURRENCY");
+    var behavior = MockScenario.parse(request.config());
+    if (query && behavior == MockScenario.Behavior.TIMEOUT)
+      behavior = MockScenario.Behavior.SUCCESS;
+    if (query && behavior == MockScenario.Behavior.TRANSIENT)
+      return ProviderResult.unknown("MOCK_OPERATION_NOT_FOUND");
     return MockScenario.apply(
-        prefix, operation, request.operationId(), MockScenario.parse(request.config()));
+        prefix,
+        request.operation().name().toLowerCase(java.util.Locale.ROOT),
+        request.operationId(),
+        behavior);
   }
 }

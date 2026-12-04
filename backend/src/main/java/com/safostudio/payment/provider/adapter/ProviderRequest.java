@@ -9,6 +9,7 @@ public record ProviderRequest(
     com.safostudio.payment.shared.security.ExecutionContext.Environment environment,
     UUID paymentId,
     UUID operationId,
+    Operation operation,
     String paymentReference,
     BigDecimal amount,
     String currency,
@@ -16,8 +17,14 @@ public record ProviderRequest(
     String config,
     Map<String, String> metadata,
     Map<String, String> credentials) {
+  public enum Operation {
+    SALE,
+    REFUND
+  }
+
   public ProviderRequest {
     if (environment == null) throw new IllegalArgumentException("Environment required");
+    if (operation == null) throw new IllegalArgumentException("Operation required");
     if (paymentId == null) {
       throw new IllegalArgumentException("paymentId is required");
     }

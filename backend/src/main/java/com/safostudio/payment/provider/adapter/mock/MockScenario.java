@@ -1,14 +1,14 @@
 package com.safostudio.payment.provider.adapter.mock;
 
 import com.safostudio.payment.provider.adapter.ProviderResult;
-import java.util.Map;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
  * Shared scenario parsing for mock adapters. Config contract:
- * {"behavior":"SUCCESS|DECLINE|TIMEOUT|MALFORMED"}. Absent or empty config → SUCCESS.
+ * {"behavior":"SUCCESS|DECLINE|TIMEOUT|MALFORMED|PENDING|CUSTOMER_ACTION|TRANSIENT"}. Absent or
+ * empty config uses SUCCESS. TIMEOUT models acceptance with a lost response.
  */
 final class MockScenario {
 
@@ -16,7 +16,10 @@ final class MockScenario {
     SUCCESS,
     DECLINE,
     TIMEOUT,
-    MALFORMED
+    MALFORMED,
+    PENDING,
+    CUSTOMER_ACTION,
+    TRANSIENT
   }
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -45,19 +48,16 @@ final class MockScenario {
   static ProviderResult apply(
       String adapterKey, String operation, UUID operationId, Behavior behavior) {
     return switch (behavior) {
-      case SUCCESS ->
-          ProviderResult.approved(
-              adapterKey + "-" + operation + "-" + operationId,
-              Map.of("provider", adapterKey, "operation", operation));
+      case SUCCESS -> ProviderResult.succeeded(adapterKey + "-" + operation + "-" + operationId);
       case DECLINE ->
-          ProviderResult.declined(
-              "MOCK_DECLINED", Map.of("provider", adapterKey, "operation", operation));
-      case TIMEOUT ->
-          ProviderResult.error(
-              "MOCK_TIMEOUT", Map.of("provider", adapterKey, "operation", operation));
+          new ProviderResult(ProviderResult.Outcome.FINAL_DECLINE, null, "MOCK_DECLINED");
+      case TIMEOUT -> ProviderResult.unknown("MOCK_TIMEOUT");
       case MALFORMED ->
-          ProviderResult.error(
-              "MALFORMED_CONFIG", Map.of("provider", adapterKey, "operation", operation));
+          new ProviderResult(ProviderResult.Outcome.CONFIGURATION_ERROR, null, "MALFORMED_CONFIG");
+      case PENDING -> new ProviderResult(ProviderResult.Outcome.PENDING, null, null);
+      case CUSTOMER_ACTION ->
+          new ProviderResult(ProviderResult.Outcome.CUSTOMER_ACTION, null, null);
+      case TRANSIENT -> ProviderResult.notSubmitted("MOCK_NOT_SUBMITTED");
     };
   }
 }

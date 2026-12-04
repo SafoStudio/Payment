@@ -61,7 +61,7 @@ public class IdempotencyRepository {
   public int deleteExpired(Instant now) {
     var s = DataScope.tenant();
     return jdbc.update(
-        "DELETE FROM idempotency_keys WHERE organization_id=? AND environment=? AND expires_at<?",
+        "DELETE FROM idempotency_keys WHERE organization_id=? AND environment=? AND status='SUCCEEDED' AND expires_at<?",
         s.id(),
         s.environment().name(),
         Timestamp.from(now));

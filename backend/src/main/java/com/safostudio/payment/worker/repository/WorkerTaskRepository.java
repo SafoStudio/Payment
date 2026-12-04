@@ -67,7 +67,7 @@ public class WorkerTaskRepository {
     requireLease(lease);
     return jdbc
         .query(
-            "SELECT * FROM worker_tasks WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>now()",
+            "SELECT * FROM worker_tasks WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>clock_timestamp()",
             (r, n) ->
                 new Task(
                     r.getObject("id", UUID.class),
@@ -93,7 +93,7 @@ public class WorkerTaskRepository {
   public boolean lock(WorkerLease lease) {
     requireLease(lease);
     return !jdbc.query(
-            "SELECT id FROM worker_tasks WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>now() FOR UPDATE",
+            "SELECT id FROM worker_tasks WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>clock_timestamp() FOR UPDATE",
             (r, n) -> r.getObject(1, UUID.class),
             lease.scope().kind().name(),
             lease.scope().id(),
@@ -107,7 +107,7 @@ public class WorkerTaskRepository {
   public boolean complete(WorkerLease lease) {
     requireLease(lease);
     return jdbc.update(
-            "UPDATE worker_tasks SET status='DONE',lease_token=NULL,lease_until=NULL WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND service_grant_id=? AND service_id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>now()",
+            "UPDATE worker_tasks SET status='DONE',lease_token=NULL,lease_until=NULL WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND service_grant_id=? AND service_id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>clock_timestamp()",
             lease.scope().kind().name(),
             lease.scope().id(),
             lease.scope().environment().name(),
@@ -129,7 +129,7 @@ public class WorkerTaskRepository {
         || !errorCode.matches("[A-Z0-9_]{1,80}"))
       throw new IllegalArgumentException("Invalid retry policy");
     return jdbc.update(
-            "UPDATE worker_tasks SET status=CASE WHEN attempts>=? THEN 'DEAD' ELSE 'PENDING' END,next_attempt_at=?,last_error_code=?,lease_token=NULL,lease_until=NULL WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND service_grant_id=? AND service_id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>now()",
+            "UPDATE worker_tasks SET status=CASE WHEN attempts>=? THEN 'DEAD' ELSE 'PENDING' END,next_attempt_at=?,last_error_code=?,lease_token=NULL,lease_until=NULL WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND service_grant_id=? AND service_id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>clock_timestamp()",
             maxAttempts,
             java.sql.Timestamp.from(nextAttempt),
             errorCode,
@@ -150,7 +150,7 @@ public class WorkerTaskRepository {
     if (step == null || !step.matches("[A-Z0-9_]{1,80}"))
       throw new IllegalArgumentException("Invalid step");
     return jdbc.update(
-            "UPDATE worker_tasks SET current_step=?,state=?::jsonb,status='PENDING',next_attempt_at=?,last_error_code=NULL,lease_token=NULL,lease_until=NULL WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND service_grant_id=? AND service_id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>now()",
+            "UPDATE worker_tasks SET current_step=?,state=?::jsonb,status='PENDING',next_attempt_at=?,last_error_code=NULL,lease_token=NULL,lease_until=NULL WHERE scope_kind=? AND scope_id=? AND environment=? AND id=? AND service_grant_id=? AND service_id=? AND status='LEASED' AND lease_token=? AND fence=? AND lease_until>clock_timestamp()",
             step,
             state,
             java.sql.Timestamp.from(nextAttempt),

@@ -36,7 +36,7 @@ const tasks = {
   ],
   'test:tenancy': [
     backend(
-      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,CryptoServiceTest,MockProviderAdapterTest,MoneyTest,FeeCalculatorTest,PostingTemplatesTest,JournalPostingIT,LedgerContractIT',
+      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,CryptoServiceTest,MockProviderAdapterTest,ProviderAdapterRegistryTest,ProviderAttemptTest,AccountingProgressTest,PaymentRequestFingerprintTest,PaymentExecutionIT,MoneyTest,FeeCalculatorTest,PostingTemplatesTest,JournalPostingIT,LedgerContractIT',
       'clean',
       'test',
     ),
