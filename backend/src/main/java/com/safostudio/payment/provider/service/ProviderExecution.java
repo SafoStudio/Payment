@@ -24,7 +24,12 @@ public class ProviderExecution {
     if (context.scope() != ExecutionContext.Scope.PLATFORM
         || context.actor() != ExecutionContext.Actor.SERVICE
         || context.environment() != request.environment()
-        || !context.permissions().contains("platform:payment:execute"))
+        || !context
+            .permissions()
+            .contains(
+                request.operation() == ProviderRequest.Operation.REFUND
+                    ? "platform:refund:execute"
+                    : "platform:payment:execute"))
       throw new AccessDeniedException("Explicit platform payment service required");
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Provider execution must run outside a transaction");
@@ -36,7 +41,7 @@ public class ProviderExecution {
         request.currency()))
       return new ProviderResult(
           ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_OPERATION");
-    try (var material = secrets.executionSecrets(account)) {
+    try (var material = secrets.executionSecrets(account, request.operation().name())) {
       var authenticated =
           new ProviderRequest(
               request.environment(),
@@ -44,6 +49,7 @@ public class ProviderExecution {
               request.operationId(),
               request.operation(),
               request.paymentReference(),
+              request.operationReference(),
               request.amount(),
               request.currency(),
               request.method(),

@@ -102,19 +102,21 @@ public class ProviderSecrets {
    * No controller exposes this capability. Only an owner-provisioned PLATFORM SERVICE grant can
    * invoke it; the returned secret holder is consumed inside the provider module.
    */
-  SecretMaterial executionSecrets(UUID account) {
+  SecretMaterial executionSecrets(UUID account, String operation) {
     if (ExecutionContexts.require().actor() != ExecutionContext.Actor.SERVICE)
       throw new AccessDeniedException("Platform service grant required");
     return providers.platform(
         "platform:provider_secret:execute",
         true,
         () -> {
+          repository.authorizeExecution(account, operation);
           Map<String, String> values = new HashMap<>();
           for (var row : repository.ciphertexts(account, true))
             values.put(
                 row.credentialKey(),
                 crypto.decrypt(
                     row.ciphertext(), row.keyVersion(), aad(account, row.credentialKey())));
+          repository.authorizeExecution(account, operation);
           audit.record(account, "PROVIDER_SECRETS_USED");
           return new SecretMaterial(values);
         });

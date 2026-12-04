@@ -10,11 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.safostudio.payment.ledger.idempotency.repository.IdempotencyRepository;
 import com.safostudio.payment.organization.domain.OrganizationRole;
 import com.safostudio.payment.payment.domain.PaymentCommand;
-import com.safostudio.payment.payment.domain.PaymentExecutionPlan;
 import com.safostudio.payment.payment.repository.PaymentExecutionRepository;
 import com.safostudio.payment.payment.service.PaymentCommands;
-import com.safostudio.payment.payment.service.PaymentExecutionRunner;
-import com.safostudio.payment.payment.service.PaymentExecutionRunner.Boundary;
 import com.safostudio.payment.provider.adapter.ProviderRequest;
 import com.safostudio.payment.provider.adapter.ProviderResult;
 import com.safostudio.payment.provider.adapter.ProviderResult.Outcome;
@@ -30,8 +27,11 @@ import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionContext.Scope;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.worker.domain.ExecutionPlan;
 import com.safostudio.payment.worker.domain.WorkerLease;
 import com.safostudio.payment.worker.repository.WorkerClaims;
+import com.safostudio.payment.worker.service.ExecutionRunner;
+import com.safostudio.payment.worker.service.ExecutionRunner.Boundary;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -296,7 +296,7 @@ class PaymentExecutionIT {
   }
 
   @Test
-  void foreignOrganizationEnvironmentAndHumanWorkerCommandsAreDenied() {
+  void foreignOrganizationEnvironmentAndHumanWorkerCommandsAreDenied() throws Exception {
     var payment = create(command("isolated", "100"));
     assertTrue(ExecutionContexts.call(otherTenant, () -> commands.status(payment)).isEmpty());
     assertTrue(
@@ -334,7 +334,8 @@ class PaymentExecutionIT {
   }
 
   @Test
-  void runtimeCannotChangeExecutionIdentityAppendEvidenceOrForgeFinancialTaskLease() {
+  void runtimeCannotChangeExecutionIdentityAppendEvidenceOrForgeFinancialTaskLease()
+      throws Exception {
     create(command("immutable", "100"));
     var lease = claim();
     for (var sql :
@@ -617,7 +618,7 @@ class PaymentExecutionIT {
     assertTrue(tx.write(second.execution(), () -> repository.resume(plan.operationId())));
     var recovered = claim();
     assertEquals(
-        PaymentExecutionPlan.Action.QUERY,
+        ExecutionPlan.Action.QUERY,
         tx.write(recovered.execution(), () -> repository.prepare(recovered)).action());
   }
 
@@ -627,7 +628,7 @@ class PaymentExecutionIT {
     var lease = claim();
     var plan = tx.write(lease.execution(), () -> repository.prepare(lease));
     var stale =
-        new PaymentExecutionPlan(
+        new ExecutionPlan(
             plan.action(),
             plan.operationId(),
             plan.paymentId(),
@@ -639,7 +640,10 @@ class PaymentExecutionIT {
             plan.reference(),
             plan.amount(),
             plan.method(),
-            plan.httpTimeoutMs());
+            plan.httpTimeoutMs(),
+            plan.operationKind(),
+            plan.originalPaymentReference(),
+            plan.bindingMetadata());
     assertFalse(
         tx.write(
             lease.execution(),
@@ -720,9 +724,9 @@ class PaymentExecutionIT {
   @Test
   void realMockGatewayUsesScopedSecretsOutsideTransactionsAndNeverClaimsFunding() throws Exception {
     var payment = create(command("real-gateway", "100"));
-    new PaymentExecutionRunner(repository, tx, realProvider).run(claim());
+    new ExecutionRunner(repository, tx, realProvider).run(claim());
     due();
-    new PaymentExecutionRunner(repository, tx, realProvider).run(claim());
+    new ExecutionRunner(repository, tx, realProvider).run(claim());
     assertEquals("POSTED", status(payment).accountingStatus());
     assertFalse(status(payment).fundingConfirmed());
     assertEquals(
@@ -835,7 +839,7 @@ class PaymentExecutionIT {
       due();
       var lease = claim();
       var query = tx.write(lease.execution(), () -> repository.prepare(lease));
-      assertEquals(PaymentExecutionPlan.Action.QUERY, query.action());
+      assertEquals(ExecutionPlan.Action.QUERY, query.action());
       tx.write(lease.execution(), () -> repository.record(lease, query, result));
       assertEquals("UNKNOWN", status(payment).state());
     }
@@ -992,7 +996,7 @@ class PaymentExecutionIT {
             pool.submit(
                 () -> {
                   started.countDown();
-                  return isolatedTx.write(context, () -> isolatedRepository.postCapture(lease));
+                  return isolatedTx.write(context, () -> isolatedRepository.post(lease));
                 });
         assertTrue(started.await(5, TimeUnit.SECONDS));
         Thread.sleep(1100);
@@ -1047,12 +1051,12 @@ class PaymentExecutionIT {
     due();
   }
 
-  private PaymentExecutionRunner runner() {
-    return new PaymentExecutionRunner(repository, tx, external);
+  private ExecutionRunner runner() {
+    return new ExecutionRunner(repository, tx, external);
   }
 
-  private PaymentExecutionRunner runner(Boundary crashAt) {
-    return new PaymentExecutionRunner(
+  private ExecutionRunner runner(Boundary crashAt) {
+    return new ExecutionRunner(
         repository,
         tx,
         external,

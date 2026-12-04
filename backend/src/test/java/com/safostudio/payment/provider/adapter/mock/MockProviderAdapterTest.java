@@ -25,6 +25,7 @@ class MockProviderAdapterTest {
     assertFalse(mock.supports(Environment.LIVE, "SALE", "CARD", "USD"));
     assertFalse(mock.supports(Environment.SANDBOX, "SALE", "CARD", "XYZ"));
     assertFalse(mock.supports(Environment.SANDBOX, "PAYOUT", "CARD", "USD"));
+    assertFalse(mock.supports(Environment.SANDBOX, "PROVIDER_INITIATED_REFUND", "CARD", "USD"));
     assertThrows(AccessDeniedException.class, () -> mock.initiate(request(Environment.LIVE)));
     assertThrows(AccessDeniedException.class, () -> mock.refund(request(Environment.LIVE)));
     assertThrows(AccessDeniedException.class, () -> mock.status(request(Environment.LIVE)));
@@ -96,6 +97,7 @@ class MockProviderAdapterTest {
         UUID.randomUUID(),
         operation,
         operation == Operation.REFUND ? "original-reference" : null,
+        null,
         BigDecimal.TEN,
         "USD",
         "CARD",
@@ -130,6 +132,7 @@ class MockProviderAdapterTest {
         UUID.randomUUID(),
         Operation.SALE,
         "original-reference",
+        null,
         amount,
         currency,
         "CARD",

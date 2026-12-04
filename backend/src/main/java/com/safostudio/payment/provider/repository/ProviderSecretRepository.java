@@ -41,6 +41,11 @@ public class ProviderSecretRepository {
         execution);
   }
 
+  public void authorizeExecution(UUID account, String operation) {
+    DataScope.platform();
+    jdbc.queryForObject("SELECT provider_execute_authorize(?,?)", Object.class, account, operation);
+  }
+
   public boolean write(
       UUID account, String name, String ciphertext, int keyVersion, long expected, boolean revoke) {
     DataScope.platform();

@@ -5,12 +5,16 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * paymentReference identifies the original charge; operationReference identifies this SALE/REFUND.
+ */
 public record ProviderRequest(
     com.safostudio.payment.shared.security.ExecutionContext.Environment environment,
     UUID paymentId,
     UUID operationId,
     Operation operation,
     String paymentReference,
+    String operationReference,
     BigDecimal amount,
     String currency,
     String method,

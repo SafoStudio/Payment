@@ -404,7 +404,7 @@ class FinancialIsolationIT {
                   return null;
                 }));
     assertSqlState(
-        "23503",
+        "42501",
         () ->
             tx.write(
                 ca,
@@ -422,8 +422,7 @@ class FinancialIsolationIT {
     tx.write(
         ca,
         () -> {
-          refunds.insert(paymentA, BigDecimal.ONE);
-          assertEquals(1, refunds.forPayment(paymentA).size());
+          assertTrue(refunds.forPayment(paymentA).isEmpty());
           assertTrue(refunds.forPayment(paymentB).isEmpty());
           return null;
         });
@@ -1096,7 +1095,7 @@ class FinancialIsolationIT {
         "42501", () -> tx.write(ca, () -> notifications.deliver(event, alice, "Denied")));
     assertSqlState("42501", () -> tx.write(cb, () -> notifications.deliver(event, bob, "Denied")));
     assertSqlState(
-        "23503",
+        "42501",
         () ->
             tx.write(
                 context(alice, a, Environment.LIVE),

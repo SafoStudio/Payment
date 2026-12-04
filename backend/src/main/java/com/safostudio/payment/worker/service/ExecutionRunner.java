@@ -1,15 +1,12 @@
-package com.safostudio.payment.payment.service;
+package com.safostudio.payment.worker.service;
 
-import com.safostudio.payment.payment.domain.PaymentExecutionPlan;
-import com.safostudio.payment.payment.repository.PaymentExecutionRepository;
-import com.safostudio.payment.provider.adapter.ProviderRequest;
 import com.safostudio.payment.provider.adapter.ProviderResult;
 import com.safostudio.payment.provider.service.ProviderExecution;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.worker.domain.ExecutionPlan;
 import com.safostudio.payment.worker.domain.WorkerLease;
-import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -18,8 +15,8 @@ import java.util.function.Consumer;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** Explicitly constructed internal runner. No bean, scheduled loop or automatic dispatch. */
-public final class PaymentExecutionRunner {
+/** Explicit construction only; no bean, scheduler or automatic financial dispatch. */
+public final class ExecutionRunner {
   public enum Boundary {
     AFTER_PREPARE,
     AFTER_PROVIDER,
@@ -28,25 +25,22 @@ public final class PaymentExecutionRunner {
     BEFORE_ACK
   }
 
-  private final PaymentExecutionRepository repository;
+  private final ExecutionStore store;
   private final ExecutionTransactions transactions;
   private final ProviderExecution provider;
   private final Consumer<Boundary> boundary;
 
-  public PaymentExecutionRunner(
-      PaymentExecutionRepository repository,
-      ExecutionTransactions transactions,
-      ProviderExecution provider) {
-    this(repository, transactions, provider, ignored -> {});
+  public ExecutionRunner(
+      ExecutionStore store, ExecutionTransactions transactions, ProviderExecution provider) {
+    this(store, transactions, provider, ignored -> {});
   }
 
-  /** Failure injection is local to the explicit runner instance; never a request parameter. */
-  public PaymentExecutionRunner(
-      PaymentExecutionRepository repository,
+  public ExecutionRunner(
+      ExecutionStore store,
       ExecutionTransactions transactions,
       ProviderExecution provider,
       Consumer<Boundary> boundary) {
-    this.repository = repository;
+    this.store = store;
     this.transactions = transactions;
     this.provider = provider;
     this.boundary = boundary;
@@ -55,27 +49,27 @@ public final class PaymentExecutionRunner {
   public void run(WorkerLease lease) {
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Worker cannot inherit a business transaction");
-    if (!"PAYMENT_EXECUTE".equals(lease.taskType()))
+    if (!store.taskType().equals(lease.taskType()))
       throw new IllegalArgumentException("Wrong worker task");
     var context = lease.execution();
-    var plan = transactions.write(context, () -> repository.prepare(lease));
+    var plan = transactions.write(context, () -> store.prepare(lease));
     boundary.accept(Boundary.AFTER_PREPARE);
     switch (plan.action()) {
       case SUBMIT, QUERY -> {
         var result = call(context, lease, plan);
         boundary.accept(Boundary.AFTER_PROVIDER);
-        if (!transactions.write(context, () -> repository.record(lease, plan, result)))
+        if (!transactions.write(context, () -> store.record(lease, plan, result)))
           throw new IllegalStateException("Stale provider result");
         boundary.accept(Boundary.AFTER_RESULT);
       }
       case ACCOUNTING -> {
         try {
-          transactions.write(context, () -> repository.postCapture(lease));
+          transactions.write(context, () -> store.post(lease));
         } catch (DataAccessException failure) {
           transactions.write(
               context,
               () -> {
-                repository.postingFailed(lease);
+                store.postingFailed(lease);
                 return null;
               });
           return;
@@ -85,32 +79,25 @@ public final class PaymentExecutionRunner {
       }
       case ACK -> acknowledge(context, lease);
       case WAIT -> {
-        /* The persisted task has already been rescheduled without network I/O. */
+        /* The domain has persisted a safe reschedule. */
       }
     }
   }
 
   private void acknowledge(ExecutionContext context, WorkerLease lease) {
     boundary.accept(Boundary.BEFORE_ACK);
-    if (!transactions.write(context, () -> repository.acknowledge(lease)))
-      throw new IllegalStateException("Payment is not ready for acknowledgement");
+    if (!transactions.write(context, () -> store.acknowledge(lease)))
+      throw new IllegalStateException("Operation is not ready for acknowledgement");
   }
 
-  private ProviderResult call(
-      ExecutionContext context, WorkerLease lease, PaymentExecutionPlan plan) {
-    var request =
-        new ProviderRequest(
-            context.environment(),
-            plan.paymentId(),
-            plan.providerOperationId(),
-            ProviderRequest.Operation.SALE,
-            plan.reference(),
-            plan.amount().amount(),
-            plan.amount().currency(),
-            plan.method(),
-            null,
-            Map.of(),
-            Map.of());
+  private ProviderResult call(ExecutionContext context, WorkerLease lease, ExecutionPlan plan) {
+    transactions.write(
+        context,
+        () -> {
+          store.heartbeat(lease);
+          return null;
+        });
+    var request = plan.request(context.environment());
     var executor = Executors.newVirtualThreadPerTaskExecutor();
     var future =
         executor.submit(
@@ -122,7 +109,7 @@ public final class PaymentExecutionRunner {
                             plan.accountId(),
                             plan.adapter(),
                             request,
-                            plan.action() == PaymentExecutionPlan.Action.QUERY)));
+                            plan.action() == ExecutionPlan.Action.QUERY)));
     long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(plan.httpTimeoutMs());
     try {
       while (true) {
@@ -137,7 +124,7 @@ public final class PaymentExecutionRunner {
           transactions.write(
               context,
               () -> {
-                repository.heartbeat(lease);
+                store.heartbeat(lease);
                 return null;
               });
         }
@@ -146,7 +133,6 @@ public final class PaymentExecutionRunner {
       Thread.currentThread().interrupt();
       return ProviderResult.unknown("PROVIDER_INTERRUPTED");
     } catch (ExecutionException failure) {
-      // No raw provider/transport exception text is persisted or treated as a definitive decline.
       return ProviderResult.unknown("PROVIDER_CALL_FAILED");
     } finally {
       future.cancel(true);

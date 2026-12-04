@@ -1,12 +1,15 @@
 package com.safostudio.payment.refund.repository;
 
+import com.safostudio.payment.refund.domain.RefundCapacity;
+import com.safostudio.payment.refund.domain.RefundRequestCommand;
+import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.DataScope;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,37 +21,67 @@ public class RefundRepository {
   private final JdbcTemplate jdbc;
 
   public record Refund(
-      UUID id, UUID paymentId, BigDecimal amount, String currency, String status) {}
+      UUID id,
+      UUID paymentId,
+      BigDecimal amount,
+      String currency,
+      String status,
+      String accountingStatus,
+      boolean reviewRequired,
+      String lastErrorCode) {}
 
   public List<Refund> forPayment(UUID payment) {
     var s = DataScope.tenant();
     return jdbc.query(
-        "SELECT id,payment_id,amount,currency,status FROM refunds WHERE organization_id=? AND environment=? AND payment_id=? ORDER BY created_at DESC,id DESC",
+        "SELECT r.id,r.payment_id,r.amount,r.currency,r.status,r.accounting_status,COALESCE(o.review_required,false) AS review_required,o.last_error_code FROM refunds r LEFT JOIN refund_operations o ON o.refund_id=r.id WHERE r.organization_id=? AND r.environment=? AND r.payment_id=? ORDER BY r.created_at DESC,r.id DESC",
         (r, n) ->
             new Refund(
                 r.getObject(1, UUID.class),
                 r.getObject(2, UUID.class),
                 r.getBigDecimal(3),
                 r.getString(4),
-                r.getString(5)),
+                r.getString(5),
+                r.getString(6),
+                r.getBoolean(7),
+                r.getString(8)),
         s.id(),
         s.environment().name(),
         payment);
   }
 
-  /** Copies immutable original account/currency refs; no caller-supplied replacement account. */
-  public UUID insert(UUID payment, BigDecimal amount) {
-    var s = DataScope.tenant();
-    UUID id = UUID.randomUUID();
-    int written =
-        jdbc.update(
-            "INSERT INTO refunds(id,organization_id,environment,payment_id,merchant_provider_account_id,platform_entity_id,provider_account_id,currency,amount) SELECT ?,organization_id,environment,id,merchant_provider_account_id,platform_entity_id,provider_account_id,currency,? FROM payments WHERE organization_id=? AND environment=? AND id=?",
-            id,
-            amount,
-            s.id(),
-            s.environment().name(),
-            payment);
-    if (written != 1) throw new AccessDeniedException("Payment unavailable");
-    return id;
+  public UUID request(RefundRequestCommand command, String fingerprint) {
+    DataScope.tenant();
+    return jdbc.queryForObject(
+        "SELECT refund_request(?,?,?,?,?,?)",
+        UUID.class,
+        command.paymentId(),
+        command.amount().amount(),
+        command.amount().currency(),
+        command.key(),
+        command.reason(),
+        fingerprint);
+  }
+
+  public boolean cancel(UUID refundId) {
+    DataScope.tenant();
+    return Boolean.TRUE.equals(
+        jdbc.queryForObject("SELECT refund_cancel_request(?)", Boolean.class, refundId));
+  }
+
+  public Optional<RefundCapacity> capacity(UUID paymentId) {
+    var scope = DataScope.tenant();
+    return jdbc
+        .query(
+            "SELECT * FROM merchant_refund_totals WHERE organization_id=? AND environment=? AND payment_id=?",
+            (r, n) ->
+                new RefundCapacity(
+                    new Money(r.getBigDecimal("captured"), r.getString("currency")),
+                    new Money(r.getBigDecimal("refunded"), r.getString("currency")),
+                    new Money(r.getBigDecimal("reserved"), r.getString("currency"))),
+            scope.id(),
+            scope.environment().name(),
+            paymentId)
+        .stream()
+        .findFirst();
   }
 }
