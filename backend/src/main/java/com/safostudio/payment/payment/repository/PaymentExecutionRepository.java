@@ -27,7 +27,8 @@ public class PaymentExecutionRepository implements ExecutionStore {
       String state,
       String accountingStatus,
       boolean reviewRequired,
-      boolean fundingConfirmed) {}
+      boolean fundingConfirmed,
+      String customerActionUrl) {}
 
   public UUID submit(PaymentCommand command, String fingerprint, UUID workerGrant) {
     DataScope.tenant();
@@ -58,7 +59,8 @@ public class PaymentExecutionRepository implements ExecutionStore {
                     r.getString("state"),
                     r.getString("accounting_status"),
                     r.getBoolean("review_required"),
-                    r.getBoolean("funding_confirmed")),
+                    r.getBoolean("funding_confirmed"),
+                    r.getString("customer_action_url")),
             scope.id(),
             scope.environment().name(),
             paymentId)
@@ -86,7 +88,7 @@ public class PaymentExecutionRepository implements ExecutionStore {
   public boolean record(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT payment_record_result(?,?,?,?,?,?,?)",
+            "SELECT payment_record_result(?,?,?,?,?,?,?,?)",
             Boolean.class,
             lease.taskId(),
             lease.token(),
@@ -94,7 +96,8 @@ public class PaymentExecutionRepository implements ExecutionStore {
             plan.attemptVersion(),
             result.outcome().name(),
             result.providerReference(),
-            result.code()));
+            result.code(),
+            result.customerActionUrl()));
   }
 
   public UUID post(WorkerLease lease) {

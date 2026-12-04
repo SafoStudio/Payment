@@ -16,6 +16,7 @@
     <description>PSP Hub — Payment Orchestration Platform (backend + client)</description>
 
     <modules>
+        <module>mock-providers</module>
         <module>backend</module>
     </modules>
 

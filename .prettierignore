@@ -1,5 +1,6 @@
 **/node_modules/**
 **/target/**
+mock-providers/.data/**
 **/dist/**
 **/build/**
 **/out-tsc/**

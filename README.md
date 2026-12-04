@@ -10,8 +10,9 @@ The database has a new incompatible baseline for empty databases, with organizat
 | --- | --- |
 | [backend/](backend/README.md) | Java 21, Spring Boot 4.0.6, Spring GraphQL, Spring Data JDBC, and Flyway. The backend guide covers architecture, database relationships, and data flows. |
 | [client/](client/README.md) | Angular 22, TypeScript, urql, and GraphQL Code Generator. The frontend guide covers routes, sessions, generated types, and builds. |
+| [mock-providers/](mock-providers/README.md) | Separate local HTTP simulator with four fictitious PSPs, persistent operations, partial refunds, hosted checkout and signed callbacks. No external PSP account or PostgreSQL is needed for this module. |
 | [docker-compose.yml](docker-compose.yml) | PostgreSQL 17 and pgAdmin 8 for local development. |
-| [pom.xml](pom.xml) | Parent Maven POM with the `backend` module. |
+| [pom.xml](pom.xml) | Parent Maven POM with the `backend` and `mock-providers` modules. |
 | [.env.example](.env.example) | Local configuration template for PostgreSQL, pgAdmin, and provider credential encryption. |
 
 ## Local setup
@@ -86,6 +87,9 @@ Run from the repository root; Node.js and JDK 21 must be installed. First run `n
 | Command | Action |
 | --- | --- |
 | `npm run api` / `npm run web` | Start the backend / frontend in separate terminals. |
+| `npm run mock:providers` | Start Atlas Cards, River Bank, Orbit Wallet and Summit Pay simulators on loopback port 18090. |
+| `npm run demo:providers` | Provision fictitious simulator accounts and demonstrate payments, partial refunds and hosted checkout; save local demo artifacts under ignored target/. |
+| `npm run test:providers` | Run isolated simulator persistence, idempotency, refund and HTTP delivery tests without PostgreSQL. |
 | `npm run lint` | Check Java, TypeScript and Angular templates. |
 | `npm run lint:fix` | Apply safe lint fixes and formatting, then check both apps. |
 | `npm run fmt` | Format Java and supported project sources/configuration. |

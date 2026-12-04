@@ -83,6 +83,7 @@ client/coverage/
 Thumbs.db
 
 ### Misc ###
+mock-providers/.data/
 HELP.md
 note.md
 

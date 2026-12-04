@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: mock-providers
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+server:
+  address: 127.0.0.1
+  port: ${MOCK_PSP_PORT:18090}
+  max-http-request-header-size: 16KB
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+mock-psp:
+  # Only fictitious sandbox credentials belong in this local simulator.
+  admin-key: ${MOCK_PSP_ADMIN_KEY:demo-admin-local-only}
+  data-file: ${MOCK_PSP_DATA_FILE:./.data/state.json}
+  public-url: ${MOCK_PSP_PUBLIC_URL:http://127.0.0.1:18090}

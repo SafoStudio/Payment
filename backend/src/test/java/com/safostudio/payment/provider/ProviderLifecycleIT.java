@@ -37,13 +37,21 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "spring.config.location=classpath:application-access-test.yaml")
 @ActiveProfiles("access-test")
 class ProviderLifecycleIT {
-  private static final UUID ENTITY = UUID.fromString("10000000-0000-0000-0000-000000000001");
+  private static final UUID entity = UUID.randomUUID();
+
+  @DynamicPropertySource
+  static void isolatedOperator(DynamicPropertyRegistry properties) {
+    properties.add("payment.platform.entity-id", entity::toString);
+  }
+
   private static final UUID PROVIDER = UUID.fromString("10000000-0000-0000-0000-000000000002");
 
   @Value("${spring.flyway.url}")
@@ -83,6 +91,7 @@ class ProviderLifecycleIT {
 
   @BeforeEach
   void fixture() throws Exception {
+    assertTrue(database.endsWith("/payment_test"));
     alice = UUID.randomUUID();
     bob = UUID.randomUUID();
     operator = UUID.randomUUID();
@@ -91,6 +100,10 @@ class ProviderLifecycleIT {
     b = UUID.randomUUID();
     try (var c = owner()) {
       c.setAutoCommit(false);
+      sql(
+          c,
+          "INSERT INTO platform_entities(id,name) VALUES(?,'Isolated provider lifecycle fixture') ON CONFLICT(id) DO NOTHING",
+          entity);
       for (UUID user : List.of(alice, bob, operator, risk))
         sql(
             c,
@@ -122,8 +135,8 @@ class ProviderLifecycleIT {
     }
     ca = context(alice, a, null, OrganizationRole.OWNER.permissions(Environment.SANDBOX));
     cb = context(bob, b, null, OrganizationRole.OWNER.permissions(Environment.SANDBOX));
-    admin = context(operator, null, ENTITY, PlatformRole.PLATFORM_ADMIN.permissions());
-    reviewer = context(risk, null, ENTITY, PlatformRole.PLATFORM_RISK.permissions());
+    admin = context(operator, null, entity, PlatformRole.PLATFORM_ADMIN.permissions());
+    reviewer = context(risk, null, entity, PlatformRole.PLATFORM_RISK.permissions());
     root = call(admin, () -> providers.createAccount(PROVIDER, "LOCAL"));
     call(admin, () -> providers.updateAccount(root, 0, "ACTIVE", true, true, true));
     call(admin, () -> providers.capability(root, 1, capability(true, true, true)));
@@ -390,8 +403,8 @@ class ProviderLifecycleIT {
           c,
           "INSERT INTO service_grants(id,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at) VALUES(?,'PLATFORM',?,?,'SANDBOX',?,ARRAY['platform:provider_secret:execute'],now()+interval '1 hour')",
           grant,
-          ENTITY,
-          ENTITY,
+          entity,
+          entity,
           service);
     }
     var execution =
@@ -402,7 +415,7 @@ class ProviderLifecycleIT {
             null,
             0,
             null,
-            ENTITY,
+            entity,
             Environment.SANDBOX,
             Set.of("platform:provider_secret:execute"),
             0,
@@ -475,7 +488,7 @@ class ProviderLifecycleIT {
             operator + "@provider.example",
             0,
             null,
-            ENTITY,
+            entity,
             Environment.LIVE,
             PlatformRole.PLATFORM_ADMIN.permissions(),
             0,

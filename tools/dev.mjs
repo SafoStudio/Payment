@@ -12,6 +12,7 @@ const backend = (...args) => ({
   args: ['-B', '--no-transfer-progress', ...args],
 });
 const client = (...args) => ({ directory: 'client', command: npm, args });
+const mockProviders = (...args) => backend('-f', '../mock-providers/pom.xml', ...args);
 const prettier = (mode) => ({
   directory: '.',
   command: process.execPath,
@@ -20,23 +21,30 @@ const prettier = (mode) => ({
 const tasks = {
   setup: [client('ci')],
   api: [backend('spring-boot:run')],
+  'mock:providers': [mockProviders('spring-boot:run')],
+  'test:providers': [mockProviders('package')],
   web: [client('start')],
-  'lint:api': [backend('checkstyle:check')],
+  'lint:api': [backend('checkstyle:check'), mockProviders('checkstyle:check')],
   'lint:web': [client('run', 'lint')],
   lint: ['lint:api', 'lint:web'],
-  'fmt:api': [backend('spotless:apply')],
+  'fmt:api': [backend('spotless:apply'), mockProviders('spotless:apply')],
   'fmt:web': [client('run', 'format')],
   fmt: ['fmt:api', prettier('--write')],
-  'fmt:check': [backend('spotless:check'), prettier('--check')],
+  'fmt:check': [backend('spotless:check'), mockProviders('spotless:check'), prettier('--check')],
   'lint:fix': ['fmt:api', client('run', 'lint:fix'), prettier('--write'), 'lint'],
-  build: [backend('-DskipTests', 'clean', 'package'), client('run', 'build')],
+  build: [
+    mockProviders('-DskipTests', 'clean', 'package'),
+    backend('-DskipTests', 'clean', 'package'),
+    client('run', 'build'),
+  ],
   check: [prettier('--check'), 'build'],
   'test:access': [
     backend('-Dtest=ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT', 'clean', 'test'),
   ],
   'test:tenancy': [
+    mockProviders('package'),
     backend(
-      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,CryptoServiceTest,MockProviderAdapterTest,ProviderAdapterRegistryTest,ProviderAttemptTest,AccountingProgressTest,PaymentRequestFingerprintTest,PaymentExecutionIT,RefundCapacityTest,RefundRequestIT,RefundExecutionIT,MoneyTest,FeeCalculatorTest,PostingTemplatesTest,JournalPostingIT,LedgerContractIT',
+      '-Dtest=ModuleBoundariesTest,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,ProviderInboxIT,ProviderEventTest,ProviderEventRoutingIT,HttpMockProviderAdapterTest,MockWebhookVerifierTest,MockWebhookEndpointIT,MockProviderHubIT,CryptoServiceTest,MockProviderAdapterTest,ProviderAdapterRegistryTest,ProviderAttemptTest,AccountingProgressTest,PaymentRequestFingerprintTest,PaymentExecutionIT,RefundCapacityTest,RefundRequestIT,RefundExecutionIT,MoneyTest,FeeCalculatorTest,PostingTemplatesTest,JournalPostingIT,LedgerContractIT',
       'clean',
       'test',
     ),
@@ -46,6 +54,8 @@ const descriptions = {
   help: 'Show these commands',
   setup: 'Install frontend dependencies from the lockfile',
   api: 'Start the backend (requires configured PostgreSQL)',
+  'mock:providers': 'Start the four local HTTP mock PSPs on port 18090',
+  'test:providers': 'Run isolated mock PSP persistence, refund and delivery tests; no PostgreSQL',
   web: 'Start the Angular development server',
   lint: 'Check Java, TypeScript and Angular templates',
   'lint:api': 'Check Java with Checkstyle',

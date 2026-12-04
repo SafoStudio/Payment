@@ -1,7 +1,12 @@
 package com.safostudio.payment.provider.adapter;
 
 /** Normalized evidence only. Raw PSP payloads, credentials and customer data do not belong here. */
-public record ProviderResult(Outcome outcome, String providerReference, String code) {
+public record ProviderResult(
+    Outcome outcome, String providerReference, String code, String customerActionUrl) {
+  public ProviderResult(Outcome outcome, String providerReference, String code) {
+    this(outcome, providerReference, code, null);
+  }
+
   public enum Outcome {
     CONFIRMED_SUCCESS,
     FINAL_DECLINE,
@@ -15,6 +20,18 @@ public record ProviderResult(Outcome outcome, String providerReference, String c
   }
 
   public ProviderResult {
+    if (customerActionUrl != null) {
+      try {
+        var uri = java.net.URI.create(customerActionUrl);
+        if (outcome != Outcome.CUSTOMER_ACTION
+            || customerActionUrl.length() > 2048
+            || uri.getHost() == null
+            || !(uri.getScheme().equals("https") || uri.getScheme().equals("http"))
+            || uri.getRawUserInfo() != null) throw new IllegalArgumentException();
+      } catch (RuntimeException invalid) {
+        throw new IllegalArgumentException("Invalid hosted customer action");
+      }
+    }
     if (outcome == null) throw new IllegalArgumentException("Outcome required");
     if (providerReference != null
         && (providerReference.isBlank() || providerReference.length() > 255))

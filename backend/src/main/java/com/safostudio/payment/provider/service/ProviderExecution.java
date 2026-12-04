@@ -42,6 +42,8 @@ public class ProviderExecution {
       return new ProviderResult(
           ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_OPERATION");
     try (var material = secrets.executionSecrets(account, request.operation().name())) {
+      var metadata = new java.util.HashMap<>(request.metadata());
+      metadata.put("providerAccountId", account.toString());
       var authenticated =
           new ProviderRequest(
               request.environment(),
@@ -54,7 +56,7 @@ public class ProviderExecution {
               request.currency(),
               request.method(),
               request.config(),
-              request.metadata(),
+              metadata,
               material.credentials());
       if (query) return adapter.status(authenticated);
       return request.operation() == ProviderRequest.Operation.SALE
