@@ -1,0 +1,71 @@
+fragment MerchantWebhookEndpointFields on MerchantWebhookEndpoint {
+  id
+  url
+  subscriptions
+  enabled
+  signingVersion
+  version
+  createdAt
+}
+query MerchantWebhookEndpoints {
+  merchantWebhookEndpoints {
+    ...MerchantWebhookEndpointFields
+  }
+}
+query MerchantWebhookDeliveries($after: String) {
+  merchantWebhookDeliveries(after: $after) {
+    items {
+      id
+      endpointId
+      eventId
+      eventType
+      state
+      attemptCount
+      replayCount
+      nextAttemptAt
+      lastStatus
+      lastErrorCode
+      deliveredAt
+      createdAt
+    }
+    hasMore
+    nextCursor
+  }
+}
+query MerchantWebhookAttempts($deliveryId: ID!) {
+  merchantWebhookAttempts(deliveryId: $deliveryId) {
+    id
+    deliveryId
+    fence
+    signingVersion
+    startedAt
+    completedAt
+    httpStatus
+    errorCode
+    outcome
+  }
+}
+mutation CreateMerchantWebhook($url: String!, $subscriptions: [String!]!) {
+  createMerchantWebhook(url: $url, subscriptions: $subscriptions) {
+    endpoint {
+      ...MerchantWebhookEndpointFields
+    }
+    secret
+  }
+}
+mutation ConfigureMerchantWebhook($id: ID!, $version: String!, $enabled: Boolean!) {
+  configureMerchantWebhook(id: $id, version: $version, enabled: $enabled) {
+    ...MerchantWebhookEndpointFields
+  }
+}
+mutation RotateMerchantWebhook($id: ID!, $version: String!) {
+  rotateMerchantWebhook(id: $id, version: $version) {
+    endpoint {
+      ...MerchantWebhookEndpointFields
+    }
+    secret
+  }
+}
+mutation ReplayMerchantWebhook($deliveryId: ID!) {
+  replayMerchantWebhook(deliveryId: $deliveryId)
+}

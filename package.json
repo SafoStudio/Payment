@@ -11,6 +11,7 @@
     "api": "node tools/dev.mjs api",
     "mock:providers": "node tools/dev.mjs mock:providers",
     "demo:providers": "node tools/demo-providers.mjs",
+    "demo:merchant": "node --env-file-if-exists=.env tools/demo-merchant.mjs",
     "test:providers": "node tools/dev.mjs test:providers",
     "web": "node tools/dev.mjs web",
     "lint": "node tools/dev.mjs lint",

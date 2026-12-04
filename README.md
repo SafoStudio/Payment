@@ -1,6 +1,6 @@
 # PSP Hub
 
-PSP Hub is being refactored into a platform with organization membership, platform-owned PSP accounts and isolated merchant operations. The active application provides registration, email verification, password/passkey sign-in, organizations and member administration. Financial APIs and worker processing stay closed until the tenant/account cutover is complete.
+PSP Hub provides organization workspaces, platform-owned PSP accounts and isolated merchant operations. The application includes identity/member administration, a SANDBOX merchant API with scoped keys, payment/refund requests and signed outgoing webhooks. Execution and delivery workers require explicit scoped provisioning. See the [merchant API contract and local demo](backend/MERCHANT_API.md).
 
 The database has a new incompatible baseline for empty databases, with organization/environment isolation, platform accounts/books, scoped repositories and RLS. Existing V1–V42 databases are not migration targets. The seed contains a disabled sandbox mock account and empty books; no funds or production identities.
 
@@ -27,7 +27,7 @@ From the repository root, create `.env` if it does not already exist.
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Set your local passwords and keep `POSTGRES_APP_USER=app_user`. Rename the template's `APP_PROVIDER_CREDENTIALS_KEY` variable to `PROVIDER_CREDENTIALS_KEY` to match the Spring configuration. Set it to a Base64 string containing 32 random bytes. The following commands print a value to put in `.env`.
+Set your local passwords and keep `POSTGRES_APP_USER=app_user`. Set `PROVIDER_CREDENTIALS_KEY` to a Base64 string containing 32 random bytes. The following commands print a value to put in `.env`.
 
 ```powershell
 $providerKeyBytes = [byte[]]::new(32)

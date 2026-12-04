@@ -41,6 +41,16 @@ public record ExecutionContext(
 
   public ExecutionContext {
     permissions = Set.copyOf(permissions);
+    if (actor == Actor.API_KEY
+        && (scope != Scope.ORGANIZATION
+            || actorEmail != null
+            || platformEntityId != null
+            || serviceGrantId != null
+            || initiatedBy != null
+            || authenticatedAt != null
+            || automationRunId != null
+            || authenticationVersion != 0))
+      throw new IllegalArgumentException("API keys require an organization-only machine identity");
     if (scope == Scope.ORGANIZATION && organizationId == null)
       throw new IllegalArgumentException("Organization scope requires an organization");
     if (scope != Scope.ORGANIZATION && organizationId != null)

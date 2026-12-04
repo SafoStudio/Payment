@@ -1,6 +1,6 @@
 # PSP Hub backend
 
-Java 21, Spring Boot, Spring GraphQL, Spring Data JDBC, PostgreSQL 17 and Flyway. The active API provides identity, organizations, memberships and platform user administration. Financial APIs and worker processors remain closed during the tenant/account cutover.
+Java 21, Spring Boot, Spring GraphQL, Spring Data JDBC, PostgreSQL 17 and Flyway. The active API provides identity, organization workspaces, provider configuration and a SANDBOX merchant REST API. See the [merchant API contract and setup](MERCHANT_API.md). Merchant workers require explicit configuration and scoped grants.
 
 ## Database baseline
 
@@ -33,9 +33,9 @@ Global authentication lookups use exact email/actor functions. Verification/rese
 
 `worker_tasks` persists SAGA and OUTBOX delivery tasks, with scope, schema version, aggregate/event reference, service grant, correlation/causation, retry time, attempts, lease token and monotonically increasing fence. Outbox events are immutable; delivery state lives in tasks.
 
-The separate `app_worker` queue role has only EXECUTE on `claim_worker_task`; it cannot read business tables or event payloads. A migration owner must explicitly provision `worker_assignments` and scoped expiring `service_grants`. HTTP/runtime credentials cannot claim tasks or manage grants. `WorkerClaims` is deliberately not a Spring HTTP bean or scheduler.
+The separate `app_worker` queue role has narrow EXECUTE grants for task claims and merchant webhook claims/results. Webhook claims release only the leased recipient's immutable payload and encrypted signing key after checking the current scoped grant and assignment. It cannot read business or secret tables. A migration owner explicitly provisions `worker_assignments` and expiring `service_grants`. HTTP credentials cannot claim tasks or manage grants.
 
-After claim, business access uses the lease's SERVICE `ExecutionContext` and the normal `app_user` transaction path. RLS checks grant scope, permission, version, revocation, expiry and organization lifecycle. Local writes must call `WorkerTaskRepository.lock` and complete/retry with the same token and fence in that short transaction. Network calls must occur outside it. Scheduling and financial processing remain disabled; PSP recovery and posting workflows follow in later stages.
+After claim, business access uses the lease's SERVICE `ExecutionContext` and the normal `app_user` transaction path. RLS checks grant scope, permission, version, revocation, expiry and organization lifecycle. Local writes complete/retry with the same token and fence in a short transaction. Network calls occur outside it. The opt-in merchant execution worker runs the existing payment/refund state machines; refund requests still require independent platform FINANCE approval and monetary reservation. Merchant webhook workers maintain separate recipient queues and never acknowledge a shared outbox event for another consumer.
 
 Notification delivery uses a narrow function that checks the current service grant, event scope and active recipient, and deduplicates by event/recipient. Workers receive no inbox read permission or direct table INSERT grant.
 

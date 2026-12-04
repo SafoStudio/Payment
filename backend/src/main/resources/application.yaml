@@ -91,6 +91,15 @@ logging:
       file-name-pattern: '${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz'
 
 payment:
+  merchant:
+    worker-password: ${MERCHANT_WORKER_PASSWORD:}
+    execution:
+      enabled: ${MERCHANT_EXECUTION_ENABLED:false}
+      service-id: ${MERCHANT_EXECUTION_SERVICE_ID:}
+    webhooks:
+      enabled: ${MERCHANT_WEBHOOKS_ENABLED:false}
+      service-id: ${MERCHANT_WEBHOOK_SERVICE_ID:}
+      sandbox-loopback-origins: ${MERCHANT_WEBHOOK_SANDBOX_LOOPBACK_ORIGINS:}
   provider:
     credentials-key: ${PROVIDER_CREDENTIALS_KEY}
     active-key-version: ${PROVIDER_ACTIVE_KEY_VERSION:1}

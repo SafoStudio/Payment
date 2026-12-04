@@ -5,6 +5,8 @@ import com.safostudio.payment.refund.domain.RefundRequestCommand;
 import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.DataScope;
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,19 +36,35 @@ public class RefundRepository {
     var s = DataScope.tenant();
     return jdbc.query(
         "SELECT r.id,r.payment_id,r.amount,r.currency,r.status,r.accounting_status,COALESCE(o.review_required,false) AS review_required,o.last_error_code FROM refunds r LEFT JOIN refund_operations o ON o.refund_id=r.id WHERE r.organization_id=? AND r.environment=? AND r.payment_id=? ORDER BY r.created_at DESC,r.id DESC",
-        (r, n) ->
-            new Refund(
-                r.getObject(1, UUID.class),
-                r.getObject(2, UUID.class),
-                r.getBigDecimal(3),
-                r.getString(4),
-                r.getString(5),
-                r.getString(6),
-                r.getBoolean(7),
-                r.getString(8)),
+        this::refund,
         s.id(),
         s.environment().name(),
         payment);
+  }
+
+  public Optional<Refund> find(UUID id) {
+    var scope = DataScope.tenant();
+    return jdbc
+        .query(
+            "SELECT r.id,r.payment_id,r.amount,r.currency,r.status,r.accounting_status,COALESCE(o.review_required,false) AS review_required,o.last_error_code FROM refunds r LEFT JOIN refund_operations o ON o.refund_id=r.id WHERE r.organization_id=? AND r.environment=? AND r.id=?",
+            this::refund,
+            scope.id(),
+            scope.environment().name(),
+            id)
+        .stream()
+        .findFirst();
+  }
+
+  private Refund refund(ResultSet r, int index) throws SQLException {
+    return new Refund(
+        r.getObject(1, UUID.class),
+        r.getObject(2, UUID.class),
+        r.getBigDecimal(3),
+        r.getString(4),
+        r.getString(5),
+        r.getString(6),
+        r.getBoolean(7),
+        r.getString(8));
   }
 
   public UUID request(RefundRequestCommand command, String fingerprint) {

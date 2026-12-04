@@ -1,0 +1,44 @@
+fragment OrganizationApiKeyFields on OrganizationApiKey {
+  id
+  label
+  prefix
+  scopes
+  createdAt
+  expiresAt
+  revokedAt
+  lastUsedAt
+  version
+  replacedBy
+}
+
+query OrganizationApiKeys($after: String) {
+  organizationApiKeys(after: $after) {
+    items {
+      ...OrganizationApiKeyFields
+    }
+    hasMore
+    nextCursor
+  }
+}
+
+mutation IssueOrganizationApiKey($label: String!, $scopes: [String!]!, $expiresAt: String!) {
+  issueOrganizationApiKey(label: $label, scopes: $scopes, expiresAt: $expiresAt) {
+    key {
+      ...OrganizationApiKeyFields
+    }
+    secret
+  }
+}
+
+mutation RotateOrganizationApiKey($id: ID!, $expiresAt: String!) {
+  rotateOrganizationApiKey(id: $id, expiresAt: $expiresAt) {
+    key {
+      ...OrganizationApiKeyFields
+    }
+    secret
+  }
+}
+
+mutation RevokeOrganizationApiKey($id: ID!) {
+  revokeOrganizationApiKey(id: $id)
+}

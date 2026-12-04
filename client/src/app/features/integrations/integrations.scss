@@ -1,0 +1,47 @@
+:host {
+  display: grid;
+  gap: var(--space-md);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+section,
+form {
+  display: grid;
+  gap: var(--space-sm);
+  min-inline-size: 0;
+  padding: var(--panel-padding);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+label,
+fieldset {
+  display: grid;
+  gap: var(--space-sm);
+  min-inline-size: 0;
+}
+
+fieldset {
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+
+.ui-button {
+  justify-self: start;
+}
+
+code {
+  display: block;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

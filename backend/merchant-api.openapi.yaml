@@ -1,0 +1,251 @@
+openapi: 3.0.3
+info:
+  title: PSP Hub merchant API
+  version: 1.0.0
+  description: >-
+    SANDBOX server-to-server contract. The bearer key fixes organization/environment.
+    Cookie/Basic authentication and organization/environment override headers are rejected.
+    Keys allow 120 authenticated requests per fixed UTC minute. Responses carry
+    X-Request-Id and Cache-Control no-store. Creation POST bodies are strict JSON, at most 8192
+    bytes, with no unknown/duplicate fields or trailing documents. A 202 acknowledges
+    a command; GET endpoints report current resource state. USD/EUR are supported.
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - MerchantKey: []
+paths:
+  /api/v1/payments:
+    post:
+      operationId: createPayment
+      summary: Accept an idempotent payment command
+      x-required-scope: org:payment:create
+      description: >-
+        Uses an own eligible binding or own routing rules. Deadline, timeout and worker
+        grant are server-owned. Identical retries return the same ID. Changed business
+        fields with the same key/reference conflict. New commands require an explicitly
+        provisioned sandbox execution policy. No HTTP request selects a service grant.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePayment'
+      responses:
+        '202':
+          description: Accepted, including an identical replay; Location is the payment status URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedPayment'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/payments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+    get:
+      operationId: paymentStatus
+      summary: Read an own payment's current status
+      x-required-scope: org:payment:read
+      responses:
+        '200':
+          description: Current authorized status; the hosted URL is shown only during CUSTOMER_ACTION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentStatus'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/payments/{id}/refunds:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+    get:
+      operationId: paymentRefunds
+      summary: List an own payment's refunds
+      x-required-scope: org:refund:read
+      responses:
+        '200':
+          description: Current refund states
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RefundStatus'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: requestRefund
+      summary: Request a refund awaiting independent finance approval
+      x-required-scope: org:refund:request
+      description: >-
+        Requires payment/refund read scopes. Atomically holds refundable quota against
+        the original capture/account with an API_KEY maker. Does not approve, reserve
+        ledger money or dispatch the refund. The internal accounting workflow must
+        obtain independent platform FINANCE approval and explicitly schedule execution.
+        Identical retries return the same refund ID.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestRefund'
+      responses:
+        '202':
+          description: Accepted; Location is the original payment's refund list URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedRefund'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/payments/{id}/refunds/{refundId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/PaymentId'
+      - name: refundId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: cancelRefundRequest
+      summary: Cancel an unreserved API-created refund request
+      x-required-scope: org:refund:request
+      description: >-
+        Empty body; naturally idempotent, no Idempotency-Key header is required.
+        A current organization key can cancel its organization's unreserved API request,
+        including one created by an expired/revoked key. Cannot cancel human-made requests,
+        another payment/organization, or a request with a monetary reservation. Cancellation
+        releases only workflow quota and preserves the original maker evidence.
+      responses:
+        '200':
+          description: Cancelled, including an identical retry
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id, paymentId, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [CANCELLED] }
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    MerchantKey:
+      type: http
+      scheme: bearer
+      bearerFormat: psh_sbx_<public UUID hex>_<256-bit random secret>
+  parameters:
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,200}$' }
+      description: Stable command identity within organization/environment/operation
+  responses:
+    Error:
+      description: >-
+        400 INVALID_REQUEST/API_KEY_SCOPE_IS_FIXED; 401 UNAUTHENTICATED;
+        403 FORBIDDEN; 404 NOT_FOUND (also for foreign payments); 405 METHOD_NOT_ALLOWED;
+        409 IDEMPOTENCY_CONFLICT/OPERATION_NOT_ALLOWED; 413 PAYLOAD_TOO_LARGE;
+        429 RATE_LIMITED (Retry-After 60); 503 TEMPORARILY_UNAVAILABLE.
+        No SQL/provider/credential details are returned.
+      headers:
+        X-Request-Id:
+          schema: { type: string, format: uuid }
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+          description: Present for rate-limited requests
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [code, requestId]
+            properties:
+              code: { type: string }
+              requestId: { type: string, format: uuid }
+  schemas:
+    Amount:
+      type: string
+      pattern: '^[0-9]{1,15}(\.[0-9]{1,4})?$'
+      description: Exact positive decimal in commands, with the currency's precision
+      example: '10.00'
+    Currency:
+      type: string
+      enum: [USD, EUR]
+    CreatePayment:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, method, merchantReference]
+      properties:
+        amount: { $ref: '#/components/schemas/Amount' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        method: { type: string, enum: [CARD, BANK_TRANSFER, WALLET] }
+        merchantReference: { type: string, minLength: 1, maxLength: 200 }
+        bindingId:
+          type: string
+          format: uuid
+          description: Optional own eligible merchant binding; never a root account/grant
+    RequestRefund:
+      type: object
+      additionalProperties: false
+      required: [amount, currency, reason]
+      properties:
+        amount: { $ref: '#/components/schemas/Amount' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    AcceptedPayment:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [ACCEPTED] }
+    AcceptedRefund:
+      type: object
+      additionalProperties: false
+      required: [id, paymentId, status]
+      properties:
+        id: { type: string, format: uuid }
+        paymentId: { type: string, format: uuid }
+        status: { type: string, enum: [ACCEPTED] }
+    PaymentStatus:
+      type: object
+      additionalProperties: false
+      required: [id, status, accountingStatus, reviewRequired, fundingConfirmed]
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [CREATED, PENDING, CUSTOMER_ACTION, UNKNOWN, SUCCEEDED, FAILED, CANCELLED]
+        accountingStatus: { $ref: '#/components/schemas/AccountingStatus' }
+        reviewRequired: { type: boolean }
+        fundingConfirmed: { type: boolean }
+        customerActionUrl: { type: string, format: uri, nullable: true }
+    AccountingStatus:
+      type: string
+      enum: [NOT_REQUIRED, POSTING_REQUIRED, EXCEPTION, POSTED]
+    RefundStatus:
+      type: object
+      additionalProperties: false
+      required: [id, amount, currency, status, accountingStatus, reviewRequired]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Amount' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        status:
+          type: string
+          enum: [REQUESTED, APPROVED, RESERVED, PENDING, UNKNOWN, SUCCEEDED, FAILED, CANCELLED]
+        accountingStatus: { $ref: '#/components/schemas/AccountingStatus' }
+        reviewRequired: { type: boolean }

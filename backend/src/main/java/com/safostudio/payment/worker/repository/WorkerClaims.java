@@ -20,6 +20,15 @@ public final class WorkerClaims {
 
   public Optional<WorkerLease> claim(UUID service, String kind, int leaseSeconds)
       throws SQLException {
+    return claim(service, kind, leaseSeconds, false);
+  }
+
+  public Optional<WorkerLease> claimMerchant(UUID service, int leaseSeconds) throws SQLException {
+    return claim(service, "SAGA", leaseSeconds, true);
+  }
+
+  private Optional<WorkerLease> claim(UUID service, String kind, int leaseSeconds, boolean merchant)
+      throws SQLException {
     try (var connection = queue.getConnection()) {
       connection.setAutoCommit(false);
       try {
@@ -30,7 +39,10 @@ public final class WorkerClaims {
         }
         WorkerLease result = null;
         try (var statement =
-            connection.prepareStatement("SELECT * FROM claim_worker_task(?,?,?)")) {
+            connection.prepareStatement(
+                merchant
+                    ? "SELECT * FROM claim_merchant_execution_task(?,?,?)"
+                    : "SELECT * FROM claim_worker_task(?,?,?)")) {
           statement.setObject(1, service);
           statement.setString(2, kind);
           statement.setInt(3, leaseSeconds);

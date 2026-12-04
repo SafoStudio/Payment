@@ -1,0 +1,33 @@
+type OrganizationApiKey {
+  id: ID!
+  label: String!
+  prefix: String!
+  scopes: [String!]!
+  createdAt: String!
+  expiresAt: String!
+  revokedAt: String
+  lastUsedAt: String
+  version: String!
+  replacedBy: ID
+}
+type IssuedOrganizationApiKey {
+  key: OrganizationApiKey!
+  secret: String!
+}
+extend type Query {
+  organizationApiKeys(after: String): OrganizationApiKeyPage!
+}
+type OrganizationApiKeyPage {
+  items: [OrganizationApiKey!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
+extend type Mutation {
+  issueOrganizationApiKey(
+    label: String!
+    scopes: [String!]!
+    expiresAt: String!
+  ): IssuedOrganizationApiKey!
+  rotateOrganizationApiKey(id: ID!, expiresAt: String!): IssuedOrganizationApiKey!
+  revokeOrganizationApiKey(id: ID!): Boolean!
+}

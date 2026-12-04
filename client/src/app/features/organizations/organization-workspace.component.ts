@@ -57,6 +57,8 @@ export class OrganizationWorkspaceComponent {
       label: 'PSP connections & routing',
       permission: 'org:provider_connection:read',
     },
+    { path: 'api-keys', label: 'API keys', permission: 'org:api_key:read' },
+    { path: 'webhooks', label: 'Webhooks', permission: 'org:webhook:read' },
     { path: 'accounts', label: 'Accounts', permission: 'org:ledger:read' },
     { path: 'fees', label: 'Fee agreements', permission: 'org:fee:read' },
     { path: 'audit', label: 'Audit', permission: 'org:audit:read' },

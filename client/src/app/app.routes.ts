@@ -69,6 +69,18 @@ export const routes: Routes = [
             loadComponent: () =>
               import('@features/providers/connections.page').then((m) => m.ConnectionsPage),
           },
+          {
+            path: 'api-keys',
+            data: { permission: 'org:api_key:read' },
+            loadComponent: () =>
+              import('@features/integrations/api-keys.page').then((m) => m.ApiKeysPage),
+          },
+          {
+            path: 'webhooks',
+            data: { permission: 'org:webhook:read' },
+            loadComponent: () =>
+              import('@features/integrations/webhooks.page').then((m) => m.WebhooksPage),
+          },
           ...[
             { path: 'accounts', permission: 'org:ledger:read' },
             { path: 'fees', permission: 'org:fee:read' },

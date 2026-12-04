@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-/** Internal request/cancel/read only. No provider dispatch endpoint or scheduler. */
+/** Scoped request/cancel/read; provider dispatch requires a separate approved SERVICE workflow. */
 @Service
 @RequiredArgsConstructor
 public class RefundCommands {
@@ -45,5 +45,9 @@ public class RefundCommands {
 
   public List<RefundRepository.Refund> forPayment(UUID paymentId) {
     return transactions.read(ExecutionContexts.require(), () -> repository.forPayment(paymentId));
+  }
+
+  public Optional<RefundRepository.Refund> find(UUID refundId) {
+    return transactions.read(ExecutionContexts.require(), () -> repository.find(refundId));
   }
 }

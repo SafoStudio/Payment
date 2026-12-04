@@ -1,0 +1,54 @@
+type MerchantWebhookEndpoint {
+  id: ID!
+  url: String!
+  subscriptions: [String!]!
+  enabled: Boolean!
+  signingVersion: Int!
+  version: String!
+  createdAt: String!
+}
+type IssuedMerchantWebhook {
+  endpoint: MerchantWebhookEndpoint!
+  secret: String!
+}
+type MerchantWebhookDelivery {
+  id: ID!
+  endpointId: ID!
+  eventId: ID!
+  eventType: String!
+  state: String!
+  attemptCount: Int!
+  replayCount: Int!
+  nextAttemptAt: String!
+  lastStatus: Int
+  lastErrorCode: String
+  deliveredAt: String
+  createdAt: String!
+}
+type MerchantWebhookDeliveryPage {
+  items: [MerchantWebhookDelivery!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
+type MerchantWebhookAttempt {
+  id: ID!
+  deliveryId: ID!
+  fence: String!
+  signingVersion: Int!
+  startedAt: String!
+  completedAt: String!
+  httpStatus: Int
+  errorCode: String
+  outcome: String!
+}
+extend type Query {
+  merchantWebhookEndpoints: [MerchantWebhookEndpoint!]!
+  merchantWebhookDeliveries(after: String): MerchantWebhookDeliveryPage!
+  merchantWebhookAttempts(deliveryId: ID!): [MerchantWebhookAttempt!]!
+}
+extend type Mutation {
+  createMerchantWebhook(url: String!, subscriptions: [String!]!): IssuedMerchantWebhook!
+  configureMerchantWebhook(id: ID!, version: String!, enabled: Boolean!): MerchantWebhookEndpoint!
+  rotateMerchantWebhook(id: ID!, version: String!): IssuedMerchantWebhook!
+  replayMerchantWebhook(deliveryId: ID!): Boolean!
+}

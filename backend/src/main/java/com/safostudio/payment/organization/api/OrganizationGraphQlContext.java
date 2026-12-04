@@ -46,6 +46,17 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
   private static final Set<String> WORKSPACE_TENANT =
       Set.of(
           "organizationAccounts",
+          "organizationApiKeys",
+          "merchantWebhookEndpoints",
+          "merchantWebhookDeliveries",
+          "merchantWebhookAttempts",
+          "createMerchantWebhook",
+          "configureMerchantWebhook",
+          "rotateMerchantWebhook",
+          "replayMerchantWebhook",
+          "issueOrganizationApiKey",
+          "rotateOrganizationApiKey",
+          "revokeOrganizationApiKey",
           "organizationBalances",
           "organizationStatement",
           "organizationFeeAgreements",
