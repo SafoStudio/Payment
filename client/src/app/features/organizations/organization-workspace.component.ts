@@ -60,6 +60,7 @@ export class OrganizationWorkspaceComponent {
     { path: 'api-keys', label: 'API keys', permission: 'org:api_key:read' },
     { path: 'webhooks', label: 'Webhooks', permission: 'org:webhook:read' },
     { path: 'accounts', label: 'Accounts', permission: 'org:ledger:read' },
+    { path: 'payouts', label: 'Payouts & recovery', permission: 'org:payout:read' },
     { path: 'fees', label: 'Fee agreements', permission: 'org:fee:read' },
     { path: 'audit', label: 'Audit', permission: 'org:audit:read' },
     { path: 'notifications', label: 'Notifications', permission: 'org:notification:read' },

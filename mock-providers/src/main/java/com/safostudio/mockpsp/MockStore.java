@@ -41,7 +41,15 @@ public class MockStore implements AutoCloseable {
   public record State(
       Map<UUID, Account> accounts,
       Map<String, Operation> operations,
-      Map<UUID, Delivery> deliveries) {}
+      Map<UUID, Delivery> deliveries,
+      Map<UUID, Contracts.Report> reports) {
+    public State(
+        Map<UUID, Account> accounts,
+        Map<String, Operation> operations,
+        Map<UUID, Delivery> deliveries) {
+      this(accounts, operations, deliveries, null);
+    }
+  }
 
   private final ObjectMapper json = new ObjectMapper();
   private final Path file;
@@ -131,8 +139,16 @@ public class MockStore implements AutoCloseable {
   public synchronized Submission submit(Account account, Request request, long now) {
     requireCurrent(account);
     if (request.method() == null
-        || !Provider.find(account.provider()).methods.contains(request.method()))
+        || !(request.kind().equals("PAYOUT")
+            ? request.method().equals("BANK_TRANSFER")
+            : Provider.find(account.provider()).methods.contains(request.method())))
       throw new Rejected(400, "UNSUPPORTED_METHOD");
+    if (request.kind().equals("PAYOUT")
+        && !request
+            .metadata()
+            .getOrDefault("beneficiaryReference", "")
+            .matches("^mock-bank:[A-Za-z0-9_-]{3,160}$"))
+      throw new Rejected(400, "VERIFIED_MOCK_BENEFICIARY_REQUIRED");
     String key = key(account.id(), request.operationId());
     var existing = state.operations().get(key);
     if (existing != null) {
@@ -144,6 +160,19 @@ public class MockStore implements AutoCloseable {
     if (request.kind().equals("REFUND")) requireRefundCapacity(account, request);
     else if (request.originalReference() != null)
       throw new Rejected(400, "UNEXPECTED_ORIGINAL_REFERENCE");
+    if (request.kind().equals("PAYOUT")) {
+      BigDecimal available = BigDecimal.ZERO;
+      for (var prior : state.operations().values()) {
+        if (!prior.accountId().equals(account.id()) || prior.outcome().equals("FINAL_DECLINE"))
+          continue;
+        var value = new BigDecimal(prior.request().amount());
+        if (prior.request().kind().equals("SALE")) {
+          if (prior.outcome().equals("CONFIRMED_SUCCESS")) available = available.add(value);
+        } else available = available.subtract(value);
+      }
+      if (available.compareTo(new BigDecimal(request.amount())) < 0)
+        throw new Rejected(409, "INSUFFICIENT_PROVIDER_LIQUIDITY");
+    }
     String outcome =
         switch (request.scenario()) {
           case DECLINE -> "FINAL_DECLINE";
@@ -206,6 +235,59 @@ public class MockStore implements AutoCloseable {
         ? new Reply(
             operationId, null, "UNKNOWN", "MOCK_OPERATION_NOT_FOUND", null, null, null, null)
         : reply(operation);
+  }
+
+  public synchronized Contracts.ReportPage report(
+      Account account, long from, long until, UUID reportId, int offset, int limit) {
+    requireCurrent(account);
+    if (from < 0
+        || until <= from
+        || until > System.currentTimeMillis()
+        || limit < 1
+        || limit > 500
+        || offset < 0) throw new Rejected(400, "INVALID_REPORT_RANGE");
+    var reports =
+        new HashMap<>(state.reports() == null ? Map.<UUID, Contracts.Report>of() : state.reports());
+    var report = reports.get(reportId);
+    if (report == null) {
+      if (offset != 0) throw new Rejected(404, "REPORT_NOT_FOUND");
+      var lines =
+          state.operations().values().stream()
+              .filter(
+                  o ->
+                      o.accountId().equals(account.id())
+                          && o.createdAt() >= from
+                          && o.createdAt() < until)
+              .sorted(java.util.Comparator.comparing(o -> o.request().operationId()))
+              .map(
+                  o ->
+                      new Contracts.ReportLine(
+                          o.request().operationId(),
+                          o.request().kind(),
+                          o.reference(),
+                          o.outcome(),
+                          o.request().amount(),
+                          o.request().currency(),
+                          "0",
+                          o.request().amount(),
+                          o.createdAt()))
+              .toList();
+      report = new Contracts.Report(reportId, account.id(), from, until, lines);
+      reports.put(reportId, report);
+      save(new State(state.accounts(), state.operations(), state.deliveries(), reports));
+    }
+    if (!report.accountId().equals(account.id())
+        || report.from() != from
+        || report.until() != until) throw new Rejected(409, "REPORT_SCOPE_CONFLICT");
+    if (offset > report.lines().size()) throw new Rejected(400, "INVALID_REPORT_OFFSET");
+    return new Contracts.ReportPage(
+        reportId,
+        account.id(),
+        from,
+        until,
+        report.lines().size(),
+        offset,
+        report.lines().subList(offset, Math.min(offset + limit, report.lines().size())));
   }
 
   public synchronized Reply complete(Account account, UUID id, boolean success, long now) {
@@ -446,6 +528,13 @@ public class MockStore implements AutoCloseable {
   }
 
   private void save(State next) {
+    if (next.reports() == null)
+      next =
+          new State(
+              next.accounts(),
+              next.operations(),
+              next.deliveries(),
+              state == null || state.reports() == null ? Map.of() : state.reports());
     Path temporary = null;
     try {
       byte[] bytes = json.writeValueAsBytes(next);

@@ -71,7 +71,8 @@ public final class Contracts {
       Map<String, String> metadata,
       Scenario scenario) {
     public Request {
-      if (operationId == null || !Set.of("SALE", "REFUND").contains(kind == null ? "" : kind))
+      if (operationId == null
+          || !Set.of("SALE", "REFUND", "PAYOUT").contains(kind == null ? "" : kind))
         throw new Rejected(400, "INVALID_OPERATION");
       try {
         var money = new BigDecimal(amount);
@@ -128,6 +129,29 @@ public final class Contracts {
       String actionUrl) {}
 
   public record Submission(Reply reply, boolean lostResponse, boolean transientFailure) {}
+
+  public record ReportLine(
+      UUID operationId,
+      String kind,
+      String reference,
+      String outcome,
+      String amount,
+      String currency,
+      String fee,
+      String net,
+      long occurredAt) {}
+
+  public record Report(
+      UUID id, UUID accountId, long from, long until, java.util.List<ReportLine> lines) {}
+
+  public record ReportPage(
+      UUID reportId,
+      UUID accountId,
+      long from,
+      long until,
+      int total,
+      int offset,
+      java.util.List<ReportLine> lines) {}
 
   public record Event(
       String eventId,

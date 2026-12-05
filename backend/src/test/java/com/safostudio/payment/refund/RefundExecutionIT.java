@@ -51,6 +51,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Complete REFUND provider/ledger failure-injection against payment_test, without an auto worker.
  */
 class RefundExecutionIT extends RefundFixture {
+  @Autowired com.safostudio.payment.treasury.service.TreasuryService treasury;
   @Autowired RefundExecutionRepository refundExecution;
   @Autowired RefundExecutionService execution;
   Instant deadline;
@@ -834,17 +835,31 @@ class RefundExecutionIT extends RefundFixture {
             otherPayment,
             service);
     ExecutionContexts.call(executor, () -> postings.funding(funding, usd("0")));
-    var payout = UUID.randomUUID();
+    var permissions = new java.util.HashSet<>(executor.permissions());
+    permissions.add("platform:treasury:execute");
     ownerJdbc()
         .update(
-            "INSERT INTO outbox_events(id,scope_kind,scope_id,organization_id,environment,event_type,schema_version,aggregate_type,aggregate_id,aggregate_version,actor_kind,actor_id,correlation_id,payload) VALUES(?,'ORGANIZATION',?,?,'SANDBOX','LEDGER_RESERVATION_REQUESTED',1,'MERCHANT_PROVIDER_ACCOUNT',?,200,'USER',?,'own-payout',?::jsonb)",
-            payout,
-            org,
-            org,
-            binding,
-            alice,
-            "{\"kind\":\"PAYOUT\",\"amount\":\"100\",\"currency\":\"USD\",\"requestReference\":\"own-payout\",\"reason\":\"Fixture payout\",\"authenticationVersion\":0,\"membershipVersion\":0}");
-    var payoutApproval = ExecutionContexts.call(executor, () -> contracts.prepare(payout));
+            "UPDATE service_grants SET permissions=?::text[] WHERE id=?",
+            "{" + String.join(",", permissions) + "}",
+            grant);
+    executor = TreasuryIT.permissions(executor, permissions);
+    ownerJdbc()
+        .update(
+            "INSERT INTO treasury_policies(provider_account_id,currency,minimum_liquidity,maximum_payout,enabled) VALUES(?,'USD',0,100,true)",
+            root);
+    var destination =
+        ExecutionContexts.call(
+            tenant, () -> treasury.destination(binding, "mock-bank:refund-fixture", "USD"));
+    ExecutionContexts.call(
+        finance,
+        () -> treasury.reviewDestination(destination, 1, "bank-verification-fixture", false));
+    var payout =
+        ExecutionContexts.call(
+            tenant,
+            () ->
+                treasury.request(
+                    binding, destination, "100", "USD", "own-payout", "Fixture payout"));
+    var payoutApproval = ExecutionContexts.call(executor, () -> treasury.prepare(payout));
     var hash = tx.read(executor, () -> ledger.approval(payoutApproval).payloadHash());
     ExecutionContexts.call(finance, () -> contracts.approve(payoutApproval, hash));
     ExecutionContexts.call(executor, () -> contracts.reserve(payoutApproval));

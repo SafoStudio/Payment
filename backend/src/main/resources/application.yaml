@@ -91,6 +91,11 @@ logging:
       file-name-pattern: '${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz'
 
 payment:
+  treasury:
+    enabled: ${TREASURY_WORKER_ENABLED:false}
+    worker-password: ${TREASURY_WORKER_PASSWORD:}
+    service-id: ${TREASURY_SERVICE_ID:}
+    grant-id: ${TREASURY_GRANT_ID:}
   merchant:
     worker-password: ${MERCHANT_WORKER_PASSWORD:}
     execution:

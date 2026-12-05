@@ -1,0 +1,92 @@
+enum TreasuryResource {
+  DESTINATIONS
+  PAYOUTS
+  REPORTS
+  CASES
+  RECOVERIES
+  HOLDS
+  IMPORTS
+}
+type TreasuryEntry {
+  id: ID!
+  organizationId: ID
+  kind: String!
+  state: String!
+  amount: String
+  currency: String
+  reference: String
+  version: String!
+  detail: String
+  createdAt: String!
+}
+type TreasuryPage {
+  items: [TreasuryEntry!]!
+  hasMore: Boolean!
+  nextCursor: String
+}
+type SettlementBatch {
+  currency: String!
+  saleCount: Int!
+  gross: String!
+  fees: String!
+  net: String!
+  refunds: String!
+  payouts: String!
+  transfers: String!
+}
+type TreasuryPosition {
+  currency: String!
+  reportCash: String
+  sourceAvailable: String!
+  sourcePending: String!
+  sourceHeld: String!
+  bookAssets: String!
+  merchantLiabilities: String!
+  merchantReceivables: String!
+  feeIncome: String!
+  balanceGap: String!
+}
+input PayoutRequestInput {
+  bindingId: ID!
+  destinationId: ID!
+  amount: String!
+  currency: String!
+  requestReference: String!
+  reason: String!
+}
+extend type Query {
+  treasuryEntries(resource: TreasuryResource!, after: String): TreasuryPage!
+  settlementBatches(reportId: ID!): [SettlementBatch!]!
+  treasuryPosition(reportId: ID!): [TreasuryPosition!]!
+}
+extend type Mutation {
+  requestSettlementImport(accountId: ID!, from: String!, until: String!, reference: ID!): ID!
+  requestPayoutDestination(bindingId: ID!, beneficiaryReference: String!, currency: String!): ID!
+  reviewPayoutDestination(
+    id: ID!
+    version: String!
+    verificationReference: String!
+    revoke: Boolean!
+  ): ID!
+  requestPayout(input: PayoutRequestInput!): ID!
+  cancelPayout(id: ID!): Boolean!
+  approvePayout(id: ID!, payloadHash: String!): ID!
+  approveSettlementReport(id: ID!): ID!
+  reviewReconciliationCase(id: ID!, version: String!, reason: String!, repair: Boolean!): ID!
+  placeTreasuryHold(
+    organizationId: ID!
+    bindingId: ID!
+    amount: String!
+    currency: String!
+    reason: String!
+  ): ID!
+  releaseTreasuryHold(id: ID!, reason: String!): ID!
+  requestTreasuryRecovery(
+    refundId: ID
+    repaymentBindingId: ID
+    repaymentAmount: String
+    requestReference: String!
+    reason: String!
+  ): ID!
+  approveTreasuryRecovery(id: ID!): ID!
+}

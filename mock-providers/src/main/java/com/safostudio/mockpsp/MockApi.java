@@ -125,6 +125,18 @@ public class MockApi {
     return store.operations(account(provider, request));
   }
 
+  @GetMapping("/v1/{provider}/reports/{reportId}")
+  public Contracts.ReportPage report(
+      @PathVariable String provider,
+      @PathVariable UUID reportId,
+      @RequestParam long from,
+      @RequestParam long until,
+      @RequestParam(defaultValue = "0") int offset,
+      @RequestParam(defaultValue = "200") int limit,
+      HttpServletRequest request) {
+    return store.report(account(provider, request), from, until, reportId, offset, limit);
+  }
+
   @PostMapping("/v1/{provider}/operations/{operation}/complete")
   public Reply complete(
       @PathVariable String provider,

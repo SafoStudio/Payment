@@ -20,6 +20,13 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
+  {
+    id: 'treasury',
+    label: 'Treasury & reconciliation',
+    icon: '¤',
+    permissions: ['platform:treasury:read'],
+    link: '/platform/treasury',
+  },
   { id: 'organizations', label: 'Organizations', icon: '▦', link: '/organizations' },
   {
     id: 'platform-providers',

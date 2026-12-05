@@ -48,6 +48,12 @@ export const routes: Routes = [
           ),
         children: [
           {
+            path: 'payouts',
+            data: { permission: 'org:payout:read' },
+            loadComponent: () =>
+              import('@features/treasury/treasury.page').then((m) => m.TreasuryPage),
+          },
+          {
             path: 'overview',
             data: { permission: 'org:organization:read' },
             loadComponent: () =>
@@ -104,6 +110,12 @@ export const routes: Routes = [
           import('@features/providers/platform-providers.page').then(
             (m) => m.PlatformProvidersPage,
           ),
+      },
+      {
+        path: 'platform/treasury',
+        data: { platform: true },
+        canActivate: [permissionGuard(['platform:treasury:read'])],
+        loadComponent: () => import('@features/treasury/treasury.page').then((m) => m.TreasuryPage),
       },
       {
         path: 'organizations',

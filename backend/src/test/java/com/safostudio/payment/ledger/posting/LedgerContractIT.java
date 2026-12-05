@@ -151,7 +151,7 @@ class LedgerContractIT {
               binding(owner, bindingB, b, rootB);
               binding(owner, bindingBOnA, b, rootA);
               owner.update(
-                  "INSERT INTO service_grants(id,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at) VALUES(?,'PLATFORM',?,?,'SANDBOX',?,ARRAY['platform:ledger:post','platform:ledger:repair'],now()+interval '1 hour')",
+                  "INSERT INTO service_grants(id,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at) VALUES(?,'PLATFORM',?,?,'SANDBOX',?,ARRAY['platform:ledger:post','platform:ledger:repair','platform:treasury:execute'],now()+interval '1 hour')",
                   grant,
                   entity,
                   entity,
@@ -179,6 +179,11 @@ class LedgerContractIT {
     tenantB = tenant(bob, b);
     paymentA = payment(a, bindingA, rootA);
     paymentB = payment(b, bindingB, rootB);
+    for (var source : List.of(rootA, rootB))
+      owner()
+          .update(
+              "INSERT INTO treasury_policies(provider_account_id,currency,minimum_liquidity,maximum_payout,enabled) VALUES(?,'USD',0,1000,true)",
+              source);
     captureA =
         call(
             () ->
@@ -588,18 +593,27 @@ class LedgerContractIT {
             entity,
             entity,
             service);
+    var livePayment = UUID.randomUUID();
+    owner()
+        .update(
+            "INSERT INTO payments(id,organization_id,environment,merchant_provider_account_id,platform_entity_id,provider_account_id,amount,currency) VALUES(?,?,'LIVE',?,?,?,100,'USD')",
+            livePayment,
+            a,
+            binding,
+            entity,
+            root);
     var evidence =
         event(
             "ORGANIZATION",
             a,
             "LIVE",
             a,
-            binding,
+            livePayment,
             "LEDGER_RESERVATION_REQUESTED",
-            "MERCHANT_PROVIDER_ACCOUNT",
+            "PAYMENT",
             "USER",
             alice,
-            "{\"kind\":\"PAYOUT\",\"amount\":\"1\",\"currency\":\"USD\",\"requestReference\":\""
+            "{\"kind\":\"REFUND\",\"amount\":\"1\",\"currency\":\"USD\",\"requestReference\":\""
                 + UUID.randomUUID()
                 + "\",\"reason\":\"Live approval metadata only\",\"authenticationVersion\":0,\"membershipVersion\":0}");
     var live = serviceContext(Environment.LIVE, liveGrant);
@@ -658,23 +672,66 @@ class LedgerContractIT {
   }
 
   private UUID request(UUID org, UUID aggregate, String kind, String amount, UUID actor) {
-    return event(
-        "ORGANIZATION",
-        org,
-        "SANDBOX",
-        org,
-        aggregate,
-        "LEDGER_RESERVATION_REQUESTED",
-        kind.equals("REFUND") ? "PAYMENT" : "MERCHANT_PROVIDER_ACCOUNT",
-        "USER",
-        actor,
-        "{\"kind\":\""
-            + kind
-            + "\",\"amount\":\""
-            + amount
-            + "\",\"currency\":\"USD\",\"requestReference\":\""
-            + UUID.randomUUID()
-            + "\",\"reason\":\"Recorded test request\",\"authenticationVersion\":0,\"membershipVersion\":0}");
+    var reference = UUID.randomUUID().toString();
+    var evidence =
+        event(
+            "ORGANIZATION",
+            org,
+            "SANDBOX",
+            org,
+            aggregate,
+            "LEDGER_RESERVATION_REQUESTED",
+            kind.equals("REFUND") ? "PAYMENT" : "MERCHANT_PROVIDER_ACCOUNT",
+            "USER",
+            actor,
+            "{\"kind\":\""
+                + kind
+                + "\",\"amount\":\""
+                + amount
+                + "\",\"currency\":\"USD\",\"requestReference\":\""
+                + reference
+                + "\",\"reason\":\"Recorded test request\",\"authenticationVersion\":0,\"membershipVersion\":0}");
+    if (kind.equals("PAYOUT")) {
+      var destination = UUID.randomUUID();
+      var payout = UUID.randomUUID();
+      var root =
+          owner()
+              .queryForObject(
+                  "SELECT provider_account_id FROM merchant_provider_accounts WHERE id=?",
+                  UUID.class,
+                  aggregate);
+      long revision =
+          owner()
+              .queryForObject(
+                  "SELECT COALESCE(max(version),0)+1 FROM payout_destinations WHERE binding_id=?",
+                  Long.class,
+                  aggregate);
+      var verifier = actor.equals(alice) ? bob : alice;
+      owner()
+          .update(
+              "INSERT INTO payout_destinations(id,organization_id,environment,binding_id,version,beneficiary_reference,currency,requested_by,state,verified_by,verified_auth_version,verification_reference) VALUES(?,?,'SANDBOX',?,?,'mock-bank:ledger-fixture','USD',?,'VERIFIED',?,0,'bank-fixture-confirmation')",
+              destination,
+              org,
+              aggregate,
+              revision,
+              actor,
+              verifier);
+      owner()
+          .update(
+              "INSERT INTO payout_requests(id,organization_id,environment,platform_entity_id,binding_id,provider_account_id,destination_id,destination_version,beneficiary_reference,amount,currency,request_reference,reason,requested_by,evidence_id) VALUES(?,?,'SANDBOX',?,?,?,?,?,'mock-bank:ledger-fixture',?::numeric,'USD',?,'Recorded test request',?,?)",
+              payout,
+              org,
+              entity,
+              aggregate,
+              root,
+              destination,
+              revision,
+              amount,
+              reference,
+              actor,
+              evidence);
+    }
+    return evidence;
   }
 
   private UUID repair(UUID journal) {
@@ -775,7 +832,7 @@ class LedgerContractIT {
         null,
         entity,
         env,
-        Set.of("platform:ledger:post", "platform:ledger:repair"),
+        Set.of("platform:ledger:post", "platform:ledger:repair", "platform:treasury:execute"),
         0,
         "contracts",
         null,

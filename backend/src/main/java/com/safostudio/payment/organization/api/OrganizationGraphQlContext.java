@@ -46,6 +46,10 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
   private static final Set<String> WORKSPACE_TENANT =
       Set.of(
           "organizationAccounts",
+          "requestPayoutDestination",
+          "requestPayout",
+          "cancelPayout",
+          "requestTreasuryRecovery",
           "organizationApiKeys",
           "merchantWebhookEndpoints",
           "merchantWebhookDeliveries",
@@ -78,6 +82,16 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
   private static final Set<String> PROVIDER_PLATFORM =
       Set.of(
           "platformProviderCatalog",
+          "settlementBatches",
+          "treasuryPosition",
+          "requestSettlementImport",
+          "reviewPayoutDestination",
+          "approvePayout",
+          "approveSettlementReport",
+          "reviewReconciliationCase",
+          "placeTreasuryHold",
+          "releaseTreasuryHold",
+          "approveTreasuryRecovery",
           "createProviderCatalogEntry",
           "platformProviderAccounts",
           "createPlatformProviderAccount",
@@ -143,6 +157,11 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     boolean identity = fields.stream().anyMatch(IDENTITY::contains);
     boolean platform = fields.stream().anyMatch(PLATFORM::contains);
     boolean providerPlatform = fields.stream().anyMatch(PROVIDER_PLATFORM::contains);
+    // The shared list uses the header-selected scope; SQL still enforces each resource's RLS.
+    if (fields.contains("treasuryEntries")) {
+      if (org == null) providerPlatform = true;
+      else tenant = true;
+    }
     platform = platform || providerPlatform;
     if (tenant && org == null
         || org != null && (identity || platform)

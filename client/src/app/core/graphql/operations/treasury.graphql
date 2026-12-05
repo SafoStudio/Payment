@@ -1,0 +1,130 @@
+query TreasuryEntries($resource: TreasuryResource!, $after: String) {
+  treasuryEntries(resource: $resource, after: $after) {
+    items {
+      id
+      organizationId
+      kind
+      state
+      amount
+      currency
+      reference
+      version
+      detail
+      createdAt
+    }
+    hasMore
+    nextCursor
+  }
+}
+mutation RequestSettlementImport(
+  $accountId: ID!
+  $from: String!
+  $until: String!
+  $reference: ID!
+) {
+  requestSettlementImport(accountId: $accountId, from: $from, until: $until, reference: $reference)
+}
+query SettlementBatches($reportId: ID!) {
+  treasuryPosition(reportId: $reportId) {
+    currency
+    reportCash
+    sourceAvailable
+    sourcePending
+    sourceHeld
+    bookAssets
+    merchantLiabilities
+    merchantReceivables
+    feeIncome
+    balanceGap
+  }
+  settlementBatches(reportId: $reportId) {
+    currency
+    saleCount
+    gross
+    fees
+    net
+    refunds
+    payouts
+    transfers
+  }
+}
+mutation RequestPayoutDestination(
+  $bindingId: ID!
+  $beneficiaryReference: String!
+  $currency: String!
+) {
+  requestPayoutDestination(
+    bindingId: $bindingId
+    beneficiaryReference: $beneficiaryReference
+    currency: $currency
+  )
+}
+mutation RequestPayout($input: PayoutRequestInput!) {
+  requestPayout(input: $input)
+}
+mutation CancelPayout($id: ID!) {
+  cancelPayout(id: $id)
+}
+mutation ReviewPayoutDestination(
+  $id: ID!
+  $version: String!
+  $verificationReference: String!
+  $revoke: Boolean!
+) {
+  reviewPayoutDestination(
+    id: $id
+    version: $version
+    verificationReference: $verificationReference
+    revoke: $revoke
+  )
+}
+mutation ApprovePayout($id: ID!, $payloadHash: String!) {
+  approvePayout(id: $id, payloadHash: $payloadHash)
+}
+mutation ApproveSettlementReport($id: ID!) {
+  approveSettlementReport(id: $id)
+}
+mutation ReviewReconciliationCase(
+  $id: ID!
+  $version: String!
+  $reason: String!
+  $repair: Boolean!
+) {
+  reviewReconciliationCase(id: $id, version: $version, reason: $reason, repair: $repair)
+}
+mutation PlaceTreasuryHold(
+  $organizationId: ID!
+  $bindingId: ID!
+  $amount: String!
+  $currency: String!
+  $reason: String!
+) {
+  placeTreasuryHold(
+    organizationId: $organizationId
+    bindingId: $bindingId
+    amount: $amount
+    currency: $currency
+    reason: $reason
+  )
+}
+mutation ReleaseTreasuryHold($id: ID!, $reason: String!) {
+  releaseTreasuryHold(id: $id, reason: $reason)
+}
+mutation RequestTreasuryRecovery(
+  $refundId: ID
+  $repaymentBindingId: ID
+  $repaymentAmount: String
+  $requestReference: String!
+  $reason: String!
+) {
+  requestTreasuryRecovery(
+    refundId: $refundId
+    repaymentBindingId: $repaymentBindingId
+    repaymentAmount: $repaymentAmount
+    requestReference: $requestReference
+    reason: $reason
+  )
+}
+mutation ApproveTreasuryRecovery($id: ID!) {
+  approveTreasuryRecovery(id: $id)
+}
