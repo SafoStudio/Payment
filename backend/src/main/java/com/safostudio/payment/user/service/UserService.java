@@ -4,6 +4,7 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.AppUserDetails;
 import com.safostudio.payment.shared.security.ExecutionContext.Scope;
 import com.safostudio.payment.shared.security.ExecutionContexts;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.dto.CreateUserRequest;
 import com.safostudio.payment.user.dto.UpdateMeRequest;
@@ -25,6 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+
+  private static final String MSG_INVALID_EMAIL = "Invalid email";
+  private static final String MSG_INVALID_PHONE = "Invalid phone";
+  private static final String MSG_INVALID_NAME = "Names must contain 2 to 100 characters";
+
   private final UserRepository users;
   private final PlatformRoleRepository roles;
   private final PublicKeyCredentialUserEntityRepository userEntities;
@@ -32,7 +38,7 @@ public class UserService {
 
   @Transactional
   public UserResponse createUser(CreateUserRequest request) {
-    platform("platform:user:manage");
+    platform(Permissions.Platform.USER_MANAGE);
     String email = canonicalEmail(request.getEmail());
     if (users.existsByEmail(email)) throw BusinessException.userAlreadyExists("email", email);
     validateName(request.getFirstName());
@@ -49,13 +55,13 @@ public class UserService {
 
   @Transactional(readOnly = true)
   public UserResponse getUser(UUID id) {
-    platform("platform:user:read");
+    platform(Permissions.Platform.USER_READ);
     return response(find(id), false);
   }
 
   @Transactional(readOnly = true)
   public UserResponse getUserByEmail(String email) {
-    platform("platform:user:read");
+    platform(Permissions.Platform.USER_READ);
     return response(
         users
             .findByEmail(canonicalEmail(email))
@@ -65,13 +71,13 @@ public class UserService {
 
   @Transactional(readOnly = true)
   public List<UserResponse> getActiveUsers() {
-    platform("platform:user:read");
+    platform(Permissions.Platform.USER_READ);
     return users.findAllActive().stream().map(u -> response(u, false)).toList();
   }
 
   @Transactional(readOnly = true)
   public List<UserResponse> getUsersByRoleCode(String role) {
-    platform("platform:user:read");
+    platform(Permissions.Platform.USER_READ);
     return users.findAllByRoleCode(role).stream().map(u -> response(u, false)).toList();
   }
 
@@ -86,7 +92,7 @@ public class UserService {
 
   @Transactional
   public UserResponse updateUser(UUID id, UpdateUserRequest request) {
-    platform("platform:user:manage");
+    platform(Permissions.Platform.USER_MANAGE);
     var user = find(id);
     if (request.getEmail() != null && !canonicalEmail(request.getEmail()).equals(user.getEmail()))
       throw BusinessException.validationError("Email changes require a separate verification flow");
@@ -116,7 +122,7 @@ public class UserService {
   }
 
   private User managed(UUID id) {
-    platform("platform:user:manage");
+    platform(Permissions.Platform.USER_MANAGE);
     if (id.equals(principal().getUserId()))
       throw BusinessException.validationError("Self administration is unavailable");
     var user = users.findByIdForUpdate(id).orElseThrow(() -> BusinessException.userNotFound(id));
@@ -139,7 +145,7 @@ public class UserService {
   private void updatePhone(User user, String phone) {
     if (phone == null) return;
     if (!phone.matches("^\\+?[0-9\\-\\s]{10,20}$"))
-      throw BusinessException.validationError("Invalid phone");
+      throw BusinessException.validationError(MSG_INVALID_PHONE);
     if (!phone.equals(user.getPhone()) && users.existsByPhone(phone))
       throw BusinessException.userAlreadyExists("phone", phone);
     user.setPhone(phone);
@@ -147,13 +153,13 @@ public class UserService {
 
   public static void validateName(String value) {
     if (value == null || value.strip().length() < 2 || value.strip().length() > 100)
-      throw BusinessException.validationError("Names must contain 2 to 100 characters");
+      throw BusinessException.validationError(MSG_INVALID_NAME);
   }
 
   public static String canonicalEmail(String value) {
     String email = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
     if (email.length() > 255 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
-      throw BusinessException.validationError("Invalid email");
+      throw BusinessException.validationError(MSG_INVALID_EMAIL);
     return email;
   }
 

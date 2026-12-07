@@ -6,6 +6,7 @@ import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -88,7 +89,7 @@ public record ExecutionPlan(
   }
 
   @Override
-  public String toString() {
+  public @NonNull String toString() {
     return "ExecutionPlan[action=" + action + ", attemptId=" + attemptId + ", details=REDACTED]";
   }
 }

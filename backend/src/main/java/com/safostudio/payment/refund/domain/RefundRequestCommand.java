@@ -3,6 +3,7 @@ package com.safostudio.payment.refund.domain;
 import com.safostudio.payment.shared.money.Money;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /** A quota request; approval and merchant/PSP money reservation are separate steps. */
 public record RefundRequestCommand(UUID paymentId, Money amount, String key, String reason) {
@@ -16,7 +17,7 @@ public record RefundRequestCommand(UUID paymentId, Money amount, String key, Str
   }
 
   @Override
-  public String toString() {
+  public @NonNull String toString() {
     return "RefundRequestCommand[paymentId=" + paymentId + ", request=REDACTED]";
   }
 }

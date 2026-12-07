@@ -8,6 +8,7 @@ import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.worker.domain.ExecutionPlan;
 import com.safostudio.payment.worker.domain.WorkerLease;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -31,15 +32,15 @@ public final class ExecutionRunner {
   private final Consumer<Boundary> boundary;
 
   public ExecutionRunner(
-      ExecutionStore store, ExecutionTransactions transactions, ProviderExecution provider) {
+    ExecutionStore store, ExecutionTransactions transactions, ProviderExecution provider) {
     this(store, transactions, provider, ignored -> {});
   }
 
   public ExecutionRunner(
-      ExecutionStore store,
-      ExecutionTransactions transactions,
-      ProviderExecution provider,
-      Consumer<Boundary> boundary) {
+    ExecutionStore store,
+    ExecutionTransactions transactions,
+    ProviderExecution provider,
+    Consumer<Boundary> boundary) {
     this.store = store;
     this.transactions = transactions;
     this.provider = provider;
@@ -58,7 +59,7 @@ public final class ExecutionRunner {
       case SUBMIT, QUERY -> {
         var result = call(context, lease, plan);
         boundary.accept(Boundary.AFTER_PROVIDER);
-        if (!transactions.write(context, () -> store.record(lease, plan, result)))
+        if (Boolean.FALSE.equals(transactions.write(context, () -> store.recordResult(lease, plan, result))))
           throw new IllegalStateException("Stale provider result");
         boundary.accept(Boundary.AFTER_RESULT);
       }
@@ -67,11 +68,11 @@ public final class ExecutionRunner {
           transactions.write(context, () -> store.post(lease));
         } catch (DataAccessException failure) {
           transactions.write(
-              context,
-              () -> {
-                store.postingFailed(lease);
-                return null;
-              });
+            context,
+            () -> {
+              store.postingFailed(lease);
+              return null;
+            });
           return;
         }
         boundary.accept(Boundary.AFTER_POSTING);
@@ -86,49 +87,42 @@ public final class ExecutionRunner {
 
   private void acknowledge(ExecutionContext context, WorkerLease lease) {
     boundary.accept(Boundary.BEFORE_ACK);
-    if (!transactions.write(context, () -> store.acknowledge(lease)))
+    if (Boolean.FALSE.equals(transactions.write(context, () -> store.acknowledge(lease))))
       throw new IllegalStateException("Operation is not ready for acknowledgement");
   }
 
   private ProviderResult call(ExecutionContext context, WorkerLease lease, ExecutionPlan plan) {
-    transactions.write(
-        context,
-        () -> {
-          store.heartbeat(lease);
-          return null;
-        });
+    heartbeat(context, lease);
     var request = plan.request(context.environment());
-    var executor = Executors.newVirtualThreadPerTaskExecutor();
-    var future =
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var future =
         executor.submit(
-            () ->
-                ExecutionContexts.call(
-                    context,
-                    () ->
-                        provider.execute(
-                            plan.accountId(),
-                            plan.adapter(),
-                            request,
-                            plan.action() == ExecutionPlan.Action.QUERY)));
-    long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(plan.httpTimeoutMs());
-    try {
-      while (true) {
-        long remaining = end - System.nanoTime();
-        if (remaining <= 0) return ProviderResult.unknown("PROVIDER_HTTP_TIMEOUT");
-        try {
-          var result =
-              future.get(Math.min(remaining, TimeUnit.SECONDS.toNanos(5)), TimeUnit.NANOSECONDS);
-          return result == null ? ProviderResult.unknown("EMPTY_PROVIDER_RESULT") : result;
-        } catch (TimeoutException waiting) {
-          if (System.nanoTime() >= end) return ProviderResult.unknown("PROVIDER_HTTP_TIMEOUT");
-          transactions.write(
+          () ->
+            ExecutionContexts.call(
               context,
-              () -> {
-                store.heartbeat(lease);
-                return null;
-              });
-        }
-      }
+              () ->
+                provider.execute(
+                  plan.accountId(),
+                  plan.adapter(),
+                  request,
+                  plan.action() == ExecutionPlan.Action.QUERY)));
+      long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(plan.httpTimeoutMs());
+      return awaitProviderResult(future, end, context, lease);
+    }
+  }
+
+  /**
+   * Cancels the provider future on every exit path and translates transport-level failures into
+   * {@link ProviderResult#unknown(String)} outcomes. The deadline loop lives in {@link
+   * #pollUntilDeadline}.
+   */
+  private ProviderResult awaitProviderResult(
+    Future<ProviderResult> future,
+    long end,
+    ExecutionContext context,
+    WorkerLease lease) {
+    try {
+      return pollUntilDeadline(future, end, context, lease);
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       return ProviderResult.unknown("PROVIDER_INTERRUPTED");
@@ -136,7 +130,41 @@ public final class ExecutionRunner {
       return ProviderResult.unknown("PROVIDER_CALL_FAILED");
     } finally {
       future.cancel(true);
-      executor.shutdownNow();
     }
+  }
+
+  /**
+   * Polls the future in bounded slices, refreshing the lease heartbeat between slices, until the
+   * deadline expires. Returns {@link ProviderResult#unknown(String)} on deadline or an empty result.
+   */
+  private ProviderResult pollUntilDeadline(
+    Future<ProviderResult> future, long end, ExecutionContext context, WorkerLease lease)
+    throws InterruptedException, ExecutionException {
+    while (true) {
+      long remaining = end - System.nanoTime();
+      if (remaining <= 0) return ProviderResult.unknown("PROVIDER_HTTP_TIMEOUT");
+      try {
+        var result = awaitProviderResultOnce(future, remaining);
+        return result == null ? ProviderResult.unknown("EMPTY_PROVIDER_RESULT") : result;
+      } catch (TimeoutException waiting) {
+        if (System.nanoTime() >= end) return ProviderResult.unknown("PROVIDER_HTTP_TIMEOUT");
+        heartbeat(context, lease);
+      }
+    }
+  }
+
+  private ProviderResult awaitProviderResultOnce(Future<ProviderResult> future, long remaining)
+    throws InterruptedException, ExecutionException, TimeoutException {
+    long waitNanos = Math.min(remaining, TimeUnit.SECONDS.toNanos(5));
+    return future.get(waitNanos, TimeUnit.NANOSECONDS);
+  }
+
+  private void heartbeat(ExecutionContext context, WorkerLease lease) {
+    transactions.write(
+      context,
+      () -> {
+        store.heartbeat(lease);
+        return null;
+      });
   }
 }

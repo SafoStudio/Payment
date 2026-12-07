@@ -27,8 +27,8 @@ public class TreasuryService {
     return tx.read(ExecutionContexts.require(), () -> repository.positions(report));
   }
 
-  public UUID refreshCase(UUID id) {
-    return write(() -> repository.refreshCase(id));
+  public void refreshCase(UUID id) {
+    write(() -> repository.refreshCase(id));
   }
 
   public UUID requestImport(UUID account, Instant from, Instant until, UUID reference) {
@@ -169,7 +169,8 @@ public class TreasuryService {
             plan.beneficiaryReference(),
             plan.providerReference(),
             plan.action().equals("QUERY"));
-    if (!write(() -> repository.record(plan, result.outcome().name(), result.providerReference())))
+    if (Boolean.FALSE.equals(
+        write(() -> repository.recordPayout(plan, result.outcome().name(), result.providerReference()))))
       throw new IllegalStateException(
           "Payout lease expired; query will recover the same operation");
     if (result.outcome()

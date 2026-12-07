@@ -85,7 +85,7 @@ public class PaymentExecutionRepository implements ExecutionStore {
             lease.fence()));
   }
 
-  public boolean record(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
+  public boolean recordResult(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
             "SELECT payment_record_result(?,?,?,?,?,?,?,?)",

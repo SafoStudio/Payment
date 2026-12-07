@@ -39,7 +39,20 @@ public class TreasuryWorker {
   public static Work next(DataSource queue, UUID service, UUID grant) throws java.sql.SQLException {
     try (var connection = queue.getConnection()) {
       connection.setAutoCommit(false);
-      try (var statement = connection.prepareStatement("SELECT * FROM treasury_next(?,?)")) {
+      try (var statement =
+          connection.prepareStatement(
+              """
+          SELECT item_id,
+                 action,
+                 permissions,
+                 platform_entity_id,
+                 grant_version,
+                 service_grant_id,
+                 account_id,
+                 period_from,
+                 period_until
+            FROM treasury_next(?, ?)
+          """)) {
         statement.setObject(1, service);
         statement.setObject(2, grant);
         Work work = null;
@@ -48,10 +61,19 @@ public class TreasuryWorker {
             var array = row.getArray("permissions");
             Set<String> permissions;
             try {
-              permissions = Set.copyOf(Arrays.asList((String[]) array.getArray()));
+              permissions =
+                  array == null ? Set.of() : Set.copyOf(Arrays.asList((String[]) array.getArray()));
             } finally {
-              array.free();
+              if (array != null) array.free();
             }
+
+            Long grantVersion = row.getObject("grant_version", Long.class);
+            if (grantVersion == null) {
+              throw new IllegalStateException(
+                  "treasury_next returned NULL grant_version for item "
+                      + row.getObject("item_id", UUID.class));
+            }
+
             var context =
                 new ExecutionContext(
                     ExecutionContext.Scope.PLATFORM,
@@ -63,7 +85,7 @@ public class TreasuryWorker {
                     row.getObject("platform_entity_id", UUID.class),
                     ExecutionContext.Environment.SANDBOX,
                     permissions,
-                    row.getLong("grant_version"),
+                    grantVersion,
                     "treasury-" + UUID.randomUUID(),
                     null,
                     row.getObject("service_grant_id", UUID.class),
@@ -103,6 +125,10 @@ public class TreasuryWorker {
               case "REFRESH" -> treasury.refreshCase(work.id());
               case "FUND" -> treasury.fundReport(work.id());
               case "IMPORT" -> {
+                if (work.account() == null || work.from() == null || work.until() == null) {
+                  throw new IllegalStateException(
+                      "IMPORT work " + work.id() + " is missing account/period bounds");
+                }
                 treasury.importReport(
                     work.account(),
                     work.id(),
@@ -110,10 +136,14 @@ public class TreasuryWorker {
                     Instant.ofEpochMilli(work.until()));
                 treasury.completeImport(work.id());
               }
-              default -> throw new IllegalStateException("Unknown treasury work");
+              default -> throw new IllegalStateException("Unknown treasury work: " + work.action());
             }
           } catch (RuntimeException failure) {
-            treasury.defer(work.id());
+            try {
+              treasury.defer(work.id());
+            } catch (RuntimeException deferFailure) {
+              failure.addSuppressed(deferFailure);
+            }
             throw failure;
           }
           return null;
@@ -144,7 +174,7 @@ public class TreasuryWorker {
               var work = next(queue, service, grant);
               if (work != null) perform(work, treasury);
             } catch (Exception failure) {
-              LOG.warn("Sandbox treasury cycle deferred; durable state retained");
+              LOG.warn("Sandbox treasury cycle deferred; durable state retained", failure);
             }
           },
           0,

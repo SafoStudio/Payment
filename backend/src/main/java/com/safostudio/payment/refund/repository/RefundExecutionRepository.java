@@ -45,7 +45,7 @@ public class RefundExecutionRepository implements ExecutionStore {
   }
 
   @Override
-  public boolean record(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
+  public boolean recordResult(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
             "SELECT refund_record_result(?,?,?,?,?,?,?)",

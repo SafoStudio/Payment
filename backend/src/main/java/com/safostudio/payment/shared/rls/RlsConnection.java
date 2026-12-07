@@ -17,9 +17,11 @@ import java.sql.SQLXML;
 import java.sql.Savepoint;
 import java.sql.Statement;
 import java.sql.Struct;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -28,7 +30,18 @@ import lombok.extern.slf4j.Slf4j;
 final class RlsConnection implements Connection {
 
   private static final tools.jackson.databind.ObjectMapper JSON =
-      new tools.jackson.databind.ObjectMapper();
+    new tools.jackson.databind.ObjectMapper();
+
+  private static final String SQL_SET_CONTEXT =
+    "SELECT set_config('app.current_user_id', ?, true), "
+      + "set_config('app.current_email', ?, true), set_config('app.organization_id', ?, true), "
+      + "set_config('app.scope', ?, true), set_config('app.environment', ?, true), "
+      + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true), "
+      + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
+      + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
+      + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true), "
+      + "set_config('app.authenticated_at', ?, true)";
+
   private final Connection delegate;
   private ExecutionContext cachedContext;
   private boolean contextResolved;
@@ -46,56 +59,58 @@ final class RlsConnection implements Connection {
         throw new SQLException("Execution scope cannot change inside a transaction");
       return;
     }
-    try (PreparedStatement ps =
-        delegate.prepareStatement(
-            "SELECT set_config('app.current_user_id', ?, true), "
-                + "set_config('app.current_email', ?, true), set_config('app.organization_id', ?, true), "
-                + "set_config('app.scope', ?, true), set_config('app.environment', ?, true), "
-                + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true), "
-                + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
-                + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
-                + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true), "
-                + "set_config('app.authenticated_at', ?, true)")) {
-      ps.setString(
-          1,
-          context == null || context.actor() != ExecutionContext.Actor.USER
-              ? ""
-              : context.actorId().toString());
-      ps.setString(2, context == null || context.actorEmail() == null ? "" : context.actorEmail());
-      ps.setString(
-          3,
-          context == null || context.organizationId() == null
-              ? ""
-              : context.organizationId().toString());
-      ps.setString(4, context == null ? "" : context.scope().name());
-      ps.setString(
-          5, context == null || context.environment() == null ? "" : context.environment().name());
-      ps.setString(6, context == null ? "" : context.actor().name());
-      ps.setString(
-          7, context == null || context.correlationId() == null ? "" : context.correlationId());
-      ps.setString(
-          8,
-          context == null || context.platformEntityId() == null
-              ? ""
-              : context.platformEntityId().toString());
-      ps.setString(9, context == null ? "" : context.actorId().toString());
-      ps.setString(10, context == null ? "[]" : JSON.writeValueAsString(context.permissions()));
-      ps.setString(11, context == null ? "" : Long.toString(context.authenticationVersion()));
-      ps.setString(12, context == null ? "" : Long.toString(context.authorizationVersion()));
-      ps.setString(
-          13,
-          context == null || context.serviceGrantId() == null
-              ? ""
-              : context.serviceGrantId().toString());
-      ps.setString(
-          14,
-          context == null || context.authenticatedAt() == null
-              ? ""
-              : context.authenticatedAt().toString());
+    try (PreparedStatement ps = delegate.prepareStatement(SQL_SET_CONTEXT)) {
+      bindContext(ps, context);
       ps.execute();
     }
     cachedContext = context;
     contextResolved = true;
+  }
+
+  /** Binds all {@code set_config} parameters. {@code null} context binds empty strings / defaults. */
+  private static void bindContext(PreparedStatement ps, ExecutionContext context)
+    throws SQLException {
+    if (context == null) {
+      bindEmpty(ps);
+      ps.setString(10, "[]");
+      return;
+    }
+    ps.setString(
+      1,
+      uuidOrEmpty(
+        context.actor() == ExecutionContext.Actor.USER ? context.actorId() : null));
+    ps.setString(2, strOrEmpty(context.actorEmail()));
+    ps.setString(3, uuidOrEmpty(context.organizationId()));
+    ps.setString(4, context.scope().name());
+    ps.setString(5, context.environment() == null ? "" : context.environment().name());
+    ps.setString(6, context.actor().name());
+    ps.setString(7, strOrEmpty(context.correlationId()));
+    ps.setString(8, uuidOrEmpty(context.platformEntityId()));
+    ps.setString(9, uuidOrEmpty(context.actorId()));
+    ps.setString(10, JSON.writeValueAsString(context.permissions()));
+    ps.setString(11, Long.toString(context.authenticationVersion()));
+    ps.setString(12, Long.toString(context.authorizationVersion()));
+    ps.setString(13, uuidOrEmpty(context.serviceGrantId()));
+    ps.setString(14, instantOrEmpty(context.authenticatedAt()));
+  }
+
+  private static void bindEmpty(PreparedStatement ps)
+    throws SQLException {
+    for (int i = 1; i <= 14; i++) {
+      ps.setString(i, "");
+    }
+  }
+
+  private static String strOrEmpty(String value) {
+    return value == null ? "" : value;
+  }
+
+  private static String uuidOrEmpty(UUID value) {
+    return value == null ? "" : value.toString();
+  }
+
+  private static String instantOrEmpty(Instant value) {
+    return value == null ? "" : value.toString();
   }
 
   private void resetContextCache() {
@@ -111,18 +126,18 @@ final class RlsConnection implements Connection {
 
   @Override
   public PreparedStatement prepareStatement(String sql, int resultSetType, int resultSetConcurrency)
-      throws SQLException {
+    throws SQLException {
     ensureRlsContext();
     return delegate.prepareStatement(sql, resultSetType, resultSetConcurrency);
   }
 
   @Override
   public PreparedStatement prepareStatement(
-      String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-      throws SQLException {
+    String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
+    throws SQLException {
     ensureRlsContext();
     return delegate.prepareStatement(
-        sql, resultSetType, resultSetConcurrency, resultSetHoldability);
+      sql, resultSetType, resultSetConcurrency, resultSetHoldability);
   }
 
   @Override
@@ -151,14 +166,14 @@ final class RlsConnection implements Connection {
 
   @Override
   public Statement createStatement(int resultSetType, int resultSetConcurrency)
-      throws SQLException {
+    throws SQLException {
     ensureRlsContext();
     return delegate.createStatement(resultSetType, resultSetConcurrency);
   }
 
   @Override
   public Statement createStatement(
-      int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException {
+    int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException {
     ensureRlsContext();
     return delegate.createStatement(resultSetType, resultSetConcurrency, resultSetHoldability);
   }
@@ -171,15 +186,15 @@ final class RlsConnection implements Connection {
 
   @Override
   public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency)
-      throws SQLException {
+    throws SQLException {
     ensureRlsContext();
     return delegate.prepareCall(sql, resultSetType, resultSetConcurrency);
   }
 
   @Override
   public CallableStatement prepareCall(
-      String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-      throws SQLException {
+    String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
+    throws SQLException {
     ensureRlsContext();
     return delegate.prepareCall(sql, resultSetType, resultSetConcurrency, resultSetHoldability);
   }
