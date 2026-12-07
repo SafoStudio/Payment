@@ -5,6 +5,7 @@ import com.safostudio.payment.provider.repository.ProviderInboxRepository;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,7 @@ public class ProviderInbox {
     var context = ExecutionContexts.require();
     if (context.scope() != ExecutionContext.Scope.PLATFORM
         || context.actor() != ExecutionContext.Actor.SERVICE
-        || !context.permissions().contains("platform:provider_event:ingest"))
+        || !context.permissions().contains(Permissions.Platform.PROVIDER_EVENT_INGEST))
       throw new AccessDeniedException("Explicit provider event intake service required");
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Intake must commit before acknowledging delivery");

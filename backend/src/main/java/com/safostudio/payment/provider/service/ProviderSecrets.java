@@ -7,6 +7,7 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.DataScope;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
+import com.safostudio.payment.shared.security.Permissions;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,12 +34,12 @@ public class ProviderSecrets {
 
   public List<ProviderSecretRepository.Metadata> metadata(UUID account) {
     return providers.platform(
-        "platform:provider_secret:manage", false, () -> repository.metadata(account));
+        Permissions.Platform.PROVIDER_SECRET_MANAGE, false, () -> repository.metadata(account));
   }
 
   public boolean rotate(RotateInput input) {
     return providers.platform(
-        "platform:provider_secret:manage",
+        Permissions.Platform.PROVIDER_SECRET_MANAGE,
         true,
         () -> {
           name(input.name());
@@ -62,7 +63,7 @@ public class ProviderSecrets {
 
   public boolean revoke(UUID account, String name, long version) {
     return providers.platform(
-        "platform:provider_secret:manage",
+        Permissions.Platform.PROVIDER_SECRET_MANAGE,
         true,
         () -> {
           name(name);
@@ -75,7 +76,7 @@ public class ProviderSecrets {
   /** Atomic per account; failed decrypt or CAS leaves all secrets unchanged. */
   public int reencrypt(UUID account) {
     return providers.platform(
-        "platform:provider_secret:manage",
+        Permissions.Platform.PROVIDER_SECRET_MANAGE,
         true,
         () -> {
           int count = 0;
@@ -106,7 +107,7 @@ public class ProviderSecrets {
     if (ExecutionContexts.require().actor() != ExecutionContext.Actor.SERVICE)
       throw new AccessDeniedException("Platform service grant required");
     return providers.platform(
-        "platform:provider_secret:execute",
+        Permissions.Platform.PROVIDER_SECRET_EXECUTE,
         true,
         () -> {
           repository.authorizeExecution(account, operation);

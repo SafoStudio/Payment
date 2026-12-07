@@ -12,6 +12,7 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.TenantAuthorization;
 import java.time.Instant;
 import java.util.List;
@@ -86,7 +87,7 @@ public class MerchantWebhooks {
     transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:webhook:write");
+          authorization.require(context, Permissions.Organization.WEBHOOK_WRITE);
           return true;
         });
     try {
@@ -149,7 +150,7 @@ public class MerchantWebhooks {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:webhook:read");
+          authorization.require(context, Permissions.Organization.WEBHOOK_READ);
           return action.get();
         });
   }
@@ -160,7 +161,7 @@ public class MerchantWebhooks {
       return transactions.write(
           context,
           () -> {
-            authorization.require(context, "org:webhook:write");
+            authorization.require(context, Permissions.Organization.WEBHOOK_WRITE);
             return action.get();
           });
     } catch (DuplicateKeyException conflict) {

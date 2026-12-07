@@ -6,6 +6,7 @@ import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +43,7 @@ public class RefundExecutionService {
     if (context.scope() != ExecutionContext.Scope.PLATFORM
         || context.actor() != ExecutionContext.Actor.SERVICE
         || context.platformEntityId() == null
-        || !context.permissions().contains("platform:refund:execute"))
+        || !context.permissions().contains(Permissions.Platform.REFUND_EXECUTE))
       throw new AccessDeniedException("Explicit scoped refund execution grant required");
     return context;
   }

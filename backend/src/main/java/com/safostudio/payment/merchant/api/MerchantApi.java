@@ -9,6 +9,7 @@ import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
+import com.safostudio.payment.shared.security.Permissions;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -50,7 +51,7 @@ public class MerchantApi {
           .build();
 
   @PostMapping("/api/v1/payments")
-  @PreAuthorize("hasAuthority('org:payment:create')")
+  @PreAuthorize("hasAuthority('" + Permissions.Organization.PAYMENT_CREATE + "')")
   public ResponseEntity<Map<String, String>> create(
       HttpServletRequest request, @AuthenticationPrincipal ExecutionContext context)
       throws IOException {
@@ -74,7 +75,7 @@ public class MerchantApi {
   }
 
   @PostMapping("/api/v1/payments/{id}/refunds")
-  @PreAuthorize("hasAuthority('org:refund:request')")
+  @PreAuthorize("hasAuthority('" + Permissions.Organization.REFUND_REQUEST + "')")
   public ResponseEntity<Map<String, String>> requestRefund(
       @PathVariable UUID id,
       HttpServletRequest request,
@@ -120,7 +121,7 @@ public class MerchantApi {
   }
 
   @PostMapping("/api/v1/payments/{id}/refunds/{refundId}/cancel")
-  @PreAuthorize("hasAuthority('org:refund:request')")
+  @PreAuthorize("hasAuthority('" + Permissions.Organization.REFUND_REQUEST + "')")
   public Map<String, String> cancelRefund(
       @PathVariable UUID id,
       @PathVariable UUID refundId,
@@ -174,7 +175,7 @@ public class MerchantApi {
       boolean reviewRequired) {}
 
   @GetMapping("/api/v1/payments/{id}")
-  @PreAuthorize("hasAuthority('org:payment:read')")
+  @PreAuthorize("hasAuthority('" + Permissions.Organization.PAYMENT_READ + "')")
   public PaymentView payment(
       @PathVariable UUID id, @AuthenticationPrincipal ExecutionContext context) {
     return ExecutionContexts.call(
@@ -192,7 +193,7 @@ public class MerchantApi {
   }
 
   @GetMapping("/api/v1/payments/{id}/refunds")
-  @PreAuthorize("hasAuthority('org:refund:read')")
+  @PreAuthorize("hasAuthority('" + Permissions.Organization.REFUND_READ + "')")
   public List<RefundView> refunds(
       @PathVariable UUID id, @AuthenticationPrincipal ExecutionContext context) {
     return ExecutionContexts.call(

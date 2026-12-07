@@ -6,6 +6,9 @@ import com.safostudio.payment.user.auth.service.IdentityTokenService;
 import com.safostudio.payment.user.auth.service.IdentityTokenService.Purpose;
 import com.safostudio.payment.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class IdentityController {
-  public record TokenRequest(String token) {}
+  public record TokenRequest(@NotBlank String token) {}
 
-  public record EmailRequest(String email) {}
+  public record EmailRequest(@NotBlank @Email String email) {}
 
-  public record ResetRequest(String token, String password) {}
+  public record ResetRequest(@NotBlank String token, @NotBlank String password) {}
 
   private final IdentityTokenService tokens;
   private final IdentityMailService mail;
@@ -41,7 +44,8 @@ public class IdentityController {
   }
 
   @PostMapping("/verify-email")
-  public Map<String, Boolean> verify(@RequestBody TokenRequest request, HttpServletRequest http) {
+  public Map<String, Boolean> verify(
+      @Valid @RequestBody TokenRequest request, HttpServletRequest http) {
     limiter.check("consume:" + http.getRemoteAddr(), 30);
     tokens.verify(request.token());
     return Map.of("verified", true);
@@ -49,7 +53,7 @@ public class IdentityController {
 
   @PostMapping("/request-password-reset")
   public ResponseEntity<?> requestReset(
-      @RequestBody EmailRequest request, HttpServletRequest http) {
+      @Valid @RequestBody EmailRequest request, HttpServletRequest http) {
     String email = UserService.canonicalEmail(request.email());
     limit(http, email);
     mail.requireConfigured();
@@ -58,7 +62,8 @@ public class IdentityController {
   }
 
   @PostMapping("/reset-password")
-  public Map<String, Boolean> reset(@RequestBody ResetRequest request, HttpServletRequest http) {
+  public Map<String, Boolean> reset(
+      @Valid @RequestBody ResetRequest request, HttpServletRequest http) {
     limiter.check("consume:" + http.getRemoteAddr(), 30);
     tokens.reset(request.token(), request.password());
     return Map.of("reset", true);

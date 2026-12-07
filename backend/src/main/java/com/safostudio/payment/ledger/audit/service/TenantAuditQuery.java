@@ -4,6 +4,7 @@ import com.safostudio.payment.ledger.audit.repository.AuditLogRepository;
 import com.safostudio.payment.shared.cursor.ScopedCursorCodec;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.TenantAuthorization;
 import java.util.List;
 import java.util.UUID;
@@ -34,7 +35,7 @@ public class TenantAuditQuery {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:audit:read");
+          authorization.require(context, Permissions.Organization.AUDIT_READ);
           var rows = repository.page(51, ScopedCursorCodec.decode("audit", after));
           var shown = rows.stream().limit(50).toList();
           var items =

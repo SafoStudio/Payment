@@ -6,6 +6,7 @@ import com.safostudio.payment.provider.repository.ProviderInboxRepository;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -33,7 +34,7 @@ public class MockWebhookGateway {
     if (context.environment() != ExecutionContext.Environment.SANDBOX
         || context.actor() != ExecutionContext.Actor.SERVICE
         || context.scope() != ExecutionContext.Scope.PLATFORM
-        || !context.permissions().contains("platform:provider_event:ingest"))
+        || !context.permissions().contains(Permissions.Platform.PROVIDER_EVENT_INGEST))
       throw new AccessDeniedException("Sandbox webhook service required");
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Webhook cannot inherit a transaction");
@@ -69,7 +70,7 @@ public class MockWebhookGateway {
                     verified.hash(),
                     provider + "-mock",
                     material.version()));
-    if (context.permissions().contains("platform:provider_event:process")) {
+    if (context.permissions().contains(Permissions.Platform.PROVIDER_EVENT_PROCESS)) {
       String status = processor.route(receipt);
       if (status.equals("RETRY") || status.equals("RECEIVED")) throw new RetryRequired();
     }

@@ -3,6 +3,7 @@ package com.safostudio.payment.provider.api;
 import com.safostudio.payment.provider.service.MockWebhookGateway;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
+import com.safostudio.payment.shared.security.Permissions;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.Collections;
@@ -57,7 +58,9 @@ public class MockWebhookController {
             null,
             binding.platformEntityId(),
             ExecutionContext.Environment.SANDBOX,
-            Set.of("platform:provider_event:ingest", "platform:provider_event:process"),
+            Set.of(
+                Permissions.Platform.PROVIDER_EVENT_INGEST,
+                Permissions.Platform.PROVIDER_EVENT_PROCESS),
             binding.grantVersion(),
             "mock-webhook-" + UUID.randomUUID(),
             null,

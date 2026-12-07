@@ -8,6 +8,7 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -26,12 +27,13 @@ public class RoutingService {
 
   public List<RoutingRuleRepository.Rule> list(String method, String currency) {
     ProviderService.validatePair(method, currency);
-    return tenant("org:routing:read", false, () -> repository.list(method, currency));
+    return tenant(
+        Permissions.Organization.ROUTING_READ, false, () -> repository.list(method, currency));
   }
 
   public UUID create(UUID binding, String method, String currency, int priority) {
     return tenant(
-        "org:routing:write",
+        Permissions.Organization.ROUTING_WRITE,
         true,
         () -> {
           ProviderService.validatePair(method, currency);
@@ -48,7 +50,7 @@ public class RoutingService {
 
   public boolean update(UUID id, long version, int priority, boolean enabled) {
     return tenant(
-        "org:routing:write",
+        Permissions.Organization.ROUTING_WRITE,
         true,
         () -> {
           if (priority < 0 || !repository.update(id, version, priority, enabled))
@@ -60,7 +62,7 @@ public class RoutingService {
 
   public boolean delete(UUID id, long version) {
     return tenant(
-        "org:routing:write",
+        Permissions.Organization.ROUTING_WRITE,
         true,
         () -> {
           if (!repository.delete(id, version))
@@ -75,7 +77,7 @@ public class RoutingService {
   /** Preview only. No provider invocation and no financial API is reopened. */
   public Decision preview(String method, String currency, BigDecimal amount) {
     return tenant(
-        "org:routing:read",
+        Permissions.Organization.ROUTING_READ,
         false,
         () -> {
           ProviderService.validatePair(method, currency);

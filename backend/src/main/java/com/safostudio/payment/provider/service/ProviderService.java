@@ -11,6 +11,7 @@ import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -67,19 +68,19 @@ public class ProviderService {
                     })
                 .toList();
     return platform
-        ? platform("platform:verification:review", false, read)
-        : tenant("org:provider_connection:read", false, read);
+        ? platform(Permissions.Platform.VERIFICATION_REVIEW, false, read)
+        : tenant(Permissions.Organization.PROVIDER_CONNECTION_READ, false, read);
   }
 
   public List<ProviderLifecycleRepository.Catalog> catalog(boolean platform) {
     return platform
-        ? platform("platform:provider_account:read", false, repository::catalog)
-        : tenant("org:provider_connection:read", false, repository::catalog);
+        ? platform(Permissions.Platform.PROVIDER_ACCOUNT_READ, false, repository::catalog)
+        : tenant(Permissions.Organization.PROVIDER_CONNECTION_READ, false, repository::catalog);
   }
 
   public UUID createCatalog(String code, String adapter, boolean sandboxOnly) {
     return platform(
-        "platform:catalog:manage",
+        Permissions.Platform.CATALOG_MANAGE,
         true,
         () -> {
           if (code == null || !code.matches("[A-Z][A-Z0-9_]{0,39}")) throw invalid();
@@ -92,12 +93,12 @@ public class ProviderService {
   }
 
   public List<ProviderAccountRepository.Account> accounts() {
-    return platform("platform:provider_account:read", false, accounts::platformAccounts);
+    return platform(Permissions.Platform.PROVIDER_ACCOUNT_READ, false, accounts::platformAccounts);
   }
 
   public UUID createAccount(UUID provider, String region) {
     return platform(
-        "platform:provider_account:manage",
+        Permissions.Platform.PROVIDER_ACCOUNT_MANAGE,
         true,
         () -> {
           if (region == null || !region.matches("[A-Z0-9_-]{1,40}")) throw invalid();
@@ -119,7 +120,7 @@ public class ProviderService {
   public boolean updateAccount(
       UUID id, long version, String status, boolean sales, boolean refunds, boolean queryStatus) {
     return platform(
-        "platform:provider_account:manage",
+        Permissions.Platform.PROVIDER_ACCOUNT_MANAGE,
         true,
         () -> {
           if (!Set.of("ACTIVE", "DISABLED").contains(status)) throw invalid();
@@ -131,12 +132,12 @@ public class ProviderService {
 
   public List<ProviderCapability> capabilities(UUID account) {
     return platform(
-        "platform:provider_account:read", false, () -> repository.capabilities(account));
+        Permissions.Platform.PROVIDER_ACCOUNT_READ, false, () -> repository.capabilities(account));
   }
 
   public boolean capability(UUID account, long version, ProviderCapability capability) {
     return platform(
-        "platform:provider_account:manage",
+        Permissions.Platform.PROVIDER_ACCOUNT_MANAGE,
         true,
         () -> {
           var root =
@@ -166,18 +167,18 @@ public class ProviderService {
   }
 
   public List<ProviderAccountRepository.Binding> connections() {
-    return tenant("org:provider_connection:read", false, accounts::bindings);
+    return tenant(Permissions.Organization.PROVIDER_CONNECTION_READ, false, accounts::bindings);
   }
 
   public List<ProviderLifecycleRepository.Connection> requests(boolean platform) {
     return platform
-        ? platform("platform:verification:review", false, repository::requests)
-        : tenant("org:provider_connection:read", false, repository::requests);
+        ? platform(Permissions.Platform.VERIFICATION_REVIEW, false, repository::requests)
+        : tenant(Permissions.Organization.PROVIDER_CONNECTION_READ, false, repository::requests);
   }
 
   public UUID request(UUID provider) {
     return tenant(
-        "org:provider_connection:request",
+        Permissions.Organization.PROVIDER_CONNECTION_REQUEST,
         true,
         () -> {
           var entry =
@@ -196,7 +197,7 @@ public class ProviderService {
 
   public UUID bind(UUID request, UUID account) {
     return platform(
-        "platform:verification:review",
+        Permissions.Platform.VERIFICATION_REVIEW,
         true,
         () -> {
           UUID id = repository.bind(request, account);
@@ -206,7 +207,7 @@ public class ProviderService {
   }
 
   public List<ProviderLifecycleRepository.PlatformBinding> platformBindings() {
-    return platform("platform:verification:review", false, repository::platformBindings);
+    return platform(Permissions.Platform.VERIFICATION_REVIEW, false, repository::platformBindings);
   }
 
   public boolean review(
@@ -220,7 +221,7 @@ public class ProviderService {
       boolean refunds,
       boolean status) {
     return platform(
-        "platform:verification:review",
+        Permissions.Platform.VERIFICATION_REVIEW,
         true,
         () -> {
           if (!Set.of("PENDING", "VERIFIED", "REJECTED").contains(verification)
@@ -251,7 +252,7 @@ public class ProviderService {
       boolean refunds,
       boolean status) {
     return platform(
-        "platform:verification:review",
+        Permissions.Platform.VERIFICATION_REVIEW,
         true,
         () -> {
           validatePair(method, currency);
@@ -275,9 +276,9 @@ public class ProviderService {
       UUID binding, String operation, String method, String currency, BigDecimal amount) {
     String permission =
         switch (operation) {
-          case "SALE" -> "org:routing:read";
-          case "REFUND" -> "org:refund:request";
-          case "STATUS" -> "org:payment:read";
+          case "SALE" -> Permissions.Organization.ROUTING_READ;
+          case "REFUND" -> Permissions.Organization.REFUND_REQUEST;
+          case "STATUS" -> Permissions.Organization.PAYMENT_READ;
           default -> throw invalid();
         };
     return tenant(

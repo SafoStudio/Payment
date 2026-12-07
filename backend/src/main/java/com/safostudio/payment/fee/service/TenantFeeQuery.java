@@ -4,6 +4,7 @@ import com.safostudio.payment.fee.repository.FeeRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.TenantAuthorization;
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +26,7 @@ public class TenantFeeQuery {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:fee:read");
+          authorization.require(context, Permissions.Organization.FEE_READ);
           if (currency == null || !currency.matches("[A-Z]{3}"))
             throw BusinessException.validationError("Invalid currency");
           return repository.agreements(currency).stream()

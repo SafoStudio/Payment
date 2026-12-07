@@ -13,6 +13,7 @@ import com.safostudio.payment.shared.security.ExecutionContext.Actor;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionContext.Scope;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -179,8 +180,8 @@ public class OrganizationAuthorization
         .filter(
             p ->
                 org.status() == OrganizationStatus.ACTIVE
-                    || p.equals("org:organization:read")
-                    || p.equals("org:member:read"))
+                    || p.equals(Permissions.Organization.ORGANIZATION_READ)
+                    || p.equals(Permissions.Organization.MEMBER_READ))
         .collect(Collectors.toUnmodifiableSet());
   }
 

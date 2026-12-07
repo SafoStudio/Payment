@@ -7,6 +7,7 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.TenantAuthorization;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -42,7 +43,7 @@ public class ApiKeys {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:api_key:read");
+          authorization.require(context, Permissions.Organization.API_KEY_READ);
           var rows = repository.page(ScopedCursorCodec.decode("merchant-api-keys", after));
           var shown = rows.stream().limit(50).toList();
           boolean more = rows.size() > 50;
@@ -66,10 +67,14 @@ public class ApiKeys {
         || scopes.size() > 4
         || scopes.stream().anyMatch(java.util.Objects::isNull)
         || !Set.of(
-                "org:payment:read", "org:refund:read", "org:payment:create", "org:refund:request")
+                Permissions.Organization.PAYMENT_READ,
+                Permissions.Organization.REFUND_READ,
+                Permissions.Organization.PAYMENT_CREATE,
+                Permissions.Organization.REFUND_REQUEST)
             .containsAll(scopes)
-        || scopes.contains("org:refund:request") && !scopes.contains("org:refund:read")
-        || !scopes.contains("org:payment:read"))
+        || scopes.contains(Permissions.Organization.REFUND_REQUEST)
+            && !scopes.contains(Permissions.Organization.REFUND_READ)
+        || !scopes.contains(Permissions.Organization.PAYMENT_READ))
       throw BusinessException.validationError("Invalid merchant API key policy");
     expiry(expires);
     var token = ApiKeyToken.generate();
@@ -77,7 +82,7 @@ public class ApiKeys {
     return transactions.write(
         context,
         () -> {
-          authorization.require(context, "org:api_key:write");
+          authorization.require(context, Permissions.Organization.API_KEY_WRITE);
           repository.issue(
               token, label.strip(), scopes.stream().distinct().sorted().toList(), expires);
           return new Issued(repository.metadata(token.id()), token.secret());
@@ -92,7 +97,7 @@ public class ApiKeys {
       return transactions.write(
           context,
           () -> {
-            authorization.require(context, "org:api_key:write");
+            authorization.require(context, Permissions.Organization.API_KEY_WRITE);
             repository.rotate(previous, token, expires);
             return new Issued(repository.metadata(token.id()), token.secret());
           });
@@ -106,7 +111,7 @@ public class ApiKeys {
     return transactions.write(
         context,
         () -> {
-          authorization.require(context, "org:api_key:write");
+          authorization.require(context, Permissions.Organization.API_KEY_WRITE);
           return repository.revoke(id);
         });
   }

@@ -6,6 +6,7 @@ import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +36,7 @@ public class JournalPostingService {
     if (context.scope() != ExecutionContext.Scope.PLATFORM
         || context.actor() != ExecutionContext.Actor.SERVICE
         || context.platformEntityId() == null
-        || !context.permissions().contains("platform:ledger:post"))
+        || !context.permissions().contains(Permissions.Platform.LEDGER_POST))
       throw new AccessDeniedException("Scoped ledger service grant required");
     // SQL rechecks the persisted grant/version/expiry under the same transaction context.
     return transactions.write(context, action);

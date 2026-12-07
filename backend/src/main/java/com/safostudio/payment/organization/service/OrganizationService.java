@@ -14,6 +14,7 @@ import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.SecureTokens;
 import java.time.Duration;
 import java.time.Instant;
@@ -85,7 +86,8 @@ public class OrganizationService {
     return transactions.read(
         ExecutionContexts.require(),
         () -> {
-          Membership member = authorize(organizationId, "org:organization:read", environment);
+          Membership member =
+              authorize(organizationId, Permissions.Organization.ORGANIZATION_READ, environment);
           return view(
               repository.find(organizationId, false).orElseThrow(OrganizationService::denied),
               member,
@@ -97,7 +99,7 @@ public class OrganizationService {
     return transactions.read(
         ExecutionContexts.require(),
         () -> {
-          authorize(organizationId, "org:member:read", Environment.SANDBOX);
+          authorize(organizationId, Permissions.Organization.MEMBER_READ, Environment.SANDBOX);
           var members = repository.members(organizationId);
           var directory = identities.findByIds(members.stream().map(Membership::userId).toList());
           return members.stream()
@@ -117,7 +119,7 @@ public class OrganizationService {
     return transactions.read(
         ExecutionContexts.require(),
         () -> {
-          authorize(org, "org:member:invite", Environment.SANDBOX);
+          authorize(org, Permissions.Organization.MEMBER_INVITE, Environment.SANDBOX);
           return repository.invitations(org).stream()
               .map(
                   i ->
@@ -141,7 +143,7 @@ public class OrganizationService {
     return transactions.write(
         ExecutionContexts.require(),
         () -> {
-          Membership inviter = lockAuthorized(org, "org:member:invite");
+          Membership inviter = lockAuthorized(org, Permissions.Organization.MEMBER_INVITE);
           requireAssignable(inviter, role);
           String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
           if (normalized.length() > 255 || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
@@ -222,7 +224,7 @@ public class OrganizationService {
     return transactions.write(
         ExecutionContexts.require(),
         () -> {
-          lockAuthorized(org, "org:member:invite");
+          lockAuthorized(org, Permissions.Organization.MEMBER_INVITE);
           boolean revoked = repository.revokeInvitation(org, invitationId);
           if (revoked) log(org, invitationId, "INVITATION_REVOKED", "Invitation revoked");
           return revoked;
@@ -236,7 +238,7 @@ public class OrganizationService {
         () -> {
           if (version < 0 || memberId == null || role == null || status == null)
             throw invalid("Invalid membership change");
-          Membership manager = lockAuthorized(org, "org:member:manage");
+          Membership manager = lockAuthorized(org, Permissions.Organization.MEMBER_MANAGE);
           Membership target =
               repository.findMember(org, memberId).orElseThrow(OrganizationService::denied);
           if (target.version() != version) throw conflict();
@@ -265,7 +267,7 @@ public class OrganizationService {
         ExecutionContexts.require(),
         () -> {
           if (version < 0 || newOwnerMemberId == null) throw invalid("Invalid ownership transfer");
-          Membership owner = lockAuthorized(org, "org:ownership:transfer");
+          Membership owner = lockAuthorized(org, Permissions.Organization.OWNERSHIP_TRANSFER);
           if (ExecutionContexts.require()
               .authenticatedAt()
               .isBefore(Instant.now().minus(Duration.ofMinutes(5))))

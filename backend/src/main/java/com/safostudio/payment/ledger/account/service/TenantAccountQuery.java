@@ -6,6 +6,7 @@ import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.money.CurrencyPolicy;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.TenantAuthorization;
 import java.util.List;
 import java.util.UUID;
@@ -63,7 +64,7 @@ public class TenantAccountQuery {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:ledger:read");
+          authorization.require(context, Permissions.Organization.LEDGER_READ);
           CurrencyPolicy.scale(currency);
           AccountRepository.StatementCursor cursor = null;
           if (after != null) {
@@ -116,7 +117,7 @@ public class TenantAccountQuery {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:ledger:read");
+          authorization.require(context, Permissions.Organization.LEDGER_READ);
           return repository.merchantBalances();
         });
   }
@@ -126,7 +127,7 @@ public class TenantAccountQuery {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:ledger:read");
+          authorization.require(context, Permissions.Organization.LEDGER_READ);
           return repository.merchantAccounts().stream()
               .map(r -> new Account(r.id(), r.currency(), r.kind()))
               .toList();

@@ -5,16 +5,20 @@ import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.security.SecureTokens;
 import com.safostudio.payment.user.service.UserService;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@NullMarked
 public class IdentityTokenService {
   public enum Purpose {
     VERIFY_EMAIL,
@@ -50,25 +54,28 @@ public class IdentityTokenService {
 
   @Transactional
   public void verify(String token) {
-    consume(token, Purpose.VERIFY_EMAIL, null);
+    consume(
+        token,
+        new Object[] {SecureTokens.hash(token), Purpose.VERIFY_EMAIL.name(), new SqlParameterValue(Types.VARCHAR, null)});
   }
 
   @Transactional
   public void reset(String token, String password) {
     RegistrationService.validatePassword(password);
-    consume(token, Purpose.RESET_PASSWORD, passwords.encode(password));
+    consume(
+        token,
+        new Object[] {
+          SecureTokens.hash(token), Purpose.RESET_PASSWORD.name(), passwords.encode(password)
+        });
   }
 
-  private void consume(String token, Purpose purpose, String passwordHash) {
-    if (token == null
-        || !token.matches("[A-Za-z0-9_-]{43}")
+  private void consume(String token, Object[] sqlParameters) {
+    if (!token.matches("[A-Za-z0-9_-]{43}")
         || !Boolean.TRUE.equals(
             jdbc.queryForObject(
                 "SELECT consume_identity_token(?,?,?)",
                 Boolean.class,
-                SecureTokens.hash(token),
-                purpose.name(),
-                passwordHash)))
+                sqlParameters)))
       throw new BusinessException(ErrorCode.INVALID_IDENTITY_TOKEN, "Link is invalid or expired");
   }
 }

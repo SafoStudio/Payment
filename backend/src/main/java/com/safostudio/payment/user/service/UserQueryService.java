@@ -1,6 +1,7 @@
 package com.safostudio.payment.user.service;
 
 import com.safostudio.payment.shared.cursor.CursorCodec;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.dto.UserPageResponse;
 import com.safostudio.payment.user.dto.UserResponse;
@@ -24,10 +25,11 @@ public class UserQueryService {
   private final PlatformRoleRepository roleRepository;
   private final UserService userService;
 
-  @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('platform:user:read')")
+  @org.springframework.security.access.prepost.PreAuthorize(
+      "hasAuthority('" + Permissions.Platform.USER_READ + "')")
   @Transactional(readOnly = true)
   public UserPageResponse getUsers(String status, String roleCode, Integer limit, String after) {
-    userService.requirePlatform("platform:user:read");
+    userService.requirePlatform(Permissions.Platform.USER_READ);
     int effectiveLimit = normalizeLimit(limit);
     CursorCodec.Cursor cursor =
         after != null && !after.isBlank() ? CursorCodec.decode(after) : null;

@@ -122,7 +122,6 @@ public class TreasuryRepository {
   private final ObjectMapper json = new ObjectMapper();
 
   public List<Entry> list(Resource resource, DataScope.Cursor cursor) {
-    var scope = DataScope.current();
     if (cursor != null) cursor.require("treasury-" + resource.name());
     String projection =
         switch (resource) {
@@ -234,7 +233,7 @@ public class TreasuryRepository {
     return value == null ? null : json.readValue(value, Plan.class);
   }
 
-  public boolean record(Plan plan, String outcome, String reference) {
+  public boolean recordPayout(Plan plan, String outcome, String reference) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
             "SELECT payout_record(?,?,?,?,?)",

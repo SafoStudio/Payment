@@ -4,6 +4,7 @@ import com.safostudio.payment.notification.repository.NotificationRepository;
 import com.safostudio.payment.shared.cursor.ScopedCursorCodec;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import com.safostudio.payment.shared.security.TenantAuthorization;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +27,7 @@ public class TenantNotificationQuery {
     return transactions.read(
         context,
         () -> {
-          authorization.require(context, "org:notification:read");
+          authorization.require(context, Permissions.Organization.NOTIFICATION_READ);
           String resource = "notifications:" + context.actorId();
           var rows = repository.page(51, ScopedCursorCodec.decode(resource, after));
           var shown = rows.stream().limit(50).toList();
@@ -56,7 +57,7 @@ public class TenantNotificationQuery {
     return transactions.write(
         context,
         () -> {
-          authorization.require(context, "org:notification:read");
+          authorization.require(context, Permissions.Organization.NOTIFICATION_READ);
           return repository.markRead(id);
         });
   }

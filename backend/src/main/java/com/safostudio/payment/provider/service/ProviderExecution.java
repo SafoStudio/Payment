@@ -5,6 +5,7 @@ import com.safostudio.payment.provider.adapter.ProviderRequest;
 import com.safostudio.payment.provider.adapter.ProviderResult;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
+import com.safostudio.payment.shared.security.Permissions;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,8 +29,8 @@ public class ProviderExecution {
             .permissions()
             .contains(
                 request.operation() == ProviderRequest.Operation.REFUND
-                    ? "platform:refund:execute"
-                    : "platform:payment:execute"))
+                    ? Permissions.Platform.REFUND_EXECUTE
+                    : Permissions.Platform.PAYMENT_EXECUTE))
       throw new AccessDeniedException("Explicit platform payment service required");
     if (TransactionSynchronizationManager.isActualTransactionActive())
       throw new IllegalStateException("Provider execution must run outside a transaction");

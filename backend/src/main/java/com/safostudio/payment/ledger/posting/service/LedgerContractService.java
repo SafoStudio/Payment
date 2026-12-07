@@ -4,6 +4,7 @@ import com.safostudio.payment.ledger.posting.repository.LedgerContractRepository
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.Permissions;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
@@ -25,21 +26,21 @@ public class LedgerContractService {
     var c = ExecutionContexts.require();
     if (c.scope() != ExecutionContext.Scope.PLATFORM
         || c.actor() != ExecutionContext.Actor.USER
-        || !c.permissions().contains("platform:ledger:approve"))
+        || !c.permissions().contains(Permissions.Platform.LEDGER_APPROVE))
       throw new AccessDeniedException("Independent finance approver required");
     return transactions.write(c, () -> repository.approve(approval, hash));
   }
 
   public UUID reserve(UUID approval) {
-    return write("platform:ledger:post", () -> repository.reserve(approval));
+    return write(Permissions.Platform.LEDGER_POST, () -> repository.reserve(approval));
   }
 
   public UUID settle(UUID evidence) {
-    return write("platform:ledger:post", () -> repository.settle(evidence));
+    return write(Permissions.Platform.LEDGER_POST, () -> repository.settle(evidence));
   }
 
   public UUID reverse(UUID approval) {
-    return write("platform:ledger:repair", () -> repository.reverse(approval));
+    return write(Permissions.Platform.LEDGER_REPAIR, () -> repository.reverse(approval));
   }
 
   private <T> T write(String permission, Supplier<T> action) {
