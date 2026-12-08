@@ -4,6 +4,8 @@ import com.safostudio.payment.provider.adapter.ProviderAdapter;
 import com.safostudio.payment.provider.adapter.ProviderRequest;
 import com.safostudio.payment.provider.adapter.ProviderResult;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,33 +13,79 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /** Calls the separate mock-providers process; never fabricates a provider result in the hub. */
 public final class HttpMockProviderAdapter implements ProviderAdapter {
+  private static final String FIELD_ACCEPTED = "accepted";
+  private static final String MOCK_CHECKOUT_ORIGIN_MISMATCH = "MOCK_CHECKOUT_ORIGIN_MISMATCH";
+  private static final Set<String> ALLOWED_SCENARIOS =
+    Set.of(
+      "SUCCESS",
+      "DECLINE",
+      "PENDING",
+      "CUSTOMER_ACTION",
+      "TIMEOUT_AFTER_ACCEPT",
+      "LOST_CALLBACK",
+      "DUPLICATE_CALLBACK",
+      "OUT_OF_ORDER",
+      "RATE_LIMIT",
+      "PENDING_MANUAL",
+      "STATUS_LAG",
+      "TRANSIENT_BEFORE_ACCEPT");
+
+  private static final Set<ProviderResult.Outcome> TERMINAL_OUTCOMES =
+    Set.of(
+      ProviderResult.Outcome.CONFIRMED_SUCCESS,
+      ProviderResult.Outcome.FINAL_DECLINE,
+      ProviderResult.Outcome.PENDING,
+      ProviderResult.Outcome.CUSTOMER_ACTION);
+
   private final String provider;
   private final Set<String> methods;
   private final URI base;
   private final HttpClient http;
+  private final String checkoutPathPrefix;
+  private final String operationsPathTemplate;
   private final ObjectMapper json = new ObjectMapper();
 
-  public HttpMockProviderAdapter(String provider, Set<String> methods, URI base, HttpClient http) {
+  public HttpMockProviderAdapter(
+    String provider,
+    Set<String> methods,
+    URI base,
+    HttpClient http,
+    String checkoutPathPrefix,
+    String operationsPathTemplate) {
     if (!Set.of("atlas-card", "river-bank", "orbit-wallet", "summit-pay").contains(provider))
       throw new IllegalArgumentException("Unknown mock provider");
     if (!"http".equals(base.getScheme())
-        || base.getHost() == null
-        || !Set.of("127.0.0.1", "localhost", "[::1]", "::1").contains(base.getHost())
-        || base.getRawUserInfo() != null
-        || base.getRawQuery() != null
-        || base.getRawFragment() != null
-        || !(base.getPath().isEmpty() || base.getPath().equals("/")))
+      || base.getHost() == null
+      || !Set.of("127.0.0.1", "localhost", "[::1]", "::1").contains(base.getHost())
+      || base.getRawUserInfo() != null
+      || base.getRawQuery() != null
+      || base.getRawFragment() != null
+      || !(base.getPath().isEmpty() || base.getPath().equals("/")))
       throw new IllegalArgumentException("Mock providers require a loopback HTTP origin");
+    if (checkoutPathPrefix == null
+      || !checkoutPathPrefix.startsWith("/")
+      || !checkoutPathPrefix.endsWith("/"))
+      throw new IllegalArgumentException(
+        "Checkout path prefix must start and end with '/' (got: " + checkoutPathPrefix + ")");
+    if (operationsPathTemplate == null
+      || !operationsPathTemplate.startsWith("/")
+      || !operationsPathTemplate.contains("%s"))
+      throw new IllegalArgumentException("Operations path template must start with '/' and contain '%s'");
     this.provider = provider;
     this.methods = Set.copyOf(methods);
     this.base = base;
     this.http = http;
+    this.checkoutPathPrefix = checkoutPathPrefix;
+    this.operationsPathTemplate = operationsPathTemplate;
   }
 
   @Override
@@ -48,12 +96,12 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   @Override
   public boolean supports(Environment env, String operation, String method, String currency) {
     return env == Environment.SANDBOX
-        && operation != null
-        && Set.of("SALE", "REFUND", "STATUS").contains(operation)
-        && method != null
-        && methods.contains(method)
-        && currency != null
-        && Set.of("USD", "EUR").contains(currency);
+      && operation != null
+      && Set.of("SALE", "REFUND", "STATUS").contains(operation)
+      && method != null
+      && methods.contains(method)
+      && currency != null
+      && Set.of("USD", "EUR").contains(currency);
   }
 
   @Override
@@ -72,130 +120,192 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   }
 
   private ProviderResult call(
-      ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
+    ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
     if (!supports(
-        request.environment(),
-        query ? "STATUS" : expected.name(),
-        request.method(),
-        request.currency()))
+      request.environment(),
+      query ? "STATUS" : expected.name(),
+      request.method(),
+      request.currency()))
       return new ProviderResult(
-          ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_MOCK_CAPABILITY");
+        ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_MOCK_CAPABILITY");
     if (request.operation() != expected)
       throw new IllegalArgumentException("Provider operation mismatch");
-    var apiKey = request.credentials().get("api_key");
+
+    var validation = validateRequest(request, query, expected);
+    if (validation != null) return validation;
+
     UUID account;
+    String apiKey;
     try {
       account = UUID.fromString(request.metadata().get("providerAccountId"));
-    } catch (RuntimeException invalid) {
+      apiKey = request.credentials().get("api_key");
+    } catch (IllegalArgumentException | NullPointerException invalid) {
       return configuration("MOCK_ACCOUNT_REQUIRED");
     }
-    if (apiKey == null || apiKey.isBlank() || apiKey.length() > 255)
-      return configuration("MOCK_API_KEY_REQUIRED");
-    if (!query
-        && expected == ProviderRequest.Operation.REFUND
-        && (request.paymentReference() == null || request.paymentReference().isBlank()))
-      return new ProviderResult(
-          ProviderResult.Outcome.VALIDATION_REJECTED, null, "ORIGINAL_REFERENCE_REQUIRED");
+
     try {
-      var uri =
-          base.resolve(
-              "/v1/" + provider + "/operations" + (query ? "/" + request.operationId() : ""));
-      var builder =
-          HttpRequest.newBuilder(uri)
-              .timeout(Duration.ofSeconds(10))
-              .header("X-Mock-Account", account.toString())
-              .header("X-Mock-Key", apiKey)
-              .header("Accept", "application/json");
-      if (query) builder.GET();
-      else {
-        var metadata = new HashMap<>(request.metadata());
-        metadata.remove("providerAccountId");
-        var body = new HashMap<String, Object>();
-        body.put("operationId", request.operationId());
-        body.put("kind", expected.name());
-        body.put(
-            "originalReference",
-            expected == ProviderRequest.Operation.REFUND ? request.paymentReference() : null);
-        body.put("amount", request.amount().toPlainString());
-        body.put("currency", request.currency());
-        body.put("method", request.method());
-        body.put("metadata", metadata);
-        String scenario = request.credentials().getOrDefault("mock_scenario", "SUCCESS");
-        if (!Set.of(
-                "SUCCESS",
-                "DECLINE",
-                "PENDING",
-                "CUSTOMER_ACTION",
-                "TIMEOUT_AFTER_ACCEPT",
-                "LOST_CALLBACK",
-                "DUPLICATE_CALLBACK",
-                "OUT_OF_ORDER",
-                "RATE_LIMIT",
-                "PENDING_MANUAL",
-                "STATUS_LAG",
-                "TRANSIENT_BEFORE_ACCEPT")
-            .contains(scenario)) return configuration("INVALID_MOCK_SCENARIO");
-        body.put("scenario", scenario);
-        builder
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)));
+      var uri = buildUri(request, query);
+      var builder = buildHttpRequest(uri, account, apiKey, query);
+      if (!query) {
+        var payload = buildPayload(request, expected);
+        if (payload.isEmpty()) return configuration("INVALID_MOCK_SCENARIO");
+        builder.POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(payload)));
       }
       var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
-      byte[] bytes;
-      try (var stream = response.body()) {
-        bytes = stream.readNBytes(65537);
-      }
-      if (bytes.length > 65536) return ProviderResult.unknown("MOCK_RESPONSE_TOO_LARGE");
-      var node = json.readTree(bytes);
-      if (!query
-          && (response.statusCode() == 503 || response.statusCode() == 429)
-          && node != null
-          && Set.of("MOCK_NOT_SUBMITTED", "MOCK_RATE_LIMITED")
-              .contains(node.path("code").asString(""))
-          && node.has("accepted")
-          && node.path("accepted").isBoolean()
-          && !node.path("accepted").asBoolean(true))
-        return ProviderResult.notSubmitted("MOCK_NOT_SUBMITTED");
-      if (response.statusCode() != 200 || node == null)
-        return ProviderResult.unknown("MOCK_HTTP_UNCERTAIN");
-      if (!request.operationId().toString().equals(node.path("operationId").asString()))
-        return ProviderResult.unknown("MOCK_OPERATION_MISMATCH");
-      var outcome = ProviderResult.Outcome.valueOf(node.path("outcome").asString());
-      if (outcome == ProviderResult.Outcome.UNKNOWN)
-        return ProviderResult.unknown("MOCK_OPERATION_NOT_FOUND");
-      if (!Set.of(
-              ProviderResult.Outcome.CONFIRMED_SUCCESS,
-              ProviderResult.Outcome.FINAL_DECLINE,
-              ProviderResult.Outcome.PENDING,
-              ProviderResult.Outcome.CUSTOMER_ACTION)
-          .contains(outcome)) return ProviderResult.unknown("MOCK_INVALID_OUTCOME");
-      if (!request.currency().equals(node.path("currency").asString())
-          || !expected.name().equals(node.path("kind").asString())
-          || new BigDecimal(node.path("amount").asString()).compareTo(request.amount()) != 0)
-        return ProviderResult.unknown("MOCK_MONEY_MISMATCH");
-      String reference = node.path("reference").asString(null);
-      if (request.operationReference() != null && !request.operationReference().equals(reference))
-        return ProviderResult.unknown("MOCK_REFERENCE_MISMATCH");
-      String action = null;
-      if (outcome == ProviderResult.Outcome.CUSTOMER_ACTION) {
-        action = node.path("actionUrl").asString(null);
-        if (action == null) return ProviderResult.unknown("MOCK_CHECKOUT_REQUIRED");
-        var checkout = URI.create(action);
-        if (!base.getScheme().equals(checkout.getScheme())
-            || !base.getAuthority().equals(checkout.getAuthority())
-            || checkout.getRawQuery() != null
-            || checkout.getRawFragment() != null
-            || !checkout.getPath().startsWith("/checkout/"))
-          return ProviderResult.unknown("MOCK_CHECKOUT_ORIGIN_MISMATCH");
-        UUID.fromString(checkout.getPath().substring("/checkout/".length()));
-      }
-      return new ProviderResult(outcome, reference, node.path("code").asString(null), action);
+      return interpretResponse(request, response, query, expected);
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       return ProviderResult.unknown("MOCK_INTERRUPTED");
-    } catch (Exception failure) {
+    } catch (IOException | JacksonException failure) {
       return ProviderResult.unknown("MOCK_TRANSPORT_UNCERTAIN");
     }
+  }
+
+  /** Returns a terminal result for pre-flight validation failures, or null if valid. */
+  private ProviderResult validateRequest(
+    ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
+    if (!query
+      && expected == ProviderRequest.Operation.REFUND
+      && (request.paymentReference() == null || request.paymentReference().isBlank()))
+      return new ProviderResult(
+        ProviderResult.Outcome.VALIDATION_REJECTED, null, "ORIGINAL_REFERENCE_REQUIRED");
+    var apiKey = request.credentials().get("api_key");
+    if (apiKey == null || apiKey.isBlank() || apiKey.length() > 255)
+      return configuration("MOCK_API_KEY_REQUIRED");
+    return null;
+  }
+
+  private URI buildUri(ProviderRequest request, boolean query) {
+    var path = operationsPathTemplate.formatted(provider);
+    return query ? base.resolve(path + "/" + request.operationId()) : base.resolve(path);
+  }
+
+  private HttpRequest.Builder buildHttpRequest(
+    URI uri, UUID account, String apiKey, boolean query) {
+    var builder =
+      HttpRequest.newBuilder(uri)
+        .timeout(Duration.ofSeconds(10))
+        .header("X-Mock-Account", account.toString())
+        .header("X-Mock-Key", apiKey)
+        .header("Accept", "application/json");
+    if (query) builder.GET();
+    return builder;
+  }
+
+  /** Builds the POST body, or an empty map if the scenario is invalid. */
+  private Map<String, Object> buildPayload(
+    ProviderRequest request, ProviderRequest.Operation expected) {
+    String scenario = request.credentials().getOrDefault("mock_scenario", "SUCCESS");
+    if (!ALLOWED_SCENARIOS.contains(scenario)) return Map.of();
+
+    var metadata = new HashMap<>(request.metadata());
+    metadata.remove("providerAccountId");
+    var body = new HashMap<String, Object>();
+    body.put("operationId", request.operationId());
+    body.put("kind", expected.name());
+    body.put(
+      "originalReference",
+      expected == ProviderRequest.Operation.REFUND ? request.paymentReference() : null);
+    body.put("amount", request.amount().toPlainString());
+    body.put("currency", request.currency());
+    body.put("method", request.method());
+    body.put("metadata", metadata);
+    body.put("scenario", scenario);
+    return body;
+  }
+
+  private ProviderResult interpretResponse(
+    ProviderRequest request,
+    HttpResponse<InputStream> response,
+    boolean query,
+    ProviderRequest.Operation expected)
+    throws IOException {
+    byte[] bytes;
+    try (var stream = response.body()) {
+      bytes = stream.readNBytes(65537);
+    }
+    if (bytes.length > 65536) return ProviderResult.unknown("MOCK_RESPONSE_TOO_LARGE");
+
+    var node = json.readTree(bytes);
+    if (isNotSubmitted(response, node, query))
+      return ProviderResult.notSubmitted("MOCK_NOT_SUBMITTED");
+    if (response.statusCode() != 200 || node == null)
+      return ProviderResult.unknown("MOCK_HTTP_UNCERTAIN");
+
+    var identityCheck = verifyIdentity(request, node);
+    if (identityCheck != null) return identityCheck;
+
+    var outcome = ProviderResult.Outcome.valueOf(node.path("outcome").asString());
+    if (outcome == ProviderResult.Outcome.UNKNOWN)
+      return ProviderResult.unknown("MOCK_OPERATION_NOT_FOUND");
+    if (!TERMINAL_OUTCOMES.contains(outcome))
+      return ProviderResult.unknown("MOCK_INVALID_OUTCOME");
+
+    var moneyCheck = verifyMoney(request, node, expected);
+    if (moneyCheck != null) return moneyCheck;
+
+    String reference = node.path("reference").asString(null);
+    if (request.operationReference() != null && !request.operationReference().equals(reference))
+      return ProviderResult.unknown("MOCK_REFERENCE_MISMATCH");
+
+    String action = null;
+    if (outcome == ProviderResult.Outcome.CUSTOMER_ACTION) {
+      action = node.path("actionUrl").asString(null);
+      var checkoutCheck = verifyCheckout(action);
+      if (checkoutCheck != null) return checkoutCheck;
+    }
+    return new ProviderResult(outcome, reference, node.path("code").asString(null), action);
+  }
+
+  private static boolean isNotSubmitted(
+    HttpResponse<?> response, JsonNode node, boolean query) {
+    return !query
+      && (response.statusCode() == 503 || response.statusCode() == 429)
+      && node != null
+      && Set.of("MOCK_NOT_SUBMITTED", "MOCK_RATE_LIMITED")
+      .contains(node.path("code").asString(""))
+      && node.has(FIELD_ACCEPTED)
+      && node.path(FIELD_ACCEPTED).isBoolean()
+      && !node.path(FIELD_ACCEPTED).asBoolean(true);
+  }
+
+  private ProviderResult verifyIdentity(ProviderRequest request, JsonNode node) {
+    if (!request.operationId().toString().equals(node.path("operationId").asString()))
+      return ProviderResult.unknown("MOCK_OPERATION_MISMATCH");
+    return null;
+  }
+
+  private ProviderResult verifyMoney(
+    ProviderRequest request, JsonNode node, ProviderRequest.Operation expected) {
+    boolean mismatched =
+      !request.currency().equals(node.path("currency").asString())
+        || !expected.name().equals(node.path("kind").asString())
+        || new BigDecimal(node.path("amount").asString()).compareTo(request.amount()) != 0;
+    return mismatched ? ProviderResult.unknown("MOCK_MONEY_MISMATCH") : null;
+  }
+
+  /**
+   * Validates that the action URL is a well-formed checkout URL on the mock origin with a valid v4
+   * UUID. Returns null when valid, otherwise a terminal result.
+   */
+  private ProviderResult verifyCheckout(String actionUrl) {
+    if (actionUrl == null) return ProviderResult.unknown("MOCK_CHECKOUT_REQUIRED");
+    var checkout = URI.create(actionUrl);
+    boolean badOrigin =
+      !base.getScheme().equals(checkout.getScheme())
+        || !base.getAuthority().equals(checkout.getAuthority())
+        || checkout.getRawQuery() != null
+        || checkout.getRawFragment() != null
+        || !checkout.getPath().startsWith(checkoutPathPrefix);
+    if (badOrigin) return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
+    try {
+      UUID checkoutId = UUID.fromString(checkout.getPath().substring(checkoutPathPrefix.length()));
+      if (checkoutId.version() != 4)
+        return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
+    } catch (IllegalArgumentException malformed) {
+      return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
+    }
+    return null;
   }
 
   private static ProviderResult configuration(String code) {

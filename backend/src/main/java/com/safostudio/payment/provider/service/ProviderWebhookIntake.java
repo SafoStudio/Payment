@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Bounded original-byte intake. Explicit construction only; no public HTTP route is enabled. */
@@ -33,14 +34,14 @@ public final class ProviderWebhookIntake {
     }
 
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "VerifiedDelivery[REDACTED]";
     }
   }
 
   public record VerifiedPayload(VerifiedDelivery delivery, String hash) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "VerifiedPayload[REDACTED]";
     }
   }

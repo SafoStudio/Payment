@@ -28,6 +28,9 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ProviderService {
+  private static final String OPERATION_REFUND = "REFUND";
+  private static final String OPERATION_STATUS = "STATUS";
+  private static final String VERIFICATION_VERIFIED = "VERIFIED";
   private final ProviderAccountRepository accounts;
   private final ProviderLifecycleRepository repository;
   private final ProviderAdapterRegistry adapters;
@@ -62,9 +65,9 @@ public class ProviderService {
                           c.salesEnabled()
                               && adapter.supports(env, "SALE", c.method(), c.currency()),
                           c.refundsEnabled()
-                              && adapter.supports(env, "REFUND", c.method(), c.currency()),
+                              && adapter.supports(env, OPERATION_REFUND, c.method(), c.currency()),
                           c.statusEnabled()
-                              && adapter.supports(env, "STATUS", c.method(), c.currency()));
+                              && adapter.supports(env, OPERATION_STATUS, c.method(), c.currency()));
                     })
                 .toList();
     return platform
@@ -155,9 +158,9 @@ public class ProviderService {
           if (capability.salesEnabled()
                   && !adapter.supports(env, "SALE", capability.method(), capability.currency())
               || capability.refundsEnabled()
-                  && !adapter.supports(env, "REFUND", capability.method(), capability.currency())
+                  && !adapter.supports(env, OPERATION_REFUND, capability.method(), capability.currency())
               || capability.statusEnabled()
-                  && !adapter.supports(env, "STATUS", capability.method(), capability.currency()))
+                  && !adapter.supports(env, OPERATION_STATUS, capability.method(), capability.currency()))
             throw invalid();
           changed(accounts.bump(account, version));
           repository.capability(account, capability);
@@ -210,37 +213,49 @@ public class ProviderService {
     return platform(Permissions.Platform.VERIFICATION_REVIEW, false, repository::platformBindings);
   }
 
-  public boolean review(
-      UUID id,
-      long version,
-      String verification,
-      String merchant,
-      String holder,
-      String balance,
-      boolean sales,
-      boolean refunds,
-      boolean status) {
+  public boolean review(UUID id, long version, ProviderLifecycleRepository.BindingReview review) {
     return platform(
         Permissions.Platform.VERIFICATION_REVIEW,
         true,
-        () -> {
-          if (!Set.of("PENDING", "VERIFIED", "REJECTED").contains(verification)
-              || sales && !"VERIFIED".equals(verification)) throw invalid();
-          for (String ref :
-              List.of(
-                  merchant == null ? "" : merchant,
-                  holder == null ? "" : holder,
-                  balance == null ? "" : balance))
-            if (ref.length() > 255 || ref.chars().anyMatch(Character::isISOControl))
-              throw invalid();
-          if ("VERIFIED".equals(verification) && (merchant == null || merchant.isBlank()))
-            throw invalid();
-          changed(
-              repository.review(
-                  id, version, verification, merchant, holder, balance, sales, refunds, status));
-          audit.record(id, "PROVIDER_BINDING_REVIEWED");
-          return true;
-        });
+        () -> applyReview(id, version, review));
+  }
+
+  private boolean applyReview(
+      UUID id, long version, ProviderLifecycleRepository.BindingReview review) {
+    validateReview(review);
+    changed(repository.review(id, version, review));
+    audit.record(id, "PROVIDER_BINDING_REVIEWED");
+    return true;
+  }
+
+  private static void validateReview(ProviderLifecycleRepository.BindingReview review) {
+    validateReviewStatus(review);
+    validateExternalReferences(review);
+    validateVerifiedMerchant(review);
+  }
+
+  private static void validateReviewStatus(ProviderLifecycleRepository.BindingReview review) {
+    if (!Set.of("PENDING", VERIFICATION_VERIFIED, "REJECTED").contains(review.verification())
+        || (review.sales() && !VERIFICATION_VERIFIED.equals(review.verification())))
+      throw invalid();
+  }
+
+  private static void validateExternalReferences(
+      ProviderLifecycleRepository.BindingReview review) {
+    if (invalidExternalReference(review.merchant())
+        || invalidExternalReference(review.holder())
+        || invalidExternalReference(review.balance())) throw invalid();
+  }
+
+  private static boolean invalidExternalReference(String reference) {
+    return reference != null
+        && (reference.length() > 255 || reference.chars().anyMatch(Character::isISOControl));
+  }
+
+  private static void validateVerifiedMerchant(
+      ProviderLifecycleRepository.BindingReview review) {
+    if (VERIFICATION_VERIFIED.equals(review.verification())
+        && (review.merchant() == null || review.merchant().isBlank())) throw invalid();
   }
 
   public boolean bindingCapability(
@@ -277,8 +292,8 @@ public class ProviderService {
     String permission =
         switch (operation) {
           case "SALE" -> Permissions.Organization.ROUTING_READ;
-          case "REFUND" -> Permissions.Organization.REFUND_REQUEST;
-          case "STATUS" -> Permissions.Organization.PAYMENT_READ;
+          case OPERATION_REFUND -> Permissions.Organization.REFUND_REQUEST;
+          case OPERATION_STATUS -> Permissions.Organization.PAYMENT_READ;
           default -> throw invalid();
         };
     return tenant(
@@ -286,21 +301,39 @@ public class ProviderService {
         false,
         () -> {
           validatePair(method, currency);
-          if (!"STATUS".equals(operation)) new Money(amount, currency).positive();
-          var candidate =
-              repository
-                  .eligibility(binding, operation, method, currency, amount)
-                  .filter(ProviderLifecycleRepository.Eligibility::eligible);
-          if (candidate.isEmpty()) return Optional.empty();
-          var e = candidate.orElseThrow();
-          if (!adapters.adapterKeys().contains(e.adapterKey())
-              || !adapters
-                  .get(e.adapterKey())
-                  .supports(ExecutionContexts.require().environment(), operation, method, currency))
-            return Optional.empty();
-          return Optional.of(
-              new Selection(e.bindingId(), e.accountId(), e.entityId(), e.adapterKey()));
+          validateOperationAmount(operation, amount, currency);
+          return eligibleSelection(binding, operation, method, currency, amount);
         });
+  }
+
+  private static void validateOperationAmount(String operation, BigDecimal amount, String currency) {
+    if (!OPERATION_STATUS.equals(operation)) new Money(amount, currency).positive();
+  }
+
+  private Optional<Selection> eligibleSelection(
+      UUID binding, String operation, String method, String currency, BigDecimal amount) {
+    var candidate =
+        repository
+            .eligibility(binding, operation, method, currency, amount)
+            .filter(ProviderLifecycleRepository.Eligibility::eligible);
+    if (candidate.isEmpty()) return Optional.empty();
+    var eligibility = candidate.orElseThrow();
+    return supportsOperation(eligibility.adapterKey(), operation, method, currency)
+        ? Optional.of(
+            new Selection(
+                eligibility.bindingId(),
+                eligibility.accountId(),
+                eligibility.entityId(),
+                eligibility.adapterKey()))
+        : Optional.empty();
+  }
+
+  private boolean supportsOperation(
+      String adapterKey, String operation, String method, String currency) {
+    return adapters.adapterKeys().contains(adapterKey)
+        && adapters
+            .get(adapterKey)
+            .supports(ExecutionContexts.require().environment(), operation, method, currency);
   }
 
   private <T> T tenant(String permission, boolean write, Supplier<T> action) {

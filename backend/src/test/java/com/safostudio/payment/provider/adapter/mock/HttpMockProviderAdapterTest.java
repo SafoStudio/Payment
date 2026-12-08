@@ -58,7 +58,9 @@ class HttpMockProviderAdapterTest {
             "atlas-card",
             Set.of("CARD"),
             URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-            HttpClient.newHttpClient());
+            HttpClient.newHttpClient(),
+            "/checkout/",
+            "/v1/%s/operations");
     reply("100", "USD", "SALE", "remote");
   }
 
@@ -163,7 +165,9 @@ class HttpMockProviderAdapterTest {
                 "atlas-card",
                 Set.of("CARD"),
                 URI.create("https://example.com"),
-                HttpClient.newHttpClient()));
+                HttpClient.newHttpClient(),
+                "/checkout/",
+                "/v1/%s/operations"));
   }
 
   @Test
@@ -231,6 +235,37 @@ class HttpMockProviderAdapterTest {
         adapter
             .initiate(request(Environment.SANDBOX, ProviderRequest.Operation.SALE, null, null))
             .outcome());
+  }
+
+  @Test
+  void hostedActionUsesTheConfiguredCheckoutPathPrefix() {
+    var origin = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+    var configuredAdapter =
+        new HttpMockProviderConfiguration(origin, "/custom/checkout/", "/v1/%s/operations")
+            .atlasCardMock();
+    var checkoutId = UUID.randomUUID();
+    var request = request(Environment.SANDBOX, ProviderRequest.Operation.SALE, null, null);
+    for (String prefix : new String[] {"/custom/checkout/", "/checkout/"}) {
+      String url = origin.resolve(prefix + checkoutId).toString();
+      response.set(
+          json.writeValueAsString(
+              Map.of(
+                  "operationId", key,
+                  "reference", "remote",
+                  "outcome", "CUSTOMER_ACTION",
+                  "amount", "100",
+                  "currency", "USD",
+                  "kind", "SALE",
+                  "actionUrl", url)));
+      var result = configuredAdapter.initiate(request);
+      if (prefix.equals("/custom/checkout/")) {
+        assertEquals(ProviderResult.Outcome.CUSTOMER_ACTION, result.outcome());
+        assertEquals(url, result.customerActionUrl());
+      } else {
+        assertEquals(ProviderResult.Outcome.UNKNOWN, result.outcome());
+        assertEquals("MOCK_CHECKOUT_ORIGIN_MISMATCH", result.code());
+      }
+    }
   }
 
   private ProviderRequest request(

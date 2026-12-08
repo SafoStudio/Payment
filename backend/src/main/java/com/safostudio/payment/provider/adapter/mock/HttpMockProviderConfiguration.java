@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class HttpMockProviderConfiguration {
   private final URI base;
+  private final String checkoutPathPrefix;
+  private final String operationsPathTemplate;
   private final HttpClient http =
       HttpClient.newBuilder()
           .connectTimeout(Duration.ofSeconds(2))
@@ -19,8 +21,12 @@ public class HttpMockProviderConfiguration {
           .build();
 
   public HttpMockProviderConfiguration(
-      @Value("${payment.mock-providers.base-url:http://127.0.0.1:18090}") URI base) {
+      @Value("${payment.mock-providers.base-url:http://127.0.0.1:18090}") URI base,
+      @Value("${payment.mock-providers.checkout-path-prefix:/checkout/}") String checkoutPathPrefix,
+      @Value("${payment.mock-providers.operations-path-template:/v1/%s/operations}") String operationsPathTemplate) {
     this.base = base;
+    this.checkoutPathPrefix = checkoutPathPrefix;
+    this.operationsPathTemplate = operationsPathTemplate;
   }
 
   @Bean
@@ -44,6 +50,6 @@ public class HttpMockProviderConfiguration {
   }
 
   private ProviderAdapter adapter(String key, Set<String> methods) {
-    return new HttpMockProviderAdapter(key, methods, base, http);
+    return new HttpMockProviderAdapter(key, methods, base, http, checkoutPathPrefix, operationsPathTemplate);
   }
 }

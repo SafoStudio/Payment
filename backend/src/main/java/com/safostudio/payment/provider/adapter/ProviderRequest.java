@@ -4,6 +4,7 @@ import com.safostudio.payment.shared.money.Money;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /**
  * paymentReference identifies the original charge; operationReference identifies this SALE/REFUND.
@@ -44,7 +45,7 @@ public record ProviderRequest(
   }
 
   @Override
-  public String toString() {
+  public @NonNull String toString() {
     return "ProviderRequest[operationId="
         + operationId
         + ", credentials=REDACTED, config=REDACTED, metadata=REDACTED]";

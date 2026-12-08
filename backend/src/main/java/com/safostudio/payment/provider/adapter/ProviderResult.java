@@ -1,5 +1,7 @@
 package com.safostudio.payment.provider.adapter;
 
+import org.jspecify.annotations.NonNull;
+
 /** Normalized evidence only. Raw PSP payloads, credentials and customer data do not belong here. */
 public record ProviderResult(
     Outcome outcome, String providerReference, String code, String customerActionUrl) {
@@ -20,19 +22,8 @@ public record ProviderResult(
   }
 
   public ProviderResult {
-    if (customerActionUrl != null) {
-      try {
-        var uri = java.net.URI.create(customerActionUrl);
-        if (outcome != Outcome.CUSTOMER_ACTION
-            || customerActionUrl.length() > 2048
-            || uri.getHost() == null
-            || !(uri.getScheme().equals("https") || uri.getScheme().equals("http"))
-            || uri.getRawUserInfo() != null) throw new IllegalArgumentException();
-      } catch (RuntimeException invalid) {
-        throw new IllegalArgumentException("Invalid hosted customer action");
-      }
-    }
     if (outcome == null) throw new IllegalArgumentException("Outcome required");
+    validateCustomerAction(outcome, customerActionUrl);
     if (providerReference != null
         && (providerReference.isBlank() || providerReference.length() > 255))
       throw new IllegalArgumentException("Invalid provider reference");
@@ -56,6 +47,20 @@ public record ProviderResult(
     }) throw new IllegalArgumentException("Failure or uncertainty requires a diagnostic code");
   }
 
+  private static void validateCustomerAction(Outcome outcome, String customerActionUrl) {
+    if (customerActionUrl == null) return;
+    try {
+      var uri = java.net.URI.create(customerActionUrl);
+      if (outcome != Outcome.CUSTOMER_ACTION
+          || customerActionUrl.length() > 2048
+          || uri.getHost() == null
+          || !(uri.getScheme().equals("https") || uri.getScheme().equals("http"))
+          || uri.getRawUserInfo() != null) throw new IllegalArgumentException();
+    } catch (RuntimeException invalid) {
+      throw new IllegalArgumentException("Invalid hosted customer action");
+    }
+  }
+
   /** Only for a failure known to have occurred before the PSP accepted the operation. */
   public static ProviderResult notSubmitted(String code) {
     return new ProviderResult(Outcome.TRANSIENT_FAILURE, null, code);
@@ -76,7 +81,7 @@ public record ProviderResult(
   }
 
   @Override
-  public String toString() {
+  public @NonNull String toString() {
     return "ProviderResult[outcome=" + outcome + ", details=REDACTED]";
   }
 }

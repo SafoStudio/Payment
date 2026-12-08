@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -21,6 +22,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 @RequiredArgsConstructor
 public class MockWebhookGateway {
+  private static final String MOCK_ADAPTER_SUFFIX = "-mock";
+
   private final ExecutionTransactions transactions;
   private final ProviderInboxRepository repository;
   private final CryptoService crypto;
@@ -42,7 +45,7 @@ public class MockWebhookGateway {
         transactions.write(
             context,
             () -> {
-              var key = repository.mockSigningKey(trustedAccount, provider + "-mock");
+              var key = repository.mockSigningKey(trustedAccount, provider + MOCK_ADAPTER_SUFFIX);
               String clear =
                   crypto.decrypt(
                       key.ciphertext(),
@@ -51,7 +54,7 @@ public class MockWebhookGateway {
                           + "/SANDBOX/"
                           + trustedAccount
                           + "/webhook_secret");
-              repository.mockSigningKey(trustedAccount, provider + "-mock");
+              repository.mockSigningKey(trustedAccount, provider + MOCK_ADAPTER_SUFFIX);
               return new SigningMaterial(clear, key.version());
             });
     var intake =
@@ -68,7 +71,7 @@ public class MockWebhookGateway {
                     trustedAccount,
                     verified.delivery().event(),
                     verified.hash(),
-                    provider + "-mock",
+                    provider + MOCK_ADAPTER_SUFFIX,
                     material.version()));
     if (context.permissions().contains(Permissions.Platform.PROVIDER_EVENT_PROCESS)) {
       String status = processor.route(receipt);
@@ -79,7 +82,7 @@ public class MockWebhookGateway {
 
   private record SigningMaterial(String secret, long version) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "SigningMaterial[REDACTED]";
     }
   }

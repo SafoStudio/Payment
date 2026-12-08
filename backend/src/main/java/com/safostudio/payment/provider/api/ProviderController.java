@@ -12,6 +12,7 @@ import com.safostudio.payment.shared.security.ExecutionContexts;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.ContextValue;
@@ -24,6 +25,9 @@ import org.springframework.stereotype.Controller;
 @RequiredArgsConstructor
 @PreAuthorize("isAuthenticated()")
 public class ProviderController {
+  private static final Pattern DECIMAL_PATTERN =
+      Pattern.compile("(?-U)\\d{1,15}(?:\\.\\d{1,4})?");
+
   private final ProviderService providers;
   private final ProviderSecrets secrets;
 
@@ -215,13 +219,14 @@ public class ProviderController {
             providers.review(
                 input.id(),
                 input.expectedVersion(),
-                input.verificationStatus(),
-                input.externalMerchantRef(),
-                input.externalAccountHolderRef(),
-                input.externalBalanceRef(),
-                input.salesEnabled(),
-                input.refundsEnabled(),
-                input.statusEnabled()));
+                new ProviderLifecycleRepository.BindingReview(
+                    input.verificationStatus(),
+                    input.externalMerchantRef(),
+                    input.externalAccountHolderRef(),
+                    input.externalBalanceRef(),
+                    input.salesEnabled(),
+                    input.refundsEnabled(),
+                    input.statusEnabled())));
   }
 
   @MutationMapping
@@ -264,7 +269,7 @@ public class ProviderController {
   }
 
   private static BigDecimal decimal(String value) {
-    if (value == null || !value.matches("[0-9]{1,15}(\\.[0-9]{1,4})?"))
+    if (value == null || !DECIMAL_PATTERN.matcher(value).matches())
       throw BusinessException.validationError("Invalid decimal amount");
     return new BigDecimal(value);
   }

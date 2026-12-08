@@ -2,6 +2,7 @@ package com.safostudio.payment.provider.crypto;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -9,6 +10,7 @@ import java.util.Map;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -35,8 +37,8 @@ public class CryptoService {
           if (version < 1 || ring.putIfAbsent(version, key(parts[1])) != null)
             throw new IllegalStateException("Duplicate or invalid master key version");
         }
-      } catch (RuntimeException invalid) {
-        throw new IllegalStateException("Invalid previous master key configuration");
+      } catch (IllegalArgumentException | IndexOutOfBoundsException invalid) {
+        throw new IllegalArgumentException("Invalid previous master key configuration", invalid);
       }
     }
     this.keys = Map.copyOf(ring);
@@ -44,7 +46,7 @@ public class CryptoService {
 
   public record Encrypted(String ciphertext, int keyVersion) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "Encrypted[keyVersion=" + keyVersion + ", ciphertext=REDACTED]";
     }
   }
@@ -61,8 +63,8 @@ public class CryptoService {
       byte[] combined = Arrays.copyOf(iv, iv.length + encrypted.length);
       System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
       return new Encrypted(Base64.getEncoder().encodeToString(combined), activeVersion);
-    } catch (Exception failure) {
-      throw new IllegalStateException("Secret encryption failed");
+    } catch (GeneralSecurityException failure) {
+      throw new CryptoOperationException("Secret encryption failed", failure);
     } finally {
       Arrays.fill(clear, (byte) 0);
     }
@@ -77,16 +79,17 @@ public class CryptoService {
           cipher(Cipher.DECRYPT_MODE, version, Arrays.copyOf(combined, 12), aad)
               .doFinal(combined, 12, combined.length - 12);
       return new String(clear, StandardCharsets.UTF_8);
-    } catch (Exception failure) {
-      throw new IllegalStateException("Secret decryption failed");
+    } catch (GeneralSecurityException | IllegalArgumentException failure) {
+      throw new CryptoOperationException("Secret decryption failed", failure);
     } finally {
       if (clear != null) Arrays.fill(clear, (byte) 0);
     }
   }
 
-  private Cipher cipher(int mode, int version, byte[] iv, String aad) throws Exception {
+  private Cipher cipher(int mode, int version, byte[] iv, String aad)
+      throws GeneralSecurityException {
     if (aad == null || aad.isBlank() || !keys.containsKey(version))
-      throw new IllegalArgumentException();
+      throw new IllegalArgumentException("Invalid key version or additional authenticated data");
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(mode, keys.get(version), new GCMParameterSpec(128, iv));
     cipher.updateAAD(aad.getBytes(StandardCharsets.UTF_8));
@@ -98,13 +101,19 @@ public class CryptoService {
     try {
       bytes = Base64.getDecoder().decode(encoded);
     } catch (IllegalArgumentException invalid) {
-      throw new IllegalStateException("Invalid master key");
+      throw new IllegalArgumentException("Invalid master key", invalid);
     }
     try {
-      if (bytes.length != 32) throw new IllegalStateException("Master key must contain 32 bytes");
+      if (bytes.length != 32) throw new IllegalArgumentException("Master key must contain 32 bytes");
       return new SecretKeySpec(bytes, "AES");
     } finally {
       Arrays.fill(bytes, (byte) 0);
+    }
+  }
+
+  public static final class CryptoOperationException extends RuntimeException {
+    public CryptoOperationException(String message, Throwable cause) {
+      super(message, cause);
     }
   }
 }

@@ -15,7 +15,7 @@ public class MockWebhookConfiguration {
   @Bean
   @Order(1)
   @ConditionalOnProperty(name = "payment.mock-webhooks.enabled", havingValue = "true")
-  SecurityFilterChain mockWebhookSecurity(HttpSecurity http) throws Exception {
+  SecurityFilterChain mockWebhookSecurity(HttpSecurity http) {
     return http.securityMatcher("/webhooks/mock/**")
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

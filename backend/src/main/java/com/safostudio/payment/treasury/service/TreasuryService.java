@@ -163,12 +163,13 @@ public class TreasuryService {
         gateway.payout(
             plan.accountId(),
             plan.adapter(),
-            plan.payoutId(),
-            new BigDecimal(plan.amount()),
-            plan.currency(),
-            plan.beneficiaryReference(),
-            plan.providerReference(),
-            plan.action().equals("QUERY"));
+            new TreasuryGateway.PayoutRequest(
+                plan.payoutId(),
+                new BigDecimal(plan.amount()),
+                plan.currency(),
+                plan.beneficiaryReference(),
+                plan.providerReference(),
+                plan.action().equals("QUERY")));
     if (Boolean.FALSE.equals(
         write(() -> repository.recordPayout(plan, result.outcome().name(), result.providerReference()))))
       throw new IllegalStateException(

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +28,7 @@ public class ProviderSecrets {
   /** Write-only input; never include values in toString, audit, outbox or responses. */
   public record RotateInput(UUID accountId, String name, String value, long expectedVersion) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "RotateInput[REDACTED]";
     }
   }

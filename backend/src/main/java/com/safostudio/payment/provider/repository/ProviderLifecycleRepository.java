@@ -48,6 +48,15 @@ public class ProviderLifecycleRepository {
       boolean refundsEnabled,
       boolean statusEnabled) {}
 
+  public record BindingReview(
+      String verification,
+      String merchant,
+      String holder,
+      String balance,
+      boolean sales,
+      boolean refunds,
+      boolean status) {}
+
   public List<BindingCapability> bindingCapabilities(UUID binding) {
     DataScope.current();
     return jdbc.query(
@@ -188,26 +197,17 @@ public class ProviderLifecycleRepository {
         s.environment().name());
   }
 
-  public boolean review(
-      UUID id,
-      long version,
-      String verification,
-      String merchant,
-      String holder,
-      String balance,
-      boolean sales,
-      boolean refunds,
-      boolean status) {
+  public boolean review(UUID id, long version, BindingReview review) {
     var s = DataScope.platform();
     return jdbc.update(
             "UPDATE merchant_provider_accounts SET verification_status=?,external_merchant_ref=?,external_account_holder_ref=?,external_balance_ref=?,sales_enabled=?,refunds_enabled=?,status_enabled=?,version=version+1 WHERE platform_entity_id=? AND environment=? AND id=? AND version=?",
-            verification,
-            merchant,
-            holder,
-            balance,
-            sales,
-            refunds,
-            status,
+            review.verification(),
+            review.merchant(),
+            review.holder(),
+            review.balance(),
+            review.sales(),
+            review.refunds(),
+            review.status(),
             s.id(),
             s.environment().name(),
             id,

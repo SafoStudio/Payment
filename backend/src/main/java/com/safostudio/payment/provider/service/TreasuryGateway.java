@@ -21,6 +21,16 @@ import tools.jackson.databind.ObjectMapper;
 /** The credentials and HTTP boundary remain inside the provider module. Sandbox protocol only. */
 @Service
 public class TreasuryGateway {
+  private static final String OPERATION_PAYOUT = "PAYOUT";
+
+  public record PayoutRequest(
+      UUID operation,
+      BigDecimal amount,
+      String currency,
+      String beneficiary,
+      String reference,
+      boolean query) {}
+
   public record Line(
       UUID operationId,
       String kind,
@@ -64,17 +74,13 @@ public class TreasuryGateway {
     this.base = base;
   }
 
-  public ProviderResult payout(
-      UUID account,
-      String adapter,
-      UUID operation,
-      BigDecimal amount,
-      String currency,
-      String beneficiary,
-      String reference,
-      boolean query) {
+  public ProviderResult payout(UUID account, String adapter, PayoutRequest payout) {
     requireBoundary();
-    try (var material = secrets.executionSecrets(account, "PAYOUT")) {
+    try (var material = secrets.executionSecrets(account, OPERATION_PAYOUT)) {
+      UUID operation = payout.operation();
+      BigDecimal amount = payout.amount();
+      String currency = payout.currency();
+      boolean query = payout.query();
       var request =
           authenticated(
               account,
@@ -92,7 +98,7 @@ public class TreasuryGateway {
                             "operationId",
                             operation,
                             "kind",
-                            "PAYOUT",
+                            OPERATION_PAYOUT,
                             "amount",
                             amount.toPlainString(),
                             "currency",
@@ -100,7 +106,7 @@ public class TreasuryGateway {
                             "method",
                             "BANK_TRANSFER",
                             "metadata",
-                            Map.of("beneficiaryReference", beneficiary),
+                            Map.of("beneficiaryReference", payout.beneficiary()),
                             "scenario",
                             material.credentials().getOrDefault("mock_scenario", "SUCCESS")))));
       var response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
@@ -112,12 +118,12 @@ public class TreasuryGateway {
         return ProviderResult.unknown("TREASURY_HTTP_UNCERTAIN");
       var node = json.readTree(bytes);
       if (!operation.toString().equals(node.path("operationId").asString())
-          || !"PAYOUT".equals(node.path("kind").asString())
+          || !OPERATION_PAYOUT.equals(node.path("kind").asString())
           || !currency.equals(node.path("currency").asString())
           || amount.compareTo(new BigDecimal(node.path("amount").asString())) != 0)
         return ProviderResult.unknown("TREASURY_RESPONSE_MISMATCH");
       String remote = node.path("reference").asString(null);
-      if (reference != null && !reference.equals(remote))
+      if (payout.reference() != null && !payout.reference().equals(remote))
         return ProviderResult.unknown("TREASURY_REFERENCE_MISMATCH");
       var outcome = ProviderResult.Outcome.valueOf(node.path("outcome").asString());
       if (!Set.of(

@@ -4,6 +4,7 @@ import com.safostudio.payment.provider.domain.ProviderEvent;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,7 +18,7 @@ public class ProviderInboxRepository {
 
   public record SigningKey(String ciphertext, int keyVersion, long version) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "SigningKey[REDACTED]";
     }
   }
