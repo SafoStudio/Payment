@@ -171,7 +171,10 @@ public class TreasuryService {
                 plan.providerReference(),
                 plan.action().equals("QUERY")));
     if (Boolean.FALSE.equals(
-        write(() -> repository.recordPayout(plan, result.outcome().name(), result.providerReference()))))
+        write(
+            () ->
+                repository.recordPayout(
+                    plan, result.outcome().name(), result.providerReference()))))
       throw new IllegalStateException(
           "Payout lease expired; query will recover the same operation");
     if (result.outcome()

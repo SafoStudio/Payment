@@ -44,14 +44,15 @@ public final class WebhookDispatcher {
     }
     result =
         transport.send(
-            claim.url(),
-            claim.environment(),
-            claim.eventId(),
-            claim.deliveryId(),
-            claim.endpointId(),
-            claim.signingVersion(),
-            secret,
-            claim.body());
+            new WebhookTransport.Delivery(
+                claim.url(),
+                claim.environment(),
+                claim.eventId(),
+                claim.deliveryId(),
+                claim.endpointId(),
+                claim.signingVersion(),
+                secret,
+                claim.body()));
     return queue.finish(worker, claim, result);
   }
 

@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Queue credential only. No business-table grants, tenant scope installation or application bean.
@@ -31,7 +32,7 @@ public final class WebhookQueue {
       UUID leaseToken,
       long fence) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "WebhookClaim[deliveryId=" + deliveryId + ", payload=REDACTED]";
     }
   }
@@ -39,7 +40,9 @@ public final class WebhookQueue {
   public Optional<Claim> claim(UUID worker) throws SQLException {
     return transaction(
         c -> {
-          try (var statement = c.prepareStatement("SELECT * FROM merchant_webhook_claim(?)")) {
+          try (var statement =
+              c.prepareStatement(
+                  "SELECT delivery_id,event_id,endpoint_id,organization_id,environment,url,body,ciphertext,master_version,signing_version,lease_token,fence FROM merchant_webhook_claim(?)")) {
             statement.setObject(1, worker);
             try (var r = statement.executeQuery()) {
               if (!r.next()) return Optional.empty();

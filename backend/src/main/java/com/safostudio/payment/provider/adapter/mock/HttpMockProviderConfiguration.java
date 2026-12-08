@@ -23,7 +23,8 @@ public class HttpMockProviderConfiguration {
   public HttpMockProviderConfiguration(
       @Value("${payment.mock-providers.base-url:http://127.0.0.1:18090}") URI base,
       @Value("${payment.mock-providers.checkout-path-prefix:/checkout/}") String checkoutPathPrefix,
-      @Value("${payment.mock-providers.operations-path-template:/v1/%s/operations}") String operationsPathTemplate) {
+      @Value("${payment.mock-providers.operations-path-template:/v1/%s/operations}")
+          String operationsPathTemplate) {
     this.base = base;
     this.checkoutPathPrefix = checkoutPathPrefix;
     this.operationsPathTemplate = operationsPathTemplate;
@@ -50,6 +51,7 @@ public class HttpMockProviderConfiguration {
   }
 
   private ProviderAdapter adapter(String key, Set<String> methods) {
-    return new HttpMockProviderAdapter(key, methods, base, http, checkoutPathPrefix, operationsPathTemplate);
+    return new HttpMockProviderAdapter(
+        key, methods, base, http, checkoutPathPrefix, operationsPathTemplate);
   }
 }

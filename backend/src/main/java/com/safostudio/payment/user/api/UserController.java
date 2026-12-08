@@ -46,21 +46,21 @@ public class UserController {
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_READ + "')")
   @QueryMapping
   public UserResponse userByEmail(
-    @Argument String email, @ContextValue ExecutionContext executionContext) {
+      @Argument String email, @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> userService.getUserByEmail(email));
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_READ + "')")
   @QueryMapping
   public UserPageResponse users(
-    @Argument UserFilterInput filter,
-    @Argument Integer limit,
-    @Argument String after,
-    @ContextValue ExecutionContext executionContext) {
+      @Argument UserFilterInput filter,
+      @Argument Integer limit,
+      @Argument String after,
+      @ContextValue ExecutionContext executionContext) {
     String status = statusCode(filter);
     String roleCode = platformRoleCode(filter);
     return ExecutionContexts.call(
-      executionContext, () -> userQueryService.getUsers(status, roleCode, limit, after));
+        executionContext, () -> userQueryService.getUsers(status, roleCode, limit, after));
   }
 
   private static String statusCode(UserFilterInput filter) {
@@ -68,9 +68,7 @@ public class UserController {
   }
 
   private static String platformRoleCode(UserFilterInput filter) {
-    return filter == null || filter.platformRole() == null
-        ? null
-        : filter.platformRole().name();
+    return filter == null || filter.platformRole() == null ? null : filter.platformRole().name();
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_READ + "')")
@@ -82,14 +80,14 @@ public class UserController {
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_MANAGE + "')")
   @MutationMapping
   public UserResponse createUser(
-    @Argument CreateUserInput input, @ContextValue ExecutionContext executionContext) {
+      @Argument CreateUserInput input, @ContextValue ExecutionContext executionContext) {
     CreateUserRequest request =
-      CreateUserRequest.builder()
-        .email(input.email())
-        .phone(input.phone())
-        .firstName(input.firstName())
-        .lastName(input.lastName())
-        .build();
+        CreateUserRequest.builder()
+            .email(input.email())
+            .phone(input.phone())
+            .firstName(input.firstName())
+            .lastName(input.lastName())
+            .build();
     return ExecutionContexts.call(executionContext, () -> userService.createUser(request));
   }
 
@@ -100,59 +98,59 @@ public class UserController {
   @PreAuthorize("isAuthenticated()")
   @MutationMapping
   public UserResponse updateMe(
-    @Argument UpdateMeInput input, @ContextValue ExecutionContext executionContext) {
+      @Argument UpdateMeInput input, @ContextValue ExecutionContext executionContext) {
     UpdateMeRequest request =
-      UpdateMeRequest.builder()
-        .phone(input.phone())
-        .firstName(input.firstName())
-        .lastName(input.lastName())
-        .build();
+        UpdateMeRequest.builder()
+            .phone(input.phone())
+            .firstName(input.firstName())
+            .lastName(input.lastName())
+            .build();
     return ExecutionContexts.call(executionContext, () -> userService.updateCurrentUser(request));
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_MANAGE + "')")
   @MutationMapping
   public UserResponse updateUser(
-    @Argument UUID id,
-    @Argument UpdateUserInput input,
-    @ContextValue ExecutionContext executionContext) {
+      @Argument UUID id,
+      @Argument UpdateUserInput input,
+      @ContextValue ExecutionContext executionContext) {
     UpdateUserRequest request =
-      UpdateUserRequest.builder()
-        .email(input.email())
-        .phone(input.phone())
-        .firstName(input.firstName())
-        .lastName(input.lastName())
-        .build();
+        UpdateUserRequest.builder()
+            .email(input.email())
+            .phone(input.phone())
+            .firstName(input.firstName())
+            .lastName(input.lastName())
+            .build();
     return ExecutionContexts.call(executionContext, () -> userService.updateUser(id, request));
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_MANAGE + "')")
   @MutationMapping
   public UserResponse blockUser(
-    @Argument UUID id, @ContextValue ExecutionContext executionContext) {
+      @Argument UUID id, @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> userService.blockUser(id));
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_MANAGE + "')")
   @MutationMapping
   public UserResponse activateUser(
-    @Argument UUID id, @ContextValue ExecutionContext executionContext) {
+      @Argument UUID id, @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> userService.activateUser(id));
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_MANAGE + "')")
   @MutationMapping
   public UserResponse deleteUser(
-    @Argument UUID id, @ContextValue ExecutionContext executionContext) {
+      @Argument UUID id, @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> userService.deleteUser(id));
   }
 
   @PreAuthorize("hasAuthority('" + Permissions.Platform.USER_READ + "')")
   @QueryMapping
   public List<UserResponse> usersByPlatformRole(
-    @Argument com.safostudio.payment.user.domain.PlatformRole platformRole,
-    @ContextValue ExecutionContext executionContext) {
+      @Argument com.safostudio.payment.user.domain.PlatformRole platformRole,
+      @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(
-      executionContext, () -> userService.getUsersByRoleCode(platformRole.name()));
+        executionContext, () -> userService.getUsersByRoleCode(platformRole.name()));
   }
 }

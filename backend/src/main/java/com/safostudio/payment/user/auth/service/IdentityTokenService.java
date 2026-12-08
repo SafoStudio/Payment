@@ -56,7 +56,11 @@ public class IdentityTokenService {
   public void verify(String token) {
     consume(
         token,
-        new Object[] {SecureTokens.hash(token), Purpose.VERIFY_EMAIL.name(), new SqlParameterValue(Types.VARCHAR, null)});
+        new Object[] {
+          SecureTokens.hash(token),
+          Purpose.VERIFY_EMAIL.name(),
+          new SqlParameterValue(Types.VARCHAR, null)
+        });
   }
 
   @Transactional
@@ -73,9 +77,7 @@ public class IdentityTokenService {
     if (!token.matches("[A-Za-z0-9_-]{43}")
         || !Boolean.TRUE.equals(
             jdbc.queryForObject(
-                "SELECT consume_identity_token(?,?,?)",
-                Boolean.class,
-                sqlParameters)))
+                "SELECT consume_identity_token(?,?,?)", Boolean.class, sqlParameters)))
       throw new BusinessException(ErrorCode.INVALID_IDENTITY_TOKEN, "Link is invalid or expired");
   }
 }

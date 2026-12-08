@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +28,7 @@ public class ApiKeys {
 
   public record Issued(ApiKeyRepository.Metadata key, String secret) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "IssuedApiKey[REDACTED]";
     }
   }

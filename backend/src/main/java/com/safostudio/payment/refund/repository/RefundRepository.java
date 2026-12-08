@@ -89,19 +89,19 @@ public class RefundRepository {
   public Optional<RefundCapacity> capacity(UUID paymentId) {
     var scope = DataScope.tenant();
     return jdbc
-      .query(
-        "SELECT * FROM merchant_refund_totals WHERE organization_id=? AND environment=? AND payment_id=?",
-        (r, n) -> {
-          String currency = r.getString("currency");
-          return new RefundCapacity(
-            new Money(r.getBigDecimal("captured"), currency),
-            new Money(r.getBigDecimal("refunded"), currency),
-            new Money(r.getBigDecimal("reserved"), currency));
-        },
-        scope.id(),
-        scope.environment().name(),
-        paymentId)
-      .stream()
-      .findFirst();
+        .query(
+            "SELECT * FROM merchant_refund_totals WHERE organization_id=? AND environment=? AND payment_id=?",
+            (r, n) -> {
+              String currency = r.getString("currency");
+              return new RefundCapacity(
+                  new Money(r.getBigDecimal("captured"), currency),
+                  new Money(r.getBigDecimal("refunded"), currency),
+                  new Money(r.getBigDecimal("reserved"), currency));
+            },
+            scope.id(),
+            scope.environment().name(),
+            paymentId)
+        .stream()
+        .findFirst();
   }
 }

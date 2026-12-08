@@ -111,7 +111,8 @@ public class OrganizationAuthorization
           if (platform) {
             var permissions =
                 user.getAuthorities().stream()
-                  .map(GrantedAuthority::getAuthority).filter(Objects::nonNull)
+                    .map(GrantedAuthority::getAuthority)
+                    .filter(Objects::nonNull)
                     .filter(a -> a.startsWith("platform:"))
                     .collect(Collectors.toSet());
             if (permissions.isEmpty()) throw denied();

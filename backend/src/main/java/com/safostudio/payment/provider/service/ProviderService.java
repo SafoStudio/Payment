@@ -158,9 +158,11 @@ public class ProviderService {
           if (capability.salesEnabled()
                   && !adapter.supports(env, "SALE", capability.method(), capability.currency())
               || capability.refundsEnabled()
-                  && !adapter.supports(env, OPERATION_REFUND, capability.method(), capability.currency())
+                  && !adapter.supports(
+                      env, OPERATION_REFUND, capability.method(), capability.currency())
               || capability.statusEnabled()
-                  && !adapter.supports(env, OPERATION_STATUS, capability.method(), capability.currency()))
+                  && !adapter.supports(
+                      env, OPERATION_STATUS, capability.method(), capability.currency()))
             throw invalid();
           changed(accounts.bump(account, version));
           repository.capability(account, capability);
@@ -215,9 +217,7 @@ public class ProviderService {
 
   public boolean review(UUID id, long version, ProviderLifecycleRepository.BindingReview review) {
     return platform(
-        Permissions.Platform.VERIFICATION_REVIEW,
-        true,
-        () -> applyReview(id, version, review));
+        Permissions.Platform.VERIFICATION_REVIEW, true, () -> applyReview(id, version, review));
   }
 
   private boolean applyReview(
@@ -240,8 +240,7 @@ public class ProviderService {
       throw invalid();
   }
 
-  private static void validateExternalReferences(
-      ProviderLifecycleRepository.BindingReview review) {
+  private static void validateExternalReferences(ProviderLifecycleRepository.BindingReview review) {
     if (invalidExternalReference(review.merchant())
         || invalidExternalReference(review.holder())
         || invalidExternalReference(review.balance())) throw invalid();
@@ -252,8 +251,7 @@ public class ProviderService {
         && (reference.length() > 255 || reference.chars().anyMatch(Character::isISOControl));
   }
 
-  private static void validateVerifiedMerchant(
-      ProviderLifecycleRepository.BindingReview review) {
+  private static void validateVerifiedMerchant(ProviderLifecycleRepository.BindingReview review) {
     if (VERIFICATION_VERIFIED.equals(review.verification())
         && (review.merchant() == null || review.merchant().isBlank())) throw invalid();
   }
@@ -306,7 +304,8 @@ public class ProviderService {
         });
   }
 
-  private static void validateOperationAmount(String operation, BigDecimal amount, String currency) {
+  private static void validateOperationAmount(
+      String operation, BigDecimal amount, String currency) {
     if (!OPERATION_STATUS.equals(operation)) new Money(amount, currency).positive();
   }
 

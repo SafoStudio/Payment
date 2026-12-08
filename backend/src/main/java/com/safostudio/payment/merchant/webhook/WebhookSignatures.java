@@ -10,11 +10,13 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 public final class WebhookSignatures {
+  private static final SecureRandom RANDOM = new SecureRandom();
+
   private WebhookSignatures() {}
 
   public static String secret() {
     var bytes = new byte[32];
-    new SecureRandom().nextBytes(bytes);
+    RANDOM.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   }
 

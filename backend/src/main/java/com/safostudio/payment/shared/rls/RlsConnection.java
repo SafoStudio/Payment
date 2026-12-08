@@ -30,17 +30,17 @@ import lombok.extern.slf4j.Slf4j;
 final class RlsConnection implements Connection {
 
   private static final tools.jackson.databind.ObjectMapper JSON =
-    new tools.jackson.databind.ObjectMapper();
+      new tools.jackson.databind.ObjectMapper();
 
   private static final String SQL_SET_CONTEXT =
-    "SELECT set_config('app.current_user_id', ?, true), "
-      + "set_config('app.current_email', ?, true), set_config('app.organization_id', ?, true), "
-      + "set_config('app.scope', ?, true), set_config('app.environment', ?, true), "
-      + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true), "
-      + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
-      + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
-      + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true), "
-      + "set_config('app.authenticated_at', ?, true)";
+      "SELECT set_config('app.current_user_id', ?, true), "
+          + "set_config('app.current_email', ?, true), set_config('app.organization_id', ?, true), "
+          + "set_config('app.scope', ?, true), set_config('app.environment', ?, true), "
+          + "set_config('app.actor_kind', ?, true), set_config('app.correlation_id', ?, true), "
+          + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
+          + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
+          + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true), "
+          + "set_config('app.authenticated_at', ?, true)";
 
   private final Connection delegate;
   private ExecutionContext cachedContext;
@@ -67,18 +67,18 @@ final class RlsConnection implements Connection {
     contextResolved = true;
   }
 
-  /** Binds all {@code set_config} parameters. {@code null} context binds empty strings / defaults. */
+  /**
+   * Binds all {@code set_config} parameters. {@code null} context binds empty strings / defaults.
+   */
   private static void bindContext(PreparedStatement ps, ExecutionContext context)
-    throws SQLException {
+      throws SQLException {
     if (context == null) {
       bindEmpty(ps);
       ps.setString(10, "[]");
       return;
     }
     ps.setString(
-      1,
-      uuidOrEmpty(
-        context.actor() == ExecutionContext.Actor.USER ? context.actorId() : null));
+        1, uuidOrEmpty(context.actor() == ExecutionContext.Actor.USER ? context.actorId() : null));
     ps.setString(2, strOrEmpty(context.actorEmail()));
     ps.setString(3, uuidOrEmpty(context.organizationId()));
     ps.setString(4, context.scope().name());
@@ -94,8 +94,7 @@ final class RlsConnection implements Connection {
     ps.setString(14, instantOrEmpty(context.authenticatedAt()));
   }
 
-  private static void bindEmpty(PreparedStatement ps)
-    throws SQLException {
+  private static void bindEmpty(PreparedStatement ps) throws SQLException {
     for (int i = 1; i <= 14; i++) {
       ps.setString(i, "");
     }
@@ -126,18 +125,18 @@ final class RlsConnection implements Connection {
 
   @Override
   public PreparedStatement prepareStatement(String sql, int resultSetType, int resultSetConcurrency)
-    throws SQLException {
+      throws SQLException {
     ensureRlsContext();
     return delegate.prepareStatement(sql, resultSetType, resultSetConcurrency);
   }
 
   @Override
   public PreparedStatement prepareStatement(
-    String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-    throws SQLException {
+      String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
+      throws SQLException {
     ensureRlsContext();
     return delegate.prepareStatement(
-      sql, resultSetType, resultSetConcurrency, resultSetHoldability);
+        sql, resultSetType, resultSetConcurrency, resultSetHoldability);
   }
 
   @Override
@@ -166,14 +165,14 @@ final class RlsConnection implements Connection {
 
   @Override
   public Statement createStatement(int resultSetType, int resultSetConcurrency)
-    throws SQLException {
+      throws SQLException {
     ensureRlsContext();
     return delegate.createStatement(resultSetType, resultSetConcurrency);
   }
 
   @Override
   public Statement createStatement(
-    int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException {
+      int resultSetType, int resultSetConcurrency, int resultSetHoldability) throws SQLException {
     ensureRlsContext();
     return delegate.createStatement(resultSetType, resultSetConcurrency, resultSetHoldability);
   }
@@ -186,15 +185,15 @@ final class RlsConnection implements Connection {
 
   @Override
   public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency)
-    throws SQLException {
+      throws SQLException {
     ensureRlsContext();
     return delegate.prepareCall(sql, resultSetType, resultSetConcurrency);
   }
 
   @Override
   public CallableStatement prepareCall(
-    String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
-    throws SQLException {
+      String sql, int resultSetType, int resultSetConcurrency, int resultSetHoldability)
+      throws SQLException {
     ensureRlsContext();
     return delegate.prepareCall(sql, resultSetType, resultSetConcurrency, resultSetHoldability);
   }

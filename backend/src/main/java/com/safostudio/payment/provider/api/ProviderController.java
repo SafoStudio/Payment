@@ -25,8 +25,7 @@ import org.springframework.stereotype.Controller;
 @RequiredArgsConstructor
 @PreAuthorize("isAuthenticated()")
 public class ProviderController {
-  private static final Pattern DECIMAL_PATTERN =
-      Pattern.compile("(?-U)\\d{1,15}(?:\\.\\d{1,4})?");
+  private static final Pattern DECIMAL_PATTERN = Pattern.compile("(?-U)\\d{1,15}(?:\\.\\d{1,4})?");
 
   private final ProviderService providers;
   private final ProviderSecrets secrets;

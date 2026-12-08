@@ -1,8 +1,8 @@
 package com.safostudio.payment.provider.crypto;
 
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -104,7 +104,8 @@ public class CryptoService {
       throw new IllegalArgumentException("Invalid master key", invalid);
     }
     try {
-      if (bytes.length != 32) throw new IllegalArgumentException("Master key must contain 32 bytes");
+      if (bytes.length != 32)
+        throw new IllegalArgumentException("Master key must contain 32 bytes");
       return new SecretKeySpec(bytes, "AES");
     } finally {
       Arrays.fill(bytes, (byte) 0);

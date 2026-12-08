@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.UUID;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -16,6 +17,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 final class ApiKeyFilter extends OncePerRequestFilter {
+  private static final String REQUEST_ID_HEADER = "X-Request-Id";
+  static final String UNAUTHENTICATED = "UNAUTHENTICATED";
   private final ApiKeyAuthentication keys;
 
   ApiKeyFilter(ApiKeyAuthentication keys) {
@@ -23,39 +26,64 @@ final class ApiKeyFilter extends OncePerRequestFilter {
   }
 
   @Override
+  @NullMarked
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    response.setHeader("X-Request-Id", UUID.randomUUID().toString());
+    response.setHeader(REQUEST_ID_HEADER, UUID.randomUUID().toString());
     response.setHeader("Cache-Control", "no-store");
-    if (request.getHeader("X-Organization-Id") != null
-        || request.getHeader("X-Environment") != null) {
+    if (hasScopeOverride(request)) {
       error(response, 400, "API_KEY_SCOPE_IS_FIXED");
       return;
     }
+    filterAuthenticatedRequest(request, response, chain);
+  }
+
+  private void filterAuthenticatedRequest(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    var execution = authenticate(request, response);
+    if (execution == null || !allowRoute(request, response)) return;
+    installContextAndFilter(request, response, chain, execution);
+  }
+
+  private static boolean hasScopeOverride(HttpServletRequest request) {
+    return request.getHeader("X-Organization-Id") != null
+        || request.getHeader("X-Environment") != null;
+  }
+
+  private com.safostudio.payment.shared.security.ExecutionContext authenticate(
+      HttpServletRequest request, HttpServletResponse response) throws IOException {
     var headers = Collections.list(request.getHeaders("Authorization"));
-    if (headers.size() != 1
-        || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)
-        || headers.getFirst().length() > 100) {
-      error(response, 401, "UNAUTHENTICATED");
-      return;
+    if (!validAuthorizationHeader(headers)) {
+      error(response, 401, UNAUTHENTICATED);
+      return null;
     }
-    com.safostudio.payment.shared.security.ExecutionContext execution;
     try {
-      execution =
-          keys.authenticate(headers.getFirst().substring(7), response.getHeader("X-Request-Id"));
+      return keys.authenticate(
+          headers.getFirst().substring(7), response.getHeader(REQUEST_ID_HEADER));
     } catch (BadCredentialsException invalid) {
-      error(response, 401, "UNAUTHENTICATED");
-      return;
+      error(response, 401, UNAUTHENTICATED);
+      return null;
     } catch (ApiKeyAuthentication.RateLimited limited) {
       response.setHeader("Retry-After", "60");
       error(response, 429, "RATE_LIMITED");
-      return;
+      return null;
     } catch (DataAccessException
         | org.springframework.transaction.TransactionException unavailable) {
       error(response, 503, "TEMPORARILY_UNAVAILABLE");
-      return;
+      return null;
     }
+  }
+
+  private static boolean validAuthorizationHeader(java.util.List<String> headers) {
+    return headers.size() == 1
+        && headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)
+        && headers.getFirst().length() <= 100;
+  }
+
+  private static boolean allowRoute(HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
     String path = request.getRequestURI();
     boolean payment = path.matches("/api/v1/payments/[^/]+");
     boolean refunds = path.matches("/api/v1/payments/[^/]+/refunds");
@@ -63,16 +91,32 @@ final class ApiKeyFilter extends OncePerRequestFilter {
     boolean cancel = path.matches("/api/v1/payments/[^/]+/refunds/[^/]+/cancel");
     if (!payment && !refunds && !collection && !cancel) {
       error(response, 404, "NOT_FOUND");
-      return;
+      return false;
     }
     boolean allowed =
         "GET".equals(request.getMethod()) && (payment || refunds)
             || "POST".equals(request.getMethod()) && (collection || refunds || cancel);
     if (!allowed) {
-      response.setHeader("Allow", collection || cancel ? "POST" : refunds ? "GET, POST" : "GET");
+      String allowedMethods = allowedMethods(refunds, collection, cancel);
+      response.setHeader("Allow", allowedMethods);
       error(response, 405, "METHOD_NOT_ALLOWED");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  private static String allowedMethods(boolean refunds, boolean collection, boolean cancel) {
+    if (collection || cancel) return "POST";
+    if (refunds) return "GET, POST";
+    return "GET";
+  }
+
+  private static void installContextAndFilter(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      FilterChain chain,
+      com.safostudio.payment.shared.security.ExecutionContext execution)
+      throws ServletException, IOException {
     var context = SecurityContextHolder.createEmptyContext();
     context.setAuthentication(
         UsernamePasswordAuthenticationToken.authenticated(
@@ -88,8 +132,8 @@ final class ApiKeyFilter extends OncePerRequestFilter {
   }
 
   static void error(HttpServletResponse response, int status, String code) throws IOException {
-    if (response.getHeader("X-Request-Id") == null)
-      response.setHeader("X-Request-Id", UUID.randomUUID().toString());
+    if (response.getHeader(REQUEST_ID_HEADER) == null)
+      response.setHeader(REQUEST_ID_HEADER, UUID.randomUUID().toString());
     response.setStatus(status);
     response.setContentType("application/json");
     response.setHeader("Cache-Control", "no-store");
@@ -100,7 +144,7 @@ final class ApiKeyFilter extends OncePerRequestFilter {
             "{\"code\":\""
                 + code
                 + "\",\"requestId\":\""
-                + response.getHeader("X-Request-Id")
+                + response.getHeader(REQUEST_ID_HEADER)
                 + "\"}");
   }
 }

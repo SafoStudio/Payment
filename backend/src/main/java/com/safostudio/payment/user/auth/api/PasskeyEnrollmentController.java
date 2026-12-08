@@ -50,7 +50,6 @@ public class PasskeyEnrollmentController {
       return ResponseEntity.badRequest().body(new ErrorResponse(NO_PASSKEY_REGISTERED));
     }
 
-    return ResponseEntity.ok(
-        new PasskeyEnrollmentResponse(email, true, credentials.size()));
+    return ResponseEntity.ok(new PasskeyEnrollmentResponse(email, true, credentials.size()));
   }
 }

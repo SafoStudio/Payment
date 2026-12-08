@@ -41,6 +41,12 @@ import tools.jackson.databind.json.JsonMapper;
 @RestController
 @RequiredArgsConstructor
 public class MerchantApi {
+  private static final String INVALID_REQUEST = "INVALID_REQUEST";
+  private static final String AMOUNT_FIELD = "amount";
+  private static final String CURRENCY_FIELD = "currency";
+  private static final String BINDING_ID_FIELD = "bindingId";
+  private static final String ID_FIELD = "id";
+  private static final String STATUS_FIELD = "status";
   private final PaymentCommands payments;
   private final RefundCommands refunds;
   private final MerchantCommands commands;
@@ -56,9 +62,11 @@ public class MerchantApi {
       HttpServletRequest request, @AuthenticationPrincipal ExecutionContext context)
       throws IOException {
     var body =
-        body(request, Set.of("amount", "currency", "method", "merchantReference", "bindingId"));
-    var money = Money.parse(text(body, "amount"), text(body, "currency")).positive();
-    var binding = body.has("bindingId") ? UUID.fromString(text(body, "bindingId")) : null;
+        body(
+            request,
+            Set.of(AMOUNT_FIELD, CURRENCY_FIELD, "method", "merchantReference", BINDING_ID_FIELD));
+    var money = Money.parse(text(body, AMOUNT_FIELD), text(body, CURRENCY_FIELD)).positive();
+    var binding = body.has(BINDING_ID_FIELD) ? UUID.fromString(text(body, BINDING_ID_FIELD)) : null;
     UUID id =
         ExecutionContexts.call(
             context,
@@ -71,7 +79,7 @@ public class MerchantApi {
                     binding));
     return ResponseEntity.accepted()
         .header("Location", "/api/v1/payments/" + id)
-        .body(Map.of("id", id.toString(), "status", "ACCEPTED"));
+        .body(Map.of(ID_FIELD, id.toString(), STATUS_FIELD, "ACCEPTED"));
   }
 
   @PostMapping("/api/v1/payments/{id}/refunds")
@@ -81,11 +89,11 @@ public class MerchantApi {
       HttpServletRequest request,
       @AuthenticationPrincipal ExecutionContext context)
       throws IOException {
-    var body = body(request, Set.of("amount", "currency", "reason"));
+    var body = body(request, Set.of(AMOUNT_FIELD, CURRENCY_FIELD, "reason"));
     var command =
         new RefundRequestCommand(
             id,
-            Money.parse(text(body, "amount"), text(body, "currency")).positive(),
+            Money.parse(text(body, AMOUNT_FIELD), text(body, CURRENCY_FIELD)).positive(),
             idempotency(request),
             text(body, "reason"));
     UUID refund =
@@ -97,7 +105,9 @@ public class MerchantApi {
             });
     return ResponseEntity.accepted()
         .header("Location", "/api/v1/payments/" + id + "/refunds")
-        .body(Map.of("id", refund.toString(), "paymentId", id.toString(), "status", "ACCEPTED"));
+        .body(
+            Map.of(
+                ID_FIELD, refund.toString(), "paymentId", id.toString(), STATUS_FIELD, "ACCEPTED"));
   }
 
   private static JsonNode body(HttpServletRequest request, Set<String> allowed) throws IOException {
@@ -140,7 +150,7 @@ public class MerchantApi {
               .orElseThrow(MissingResource::new);
           refunds.cancelRequest(refundId);
           return Map.of(
-              "id", refundId.toString(), "paymentId", id.toString(), "status", "CANCELLED");
+              ID_FIELD, refundId.toString(), "paymentId", id.toString(), STATUS_FIELD, "CANCELLED");
         });
   }
 
@@ -229,7 +239,7 @@ public class MerchantApi {
     org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
   })
   void invalid(HttpServletResponse response) throws IOException {
-    ApiKeyFilter.error(response, 400, "INVALID_REQUEST");
+    ApiKeyFilter.error(response, 400, INVALID_REQUEST);
   }
 
   @ExceptionHandler({
@@ -240,11 +250,13 @@ public class MerchantApi {
     String state = null;
     for (Throwable cause = failure; cause != null; cause = cause.getCause())
       if (cause instanceof java.sql.SQLException sql) state = sql.getSQLState();
-    if ("23505".equals(state)) ApiKeyFilter.error(response, 409, "IDEMPOTENCY_CONFLICT");
-    else if ("22023".equals(state)) ApiKeyFilter.error(response, 400, "INVALID_REQUEST");
-    else if ("23514".equals(state)) ApiKeyFilter.error(response, 409, "OPERATION_NOT_ALLOWED");
-    else if ("42501".equals(state)) ApiKeyFilter.error(response, 403, "FORBIDDEN");
-    else ApiKeyFilter.error(response, 503, "TEMPORARILY_UNAVAILABLE");
+    switch (state == null ? "" : state) {
+      case "23505" -> ApiKeyFilter.error(response, 409, "IDEMPOTENCY_CONFLICT");
+      case "22023" -> ApiKeyFilter.error(response, 400, INVALID_REQUEST);
+      case "23514" -> ApiKeyFilter.error(response, 409, "OPERATION_NOT_ALLOWED");
+      case "42501" -> ApiKeyFilter.error(response, 403, "FORBIDDEN");
+      default -> ApiKeyFilter.error(response, 503, "TEMPORARILY_UNAVAILABLE");
+    }
   }
 
   @ExceptionHandler(BusinessException.class)
@@ -252,7 +264,7 @@ public class MerchantApi {
     ApiKeyFilter.error(
         response,
         failure.getCode() == ErrorCode.CONFLICT ? 409 : 400,
-        failure.getCode() == ErrorCode.CONFLICT ? "IDEMPOTENCY_CONFLICT" : "INVALID_REQUEST");
+        failure.getCode() == ErrorCode.CONFLICT ? "IDEMPOTENCY_CONFLICT" : INVALID_REQUEST);
   }
 
   @ExceptionHandler(BodyTooLarge.class)
@@ -262,7 +274,7 @@ public class MerchantApi {
 
   @ExceptionHandler(IOException.class)
   void unreadable(HttpServletResponse response) throws IOException {
-    ApiKeyFilter.error(response, 400, "INVALID_REQUEST");
+    ApiKeyFilter.error(response, 400, INVALID_REQUEST);
   }
 
   static final class BodyTooLarge extends RuntimeException {}

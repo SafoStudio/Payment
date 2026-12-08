@@ -6,6 +6,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /** Public identifier plus 256 random secret bits. Neither hash nor secret belongs in logs. */
 public record ApiKeyToken(UUID id, String prefix, String secret, String hash) {
@@ -49,7 +50,7 @@ public record ApiKeyToken(UUID id, String prefix, String secret, String hash) {
   }
 
   @Override
-  public String toString() {
+  public @NonNull String toString() {
     return "ApiKeyToken[REDACTED]";
   }
 }

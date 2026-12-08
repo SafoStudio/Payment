@@ -47,17 +47,17 @@ public class IdentityMailService implements InvitationDelivery {
 
   public void requireConfigured() {
     if (DELIVERY_LOCAL.equals(delivery)
-      && environment.acceptsProfiles(Profiles.of(DELIVERY_LOCAL, "test"))) return;
+        && environment.acceptsProfiles(Profiles.of(DELIVERY_LOCAL, "test"))) return;
     if (!DELIVERY_SMTP.equals(delivery) || senders.getIfAvailable() == null) throw unavailable();
   }
 
   public void send(IdentityTokenService.Dispatch dispatch) {
     boolean verify = dispatch.purpose() == IdentityTokenService.Purpose.VERIFY_EMAIL;
     send(
-      dispatch.email(),
-      verify ? SUBJECT_VERIFY_EMAIL : SUBJECT_RESET_PASSWORD,
-      verify ? ROUTE_VERIFY_EMAIL : ROUTE_RESET_PASSWORD,
-      dispatch.token());
+        dispatch.email(),
+        verify ? SUBJECT_VERIFY_EMAIL : SUBJECT_RESET_PASSWORD,
+        verify ? ROUTE_VERIFY_EMAIL : ROUTE_RESET_PASSWORD,
+        dispatch.token());
   }
 
   @Override
@@ -68,20 +68,20 @@ public class IdentityMailService implements InvitationDelivery {
   private void send(String email, String subject, String route, String token) {
     requireConfigured();
     String body =
-      subject
-        + "\n\n"
-        + baseUrl.replaceAll("/+$", "")
-        + route
-        + "?token="
-        + token
-        + "\n\nIf you did not request this, ignore this message.";
+        subject
+            + "\n\n"
+            + baseUrl.replaceAll("/+$", "")
+            + route
+            + "?token="
+            + token
+            + "\n\nIf you did not request this, ignore this message.";
     try {
       if (DELIVERY_LOCAL.equals(delivery)) {
         Path directory = Path.of(LOCAL_MAIL_TARGET_DIR, LOCAL_MAIL_DIR);
         Files.createDirectories(directory);
         Files.writeString(
-          directory.resolve(UUID.randomUUID() + ".eml"),
-          "To: " + email + "\nSubject: " + subject + "\n\n" + body);
+            directory.resolve(UUID.randomUUID() + ".eml"),
+            "To: " + email + "\nSubject: " + subject + "\n\n" + body);
       } else {
         var message = new SimpleMailMessage();
         message.setFrom(from);
@@ -97,6 +97,6 @@ public class IdentityMailService implements InvitationDelivery {
 
   private ResponseStatusException unavailable() {
     return new ResponseStatusException(
-      HttpStatus.SERVICE_UNAVAILABLE, "Email delivery unavailable; try again later");
+        HttpStatus.SERVICE_UNAVAILABLE, "Email delivery unavailable; try again later");
   }
 }

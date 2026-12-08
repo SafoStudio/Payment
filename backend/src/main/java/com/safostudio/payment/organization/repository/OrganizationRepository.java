@@ -137,9 +137,7 @@ public class OrganizationRepository {
 
   public void addMember(UUID org, UUID user, OrganizationRole role) {
     jdbc.update(
-        INSERT_INTO_SQL
-            + MEMBERSHIPS_TABLE
-            + "(id,organization_id,user_id,role) VALUES (?,?,?,?)",
+        INSERT_INTO_SQL + MEMBERSHIPS_TABLE + "(id,organization_id,user_id,role) VALUES (?,?,?,?)",
         UUID.randomUUID(),
         org,
         user,

@@ -186,7 +186,8 @@ public class OrganizationService {
   }
 
   private Invitation findInvitationForActor(String token, String email) {
-    if (token == null || !token.matches(INVITATION_TOKEN_PATTERN)) throw invalid(INVALID_INVITATION);
+    if (token == null || !token.matches(INVITATION_TOKEN_PATTERN))
+      throw invalid(INVALID_INVITATION);
     Invitation invitation =
         repository
             .findInvitationByHash(SecureTokens.hash(token), false)
@@ -203,9 +204,7 @@ public class OrganizationService {
             .orElseThrow(() -> invalid(INVALID_INVITATION));
     requireActive(org);
     Invitation invitation =
-        repository
-            .findInvitationByHash(hash, true)
-            .orElseThrow(() -> invalid(INVALID_INVITATION));
+        repository.findInvitationByHash(hash, true).orElseThrow(() -> invalid(INVALID_INVITATION));
     validatePendingInvitation(invitation);
     validateInviter(org, invitation);
     addInvitedMember(org, invitation, userId);

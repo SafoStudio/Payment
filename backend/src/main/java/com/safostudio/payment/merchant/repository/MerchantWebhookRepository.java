@@ -80,14 +80,17 @@ public class MerchantWebhookRepository {
 
   public int configure(
       UUID id, long expectedVersion, boolean enabled, String encrypted, Integer masterVersion) {
-    return jdbc.queryForObject(
-        "SELECT merchant_webhook_configure(?,?,?,?,?)",
-        Integer.class,
-        id,
-        expectedVersion,
-        enabled,
-        encrypted,
-        masterVersion);
+    Integer result =
+        jdbc.queryForObject(
+            "SELECT merchant_webhook_configure(?,?,?,?,?)",
+            Integer.class,
+            id,
+            expectedVersion,
+            enabled,
+            encrypted,
+            masterVersion);
+    if (result == null) throw new IllegalStateException("Webhook configure returned no result");
+    return result;
   }
 
   public boolean replay(UUID id) {

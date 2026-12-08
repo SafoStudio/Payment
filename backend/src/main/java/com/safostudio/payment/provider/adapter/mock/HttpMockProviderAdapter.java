@@ -25,26 +25,26 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   private static final String FIELD_ACCEPTED = "accepted";
   private static final String MOCK_CHECKOUT_ORIGIN_MISMATCH = "MOCK_CHECKOUT_ORIGIN_MISMATCH";
   private static final Set<String> ALLOWED_SCENARIOS =
-    Set.of(
-      "SUCCESS",
-      "DECLINE",
-      "PENDING",
-      "CUSTOMER_ACTION",
-      "TIMEOUT_AFTER_ACCEPT",
-      "LOST_CALLBACK",
-      "DUPLICATE_CALLBACK",
-      "OUT_OF_ORDER",
-      "RATE_LIMIT",
-      "PENDING_MANUAL",
-      "STATUS_LAG",
-      "TRANSIENT_BEFORE_ACCEPT");
+      Set.of(
+          "SUCCESS",
+          "DECLINE",
+          "PENDING",
+          "CUSTOMER_ACTION",
+          "TIMEOUT_AFTER_ACCEPT",
+          "LOST_CALLBACK",
+          "DUPLICATE_CALLBACK",
+          "OUT_OF_ORDER",
+          "RATE_LIMIT",
+          "PENDING_MANUAL",
+          "STATUS_LAG",
+          "TRANSIENT_BEFORE_ACCEPT");
 
   private static final Set<ProviderResult.Outcome> TERMINAL_OUTCOMES =
-    Set.of(
-      ProviderResult.Outcome.CONFIRMED_SUCCESS,
-      ProviderResult.Outcome.FINAL_DECLINE,
-      ProviderResult.Outcome.PENDING,
-      ProviderResult.Outcome.CUSTOMER_ACTION);
+      Set.of(
+          ProviderResult.Outcome.CONFIRMED_SUCCESS,
+          ProviderResult.Outcome.FINAL_DECLINE,
+          ProviderResult.Outcome.PENDING,
+          ProviderResult.Outcome.CUSTOMER_ACTION);
 
   private final String provider;
   private final Set<String> methods;
@@ -55,31 +55,32 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   private final ObjectMapper json = new ObjectMapper();
 
   public HttpMockProviderAdapter(
-    String provider,
-    Set<String> methods,
-    URI base,
-    HttpClient http,
-    String checkoutPathPrefix,
-    String operationsPathTemplate) {
+      String provider,
+      Set<String> methods,
+      URI base,
+      HttpClient http,
+      String checkoutPathPrefix,
+      String operationsPathTemplate) {
     if (!Set.of("atlas-card", "river-bank", "orbit-wallet", "summit-pay").contains(provider))
       throw new IllegalArgumentException("Unknown mock provider");
     if (!"http".equals(base.getScheme())
-      || base.getHost() == null
-      || !Set.of("127.0.0.1", "localhost", "[::1]", "::1").contains(base.getHost())
-      || base.getRawUserInfo() != null
-      || base.getRawQuery() != null
-      || base.getRawFragment() != null
-      || !(base.getPath().isEmpty() || base.getPath().equals("/")))
+        || base.getHost() == null
+        || !Set.of("127.0.0.1", "localhost", "[::1]", "::1").contains(base.getHost())
+        || base.getRawUserInfo() != null
+        || base.getRawQuery() != null
+        || base.getRawFragment() != null
+        || !(base.getPath().isEmpty() || base.getPath().equals("/")))
       throw new IllegalArgumentException("Mock providers require a loopback HTTP origin");
     if (checkoutPathPrefix == null
-      || !checkoutPathPrefix.startsWith("/")
-      || !checkoutPathPrefix.endsWith("/"))
+        || !checkoutPathPrefix.startsWith("/")
+        || !checkoutPathPrefix.endsWith("/"))
       throw new IllegalArgumentException(
-        "Checkout path prefix must start and end with '/' (got: " + checkoutPathPrefix + ")");
+          "Checkout path prefix must start and end with '/' (got: " + checkoutPathPrefix + ")");
     if (operationsPathTemplate == null
-      || !operationsPathTemplate.startsWith("/")
-      || !operationsPathTemplate.contains("%s"))
-      throw new IllegalArgumentException("Operations path template must start with '/' and contain '%s'");
+        || !operationsPathTemplate.startsWith("/")
+        || !operationsPathTemplate.contains("%s"))
+      throw new IllegalArgumentException(
+          "Operations path template must start with '/' and contain '%s'");
     this.provider = provider;
     this.methods = Set.copyOf(methods);
     this.base = base;
@@ -96,12 +97,12 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   @Override
   public boolean supports(Environment env, String operation, String method, String currency) {
     return env == Environment.SANDBOX
-      && operation != null
-      && Set.of("SALE", "REFUND", "STATUS").contains(operation)
-      && method != null
-      && methods.contains(method)
-      && currency != null
-      && Set.of("USD", "EUR").contains(currency);
+        && operation != null
+        && Set.of("SALE", "REFUND", "STATUS").contains(operation)
+        && method != null
+        && methods.contains(method)
+        && currency != null
+        && Set.of("USD", "EUR").contains(currency);
   }
 
   @Override
@@ -120,14 +121,14 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   }
 
   private ProviderResult call(
-    ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
+      ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
     if (!supports(
-      request.environment(),
-      query ? "STATUS" : expected.name(),
-      request.method(),
-      request.currency()))
+        request.environment(),
+        query ? "STATUS" : expected.name(),
+        request.method(),
+        request.currency()))
       return new ProviderResult(
-        ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_MOCK_CAPABILITY");
+          ProviderResult.Outcome.CONFIGURATION_ERROR, null, "UNSUPPORTED_MOCK_CAPABILITY");
     if (request.operation() != expected)
       throw new IllegalArgumentException("Provider operation mismatch");
 
@@ -163,12 +164,12 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
 
   /** Returns a terminal result for pre-flight validation failures, or null if valid. */
   private ProviderResult validateRequest(
-    ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
+      ProviderRequest request, boolean query, ProviderRequest.Operation expected) {
     if (!query
-      && expected == ProviderRequest.Operation.REFUND
-      && (request.paymentReference() == null || request.paymentReference().isBlank()))
+        && expected == ProviderRequest.Operation.REFUND
+        && (request.paymentReference() == null || request.paymentReference().isBlank()))
       return new ProviderResult(
-        ProviderResult.Outcome.VALIDATION_REJECTED, null, "ORIGINAL_REFERENCE_REQUIRED");
+          ProviderResult.Outcome.VALIDATION_REJECTED, null, "ORIGINAL_REFERENCE_REQUIRED");
     var apiKey = request.credentials().get("api_key");
     if (apiKey == null || apiKey.isBlank() || apiKey.length() > 255)
       return configuration("MOCK_API_KEY_REQUIRED");
@@ -181,20 +182,20 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   }
 
   private HttpRequest.Builder buildHttpRequest(
-    URI uri, UUID account, String apiKey, boolean query) {
+      URI uri, UUID account, String apiKey, boolean query) {
     var builder =
-      HttpRequest.newBuilder(uri)
-        .timeout(Duration.ofSeconds(10))
-        .header("X-Mock-Account", account.toString())
-        .header("X-Mock-Key", apiKey)
-        .header("Accept", "application/json");
+        HttpRequest.newBuilder(uri)
+            .timeout(Duration.ofSeconds(10))
+            .header("X-Mock-Account", account.toString())
+            .header("X-Mock-Key", apiKey)
+            .header("Accept", "application/json");
     if (query) builder.GET();
     return builder;
   }
 
   /** Builds the POST body, or an empty map if the scenario is invalid. */
   private Map<String, Object> buildPayload(
-    ProviderRequest request, ProviderRequest.Operation expected) {
+      ProviderRequest request, ProviderRequest.Operation expected) {
     String scenario = request.credentials().getOrDefault("mock_scenario", "SUCCESS");
     if (!ALLOWED_SCENARIOS.contains(scenario)) return Map.of();
 
@@ -204,8 +205,8 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     body.put("operationId", request.operationId());
     body.put("kind", expected.name());
     body.put(
-      "originalReference",
-      expected == ProviderRequest.Operation.REFUND ? request.paymentReference() : null);
+        "originalReference",
+        expected == ProviderRequest.Operation.REFUND ? request.paymentReference() : null);
     body.put("amount", request.amount().toPlainString());
     body.put("currency", request.currency());
     body.put("method", request.method());
@@ -215,11 +216,11 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   }
 
   private ProviderResult interpretResponse(
-    ProviderRequest request,
-    HttpResponse<InputStream> response,
-    boolean query,
-    ProviderRequest.Operation expected)
-    throws IOException {
+      ProviderRequest request,
+      HttpResponse<InputStream> response,
+      boolean query,
+      ProviderRequest.Operation expected)
+      throws IOException {
     byte[] bytes;
     try (var stream = response.body()) {
       bytes = stream.readNBytes(65537);
@@ -238,8 +239,7 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     var outcome = ProviderResult.Outcome.valueOf(node.path("outcome").asString());
     if (outcome == ProviderResult.Outcome.UNKNOWN)
       return ProviderResult.unknown("MOCK_OPERATION_NOT_FOUND");
-    if (!TERMINAL_OUTCOMES.contains(outcome))
-      return ProviderResult.unknown("MOCK_INVALID_OUTCOME");
+    if (!TERMINAL_OUTCOMES.contains(outcome)) return ProviderResult.unknown("MOCK_INVALID_OUTCOME");
 
     var moneyCheck = verifyMoney(request, node, expected);
     if (moneyCheck != null) return moneyCheck;
@@ -257,16 +257,15 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     return new ProviderResult(outcome, reference, node.path("code").asString(null), action);
   }
 
-  private static boolean isNotSubmitted(
-    HttpResponse<?> response, JsonNode node, boolean query) {
+  private static boolean isNotSubmitted(HttpResponse<?> response, JsonNode node, boolean query) {
     return !query
-      && (response.statusCode() == 503 || response.statusCode() == 429)
-      && node != null
-      && Set.of("MOCK_NOT_SUBMITTED", "MOCK_RATE_LIMITED")
-      .contains(node.path("code").asString(""))
-      && node.has(FIELD_ACCEPTED)
-      && node.path(FIELD_ACCEPTED).isBoolean()
-      && !node.path(FIELD_ACCEPTED).asBoolean(true);
+        && (response.statusCode() == 503 || response.statusCode() == 429)
+        && node != null
+        && Set.of("MOCK_NOT_SUBMITTED", "MOCK_RATE_LIMITED")
+            .contains(node.path("code").asString(""))
+        && node.has(FIELD_ACCEPTED)
+        && node.path(FIELD_ACCEPTED).isBoolean()
+        && !node.path(FIELD_ACCEPTED).asBoolean(true);
   }
 
   private ProviderResult verifyIdentity(ProviderRequest request, JsonNode node) {
@@ -276,11 +275,11 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
   }
 
   private ProviderResult verifyMoney(
-    ProviderRequest request, JsonNode node, ProviderRequest.Operation expected) {
+      ProviderRequest request, JsonNode node, ProviderRequest.Operation expected) {
     boolean mismatched =
-      !request.currency().equals(node.path("currency").asString())
-        || !expected.name().equals(node.path("kind").asString())
-        || new BigDecimal(node.path("amount").asString()).compareTo(request.amount()) != 0;
+        !request.currency().equals(node.path("currency").asString())
+            || !expected.name().equals(node.path("kind").asString())
+            || new BigDecimal(node.path("amount").asString()).compareTo(request.amount()) != 0;
     return mismatched ? ProviderResult.unknown("MOCK_MONEY_MISMATCH") : null;
   }
 
@@ -292,16 +291,15 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     if (actionUrl == null) return ProviderResult.unknown("MOCK_CHECKOUT_REQUIRED");
     var checkout = URI.create(actionUrl);
     boolean badOrigin =
-      !base.getScheme().equals(checkout.getScheme())
-        || !base.getAuthority().equals(checkout.getAuthority())
-        || checkout.getRawQuery() != null
-        || checkout.getRawFragment() != null
-        || !checkout.getPath().startsWith(checkoutPathPrefix);
+        !base.getScheme().equals(checkout.getScheme())
+            || !base.getAuthority().equals(checkout.getAuthority())
+            || checkout.getRawQuery() != null
+            || checkout.getRawFragment() != null
+            || !checkout.getPath().startsWith(checkoutPathPrefix);
     if (badOrigin) return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
     try {
       UUID checkoutId = UUID.fromString(checkout.getPath().substring(checkoutPathPrefix.length()));
-      if (checkoutId.version() != 4)
-        return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
+      if (checkoutId.version() != 4) return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
     } catch (IllegalArgumentException malformed) {
       return ProviderResult.unknown(MOCK_CHECKOUT_ORIGIN_MISMATCH);
     }

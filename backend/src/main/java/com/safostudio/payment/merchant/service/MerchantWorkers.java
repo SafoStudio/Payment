@@ -9,6 +9,7 @@ import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.worker.service.ExecutionQueue;
 import com.safostudio.payment.worker.service.ExecutionRunner;
 import com.safostudio.payment.worker.service.ExecutionStore;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,7 +80,7 @@ public class MerchantWorkers {
 
   @FunctionalInterface
   interface Work {
-    void run() throws Exception;
+    void run() throws SQLException;
   }
 
   public static final class Poller implements AutoCloseable {
@@ -103,9 +104,10 @@ public class MerchantWorkers {
             try {
               work.run();
               failures = 0;
-            } catch (Exception failure) {
-              failures = Math.min(failures + 1, 6);
-              retryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.min(60, 1L << failures));
+            } catch (SQLException | RuntimeException failure) {
+              failures = Math.clamp(failures + 1, 0, 6);
+              retryAt =
+                  System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.clamp(1L << failures, 0L, 60L));
               LOG.warn("Merchant worker cycle failed; durable claim will be retried");
             }
           },

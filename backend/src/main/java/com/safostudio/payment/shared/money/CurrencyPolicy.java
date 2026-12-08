@@ -12,13 +12,12 @@ public final class CurrencyPolicy {
   public static final RoundingMode FEE_ROUNDING = RoundingMode.HALF_UP;
 
   /**
-   * Strict ASCII decimal: 1–15 integer digits, optional '.' followed by 1–4 fraction digits.
-   * {@code (?-U)} disables Unicode character classes so {@code \d} can never match non-ASCII
-   * digits (Arabic-Indic, Devanagari, etc.), even if a caller enables {@code
+   * Strict ASCII decimal: 1–15 integer digits, optional '.' followed by 1–4 fraction digits. {@code
+   * (?-U)} disables Unicode character classes so {@code \d} can never match non-ASCII digits
+   * (Arabic-Indic, Devanagari, etc.), even if a caller enables {@code
    * Pattern.UNICODE_CHARACTER_CLASS} globally.
    */
-  private static final Pattern AMOUNT_PATTERN =
-    Pattern.compile("(?-U)\\d{1,15}(?:\\.\\d{1,4})?");
+  private static final Pattern AMOUNT_PATTERN = Pattern.compile("(?-U)\\d{1,15}(?:\\.\\d{1,4})?");
 
   /** Strict ASCII ISO-4217 alphabetic code: exactly three uppercase letters A–Z. */
   private static final Pattern CURRENCY_PATTERN = Pattern.compile("(?-U)[A-Z]{3}");
