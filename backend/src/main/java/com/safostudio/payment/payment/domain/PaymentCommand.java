@@ -4,6 +4,7 @@ import com.safostudio.payment.shared.money.Money;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /** Internal accepted-intent command. The business deadline is independent of client wait time. */
 public record PaymentCommand(
@@ -30,7 +31,7 @@ public record PaymentCommand(
   }
 
   @Override
-  public String toString() {
+  public @NonNull String toString() {
     return "PaymentCommand[bindingId=" + bindingId + ", request=REDACTED]";
   }
 }

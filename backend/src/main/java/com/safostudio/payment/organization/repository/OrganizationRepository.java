@@ -23,15 +23,25 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
 public class OrganizationRepository {
+  private static final String ORGANIZATIONS_TABLE = "organizations";
+  private static final String MEMBERSHIPS_TABLE = "organization_memberships";
+  private static final String INVITATIONS_TABLE = "organization_invitations";
+  private static final String STATUS_COLUMN = "status";
+  private static final String CREATED_AT_COLUMN = "created_at";
+  private static final String UPDATE_SQL = "UPDATE ";
+  private static final String INSERT_INTO_SQL = "INSERT INTO ";
+  private static final String SELECT_ALL_FROM_SQL = "SELECT * FROM ";
+  private static final String FOR_UPDATE_SQL = " FOR UPDATE";
+
   private final JdbcTemplate jdbc;
   private static final RowMapper<Organization> ORGANIZATION =
       (r, n) ->
           new Organization(
               r.getObject("id", UUID.class),
               r.getString("name"),
-              OrganizationStatus.valueOf(r.getString("status")),
+              OrganizationStatus.valueOf(r.getString(STATUS_COLUMN)),
               r.getLong("version"),
-              r.getTimestamp("created_at").toInstant(),
+              r.getTimestamp(CREATED_AT_COLUMN).toInstant(),
               r.getTimestamp("updated_at").toInstant());
   private static final RowMapper<Membership> MEMBERSHIP =
       (r, n) ->
@@ -40,9 +50,9 @@ public class OrganizationRepository {
               r.getObject("organization_id", UUID.class),
               r.getObject("user_id", UUID.class),
               OrganizationRole.valueOf(r.getString("role")),
-              MembershipStatus.valueOf(r.getString("status")),
+              MembershipStatus.valueOf(r.getString(STATUS_COLUMN)),
               r.getLong("version"),
-              r.getTimestamp("created_at").toInstant(),
+              r.getTimestamp(CREATED_AT_COLUMN).toInstant(),
               r.getTimestamp("updated_at").toInstant());
   private static final RowMapper<Invitation> INVITATION =
       (r, n) ->
@@ -51,15 +61,17 @@ public class OrganizationRepository {
               r.getObject("organization_id", UUID.class),
               r.getString("email"),
               OrganizationRole.valueOf(r.getString("role")),
-              InvitationStatus.valueOf(r.getString("status")),
+              InvitationStatus.valueOf(r.getString(STATUS_COLUMN)),
               r.getObject("invited_by", UUID.class),
               r.getTimestamp("expires_at").toInstant(),
-              r.getTimestamp("created_at").toInstant());
+              r.getTimestamp(CREATED_AT_COLUMN).toInstant());
 
   public Organization insert(UUID id, String name, UUID actor) {
     Instant now = Instant.now();
     jdbc.update(
-        "INSERT INTO organizations(id,name,created_by,created_at,updated_at) VALUES (?,?,?,?,?)",
+        INSERT_INTO_SQL
+            + ORGANIZATIONS_TABLE
+            + "(id,name,created_by,created_at,updated_at) VALUES (?,?,?,?,?)",
         id,
         name,
         actor,
@@ -71,7 +83,10 @@ public class OrganizationRepository {
   public Optional<Organization> find(UUID id, boolean lock) {
     return jdbc
         .query(
-            "SELECT * FROM organizations WHERE id = ?" + (lock ? " FOR UPDATE" : ""),
+            SELECT_ALL_FROM_SQL
+                + ORGANIZATIONS_TABLE
+                + " WHERE id = ?"
+                + (lock ? FOR_UPDATE_SQL : ""),
             ORGANIZATION,
             id)
         .stream()
@@ -80,7 +95,11 @@ public class OrganizationRepository {
 
   public List<Organization> findForUser(UUID userId) {
     return jdbc.query(
-        "SELECT o.* FROM organizations o JOIN organization_memberships m ON m.organization_id=o.id WHERE m.user_id=? AND m.status <> 'REMOVED' ORDER BY o.created_at,o.id",
+        "SELECT o.* FROM "
+            + ORGANIZATIONS_TABLE
+            + " o JOIN "
+            + MEMBERSHIPS_TABLE
+            + " m ON m.organization_id=o.id WHERE m.user_id=? AND m.status <> 'REMOVED' ORDER BY o.created_at,o.id",
         ORGANIZATION,
         userId);
   }
@@ -88,7 +107,7 @@ public class OrganizationRepository {
   public Optional<Membership> findMembership(UUID organizationId, UUID userId) {
     return jdbc
         .query(
-            "SELECT * FROM organization_memberships WHERE organization_id=? AND user_id=?",
+            SELECT_ALL_FROM_SQL + MEMBERSHIPS_TABLE + " WHERE organization_id=? AND user_id=?",
             MEMBERSHIP,
             organizationId,
             userId)
@@ -99,7 +118,7 @@ public class OrganizationRepository {
   public Optional<Membership> findMember(UUID organizationId, UUID memberId) {
     return jdbc
         .query(
-            "SELECT * FROM organization_memberships WHERE organization_id=? AND id=?",
+            SELECT_ALL_FROM_SQL + MEMBERSHIPS_TABLE + " WHERE organization_id=? AND id=?",
             MEMBERSHIP,
             organizationId,
             memberId)
@@ -109,14 +128,18 @@ public class OrganizationRepository {
 
   public List<Membership> members(UUID organizationId) {
     return jdbc.query(
-        "SELECT * FROM organization_memberships WHERE organization_id=? ORDER BY created_at,id LIMIT 500",
+        SELECT_ALL_FROM_SQL
+            + MEMBERSHIPS_TABLE
+            + " WHERE organization_id=? ORDER BY created_at,id LIMIT 500",
         MEMBERSHIP,
         organizationId);
   }
 
   public void addMember(UUID org, UUID user, OrganizationRole role) {
     jdbc.update(
-        "INSERT INTO organization_memberships(id,organization_id,user_id,role) VALUES (?,?,?,?)",
+        INSERT_INTO_SQL
+            + MEMBERSHIPS_TABLE
+            + "(id,organization_id,user_id,role) VALUES (?,?,?,?)",
         UUID.randomUUID(),
         org,
         user,
@@ -125,7 +148,9 @@ public class OrganizationRepository {
 
   public boolean updateMember(Membership member, OrganizationRole role, MembershipStatus status) {
     return jdbc.update(
-            "UPDATE organization_memberships SET role=?,status=?,version=version+1,updated_at=now() WHERE organization_id=? AND id=? AND version=?",
+            UPDATE_SQL
+                + MEMBERSHIPS_TABLE
+                + " SET role=?,status=?,version=version+1,updated_at=now() WHERE organization_id=? AND id=? AND version=?",
             role.name(),
             status.name(),
             member.organizationId(),
@@ -142,12 +167,16 @@ public class OrganizationRepository {
       UUID actor,
       Instant expiresAt) {
     jdbc.update(
-        "UPDATE organization_invitations SET status=CASE WHEN expires_at<=now() THEN 'EXPIRED' ELSE 'REVOKED' END,updated_at=now() WHERE organization_id=? AND email=? AND status='PENDING'",
+        UPDATE_SQL
+            + INVITATIONS_TABLE
+            + " SET status=CASE WHEN expires_at<=now() THEN 'EXPIRED' ELSE 'REVOKED' END,updated_at=now() WHERE organization_id=? AND email=? AND status='PENDING'",
         org,
         email);
     UUID id = UUID.randomUUID();
     jdbc.update(
-        "INSERT INTO organization_invitations(id,organization_id,email,role,token_hash,invited_by,expires_at) VALUES (?,?,?,?,?,?,?)",
+        INSERT_INTO_SQL
+            + INVITATIONS_TABLE
+            + "(id,organization_id,email,role,token_hash,invited_by,expires_at) VALUES (?,?,?,?,?,?,?)",
         id,
         org,
         email,
@@ -162,8 +191,10 @@ public class OrganizationRepository {
   public Optional<Invitation> findInvitationByHash(String tokenHash, boolean lock) {
     return jdbc
         .query(
-            "SELECT * FROM organization_invitations WHERE token_hash=?"
-                + (lock ? " FOR UPDATE" : ""),
+            SELECT_ALL_FROM_SQL
+                + INVITATIONS_TABLE
+                + " WHERE token_hash=?"
+                + (lock ? FOR_UPDATE_SQL : ""),
             INVITATION,
             tokenHash)
         .stream()
@@ -172,14 +203,18 @@ public class OrganizationRepository {
 
   public List<Invitation> invitations(UUID org) {
     return jdbc.query(
-        "SELECT * FROM organization_invitations WHERE organization_id=? ORDER BY created_at DESC,id LIMIT 200",
+        SELECT_ALL_FROM_SQL
+            + INVITATIONS_TABLE
+            + " WHERE organization_id=? ORDER BY created_at DESC,id LIMIT 200",
         INVITATION,
         org);
   }
 
   public void acceptInvitation(UUID org, UUID id, UUID user) {
     if (jdbc.update(
-            "UPDATE organization_invitations SET status='ACCEPTED',accepted_by=?,updated_at=now() WHERE organization_id=? AND id=? AND status='PENDING' AND expires_at>now()",
+            UPDATE_SQL
+                + INVITATIONS_TABLE
+                + " SET status='ACCEPTED',accepted_by=?,updated_at=now() WHERE organization_id=? AND id=? AND status='PENDING' AND expires_at>now()",
             user,
             org,
             id)
@@ -188,7 +223,9 @@ public class OrganizationRepository {
 
   public boolean revokeInvitation(UUID org, UUID id) {
     return jdbc.update(
-            "UPDATE organization_invitations SET status='REVOKED',updated_at=now() WHERE organization_id=? AND id=? AND status='PENDING'",
+            UPDATE_SQL
+                + INVITATIONS_TABLE
+                + " SET status='REVOKED',updated_at=now() WHERE organization_id=? AND id=? AND status='PENDING'",
             org,
             id)
         == 1;

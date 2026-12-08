@@ -14,12 +14,14 @@ import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionContext.Scope;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.shared.security.Permissions;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -109,7 +111,7 @@ public class OrganizationAuthorization
           if (platform) {
             var permissions =
                 user.getAuthorities().stream()
-                    .map(a -> a.getAuthority())
+                  .map(GrantedAuthority::getAuthority).filter(Objects::nonNull)
                     .filter(a -> a.startsWith("platform:"))
                     .collect(Collectors.toSet());
             if (permissions.isEmpty()) throw denied();

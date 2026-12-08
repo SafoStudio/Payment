@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.graphql.execution.ErrorType;
 import org.springframework.graphql.server.WebGraphQlInterceptor;
 import org.springframework.graphql.server.WebGraphQlRequest;
@@ -124,18 +125,15 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
           "deleteUser");
   private final OrganizationAuthorization authorization;
 
+  private record ScopeSelection(
+      boolean tenant, boolean identity, boolean platform, boolean providerPlatform) {}
+
   @Override
+  @NullMarked
   public Mono<WebGraphQlResponse> intercept(WebGraphQlRequest request, Chain chain) {
-    UUID org;
-    Environment environment;
+    SelectionHeader selection;
     try {
-      String selected = singleHeader(request, "X-Organization-Id");
-      String env = singleHeader(request, "X-Environment");
-      org = selected == null ? null : UUID.fromString(selected);
-      if (selected != null && !org.toString().equalsIgnoreCase(selected))
-        throw new IllegalArgumentException();
-      environment = env == null ? Environment.SANDBOX : Environment.valueOf(env);
-      if (environment != Environment.SANDBOX && org != null) throw new IllegalArgumentException();
+      selection = selectionHeader(request);
     } catch (IllegalArgumentException invalid) {
       return Mono.error(
           new ResponseStatusException(
@@ -147,40 +145,39 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     } catch (InvalidSyntaxException invalid) {
       return chain.next(request);
     }
-    boolean tenant =
-        fields.stream()
-            .anyMatch(
-                f ->
-                    TENANT.contains(f)
-                        || PROVIDER_TENANT.contains(f)
-                        || WORKSPACE_TENANT.contains(f));
-    boolean identity = fields.stream().anyMatch(IDENTITY::contains);
-    boolean platform = fields.stream().anyMatch(PLATFORM::contains);
-    boolean providerPlatform = fields.stream().anyMatch(PROVIDER_PLATFORM::contains);
-    // The shared list uses the header-selected scope; SQL still enforces each resource's RLS.
-    if (fields.contains("treasuryEntries")) {
-      if (org == null) providerPlatform = true;
-      else tenant = true;
-    }
-    platform = platform || providerPlatform;
-    if (tenant && org == null
-        || org != null && (identity || platform)
-        || tenant && (identity || platform)
-        || platform && identity
-        || providerPlatform && fields.stream().anyMatch(PLATFORM::contains)) return denied(request);
+    ScopeSelection scope = classify(fields, selection.organizationId());
+    if (invalidScope(scope, selection.organizationId() != null, fields)) return denied(request);
+    return configureContext(request, chain, selection, scope);
+  }
+
+  private record SelectionHeader(UUID organizationId, Environment environment) {}
+
+  private static SelectionHeader selectionHeader(WebGraphQlRequest request) {
+    String selected = singleHeader(request, "X-Organization-Id");
+    String env = singleHeader(request, "X-Environment");
+    UUID org = selected == null ? null : UUID.fromString(selected);
+    if (selected != null && !org.toString().equalsIgnoreCase(selected))
+      throw new IllegalArgumentException();
+    Environment environment = env == null ? Environment.SANDBOX : Environment.valueOf(env);
+    if (environment != Environment.SANDBOX && org != null) throw new IllegalArgumentException();
+    return new SelectionHeader(org, environment);
+  }
+
+  private Mono<WebGraphQlResponse> configureContext(
+      WebGraphQlRequest request, Chain chain, SelectionHeader selection, ScopeSelection scope) {
     try {
       ExecutionContext context =
-          providerPlatform
-              ? authorization.resolvePlatformData(environment, UUID.randomUUID().toString())
-              : authorization.resolve(org, environment, platform, UUID.randomUUID().toString());
+          scope.providerPlatform()
+              ? authorization.resolvePlatformData(
+                  selection.environment(), UUID.randomUUID().toString())
+              : authorization.resolve(
+                  selection.organizationId(),
+                  selection.environment(),
+                  scope.platform(),
+                  UUID.randomUUID().toString());
       request.configureExecutionInput(
           (input, builder) ->
-              builder
-                  .graphQLContext(
-                      c -> {
-                        c.put("executionContext", context);
-                      })
-                  .build());
+              builder.graphQLContext(c -> c.put("executionContext", context)).build());
     } catch (com.safostudio.payment.shared.exception.BusinessException invalid) {
       return failure(
           request, invalid.getMessage(), invalid.getCode().name(), ErrorType.BAD_REQUEST);
@@ -188,6 +185,36 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
       return denied(request);
     }
     return chain.next(request);
+  }
+
+  private static ScopeSelection classify(Set<String> fields, UUID organizationId) {
+    boolean tenant =
+        fields.stream()
+            .anyMatch(
+                field ->
+                    TENANT.contains(field)
+                        || PROVIDER_TENANT.contains(field)
+                        || WORKSPACE_TENANT.contains(field));
+    boolean identity = fields.stream().anyMatch(IDENTITY::contains);
+    boolean platform = fields.stream().anyMatch(PLATFORM::contains);
+    boolean providerPlatform = fields.stream().anyMatch(PROVIDER_PLATFORM::contains);
+    // The shared list uses the header-selected scope; SQL still enforces each resource's RLS.
+    if (fields.contains("treasuryEntries")) {
+      if (organizationId == null) providerPlatform = true;
+      else tenant = true;
+    }
+    return new ScopeSelection(tenant, identity, platform || providerPlatform, providerPlatform);
+  }
+
+  private static boolean invalidScope(
+      ScopeSelection scope, boolean hasOrganization, Set<String> fields) {
+    boolean platformIdentityConflict = scope.platform() && scope.identity();
+    boolean providerPlatformConflict =
+        scope.providerPlatform() && fields.stream().anyMatch(PLATFORM::contains);
+    return scope.tenant() && !hasOrganization
+        || hasOrganization && (scope.identity() || scope.platform())
+        || platformIdentityConflict
+        || providerPlatformConflict;
   }
 
   private static String singleHeader(WebGraphQlRequest request, String name) {

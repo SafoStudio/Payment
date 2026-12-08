@@ -22,12 +22,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class OrganizationService {
+  private static final String INVALID_INVITATION = "Invitation is invalid or expired";
+  private static final String INVITATION_TOKEN_PATTERN = "[A-Za-z0-9_-]{43}";
+  private static final String EMAIL_PATTERN = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$";
+  private static final String ROLE_DETAIL_PREFIX = "role=";
   private final OrganizationRepository repository;
   private final MemberIdentityDirectory identities;
   private final AuditLogService audit;
@@ -40,7 +45,7 @@ public class OrganizationService {
 
   public record InvitationDispatch(Invitation invitation, String organizationName, String token) {
     @Override
-    public String toString() {
+    public @NonNull String toString() {
       return "InvitationDispatch[id=" + invitation.id() + ", token=REDACTED]";
     }
   }
@@ -146,7 +151,7 @@ public class OrganizationService {
           Membership inviter = lockAuthorized(org, Permissions.Organization.MEMBER_INVITE);
           requireAssignable(inviter, role);
           String normalized = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
-          if (normalized.length() > 255 || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
+          if (normalized.length() > 255 || !normalized.matches(EMAIL_PATTERN))
             throw invalid("A valid email is required");
           String token = SecureTokens.create();
           Invitation invitation =
@@ -157,7 +162,7 @@ public class OrganizationService {
                   SecureTokens.hash(token),
                   ExecutionContexts.require().actorId(),
                   Instant.now().plus(Duration.ofHours(72)));
-          log(org, invitation.id(), "INVITATION_CREATED", "role=" + role);
+          log(org, invitation.id(), "INVITATION_CREATED", ROLE_DETAIL_PREFIX + role);
           return new InvitationDispatch(
               invitation, repository.find(org, false).orElseThrow().name(), token);
         });
@@ -170,54 +175,67 @@ public class OrganizationService {
             requestContext,
             () -> {
               var identity = verifiedActor();
-              if (token == null || !token.matches("[A-Za-z0-9_-]{43}"))
-                throw invalid("Invitation is invalid or expired");
-              String hash = SecureTokens.hash(token);
-              Invitation found =
-                  repository
-                      .findInvitationByHash(hash, false)
-                      .orElseThrow(() -> invalid("Invitation is invalid or expired"));
-              if (!found.email().equals(identity.email()))
-                throw invalid("Invitation is invalid or expired");
-              return found;
+              return findInvitationForActor(token, identity.email());
             });
     return transactions.write(
         authorization.bootstrap(requestContext, initial.organizationId()),
         () -> {
           var identity = authorization.requireIdentity(requestContext, true);
-          String hash = SecureTokens.hash(token);
-          Organization org =
-              repository
-                  .find(initial.organizationId(), true)
-                  .orElseThrow(() -> invalid("Invitation is invalid or expired"));
-          requireActive(org);
-          Invitation invitation =
-              repository
-                  .findInvitationByHash(hash, true)
-                  .orElseThrow(() -> invalid("Invitation is invalid or expired"));
-          if (invitation.status() != InvitationStatus.PENDING
-              || !invitation.expiresAt().isAfter(Instant.now()))
-            throw invalid("Invitation is invalid or expired");
-          identities.requireActive(invitation.invitedBy());
-          Membership inviter =
-              repository
-                  .findMembership(org.id(), invitation.invitedBy())
-                  .filter(m -> m.status() == MembershipStatus.ACTIVE)
-                  .orElseThrow(OrganizationService::denied);
-          requireAssignable(inviter, invitation.role());
-          var existing = repository.findMembership(org.id(), identity.id());
-          if (existing.isPresent() && existing.get().status() != MembershipStatus.REMOVED)
-            throw invalid("You already belong to this organization");
-          if (existing.isPresent())
-            update(existing.get(), invitation.role(), MembershipStatus.ACTIVE);
-          else repository.addMember(org.id(), identity.id(), invitation.role());
-          repository.acceptInvitation(org.id(), invitation.id(), identity.id());
-          log(org.id(), invitation.id(), "INVITATION_ACCEPTED", "role=" + invitation.role());
-          return view(
-              org,
-              repository.findMembership(org.id(), identity.id()).orElseThrow(),
-              Environment.SANDBOX);
+          return completeInvitation(initial, identity.id(), token);
         });
+  }
+
+  private Invitation findInvitationForActor(String token, String email) {
+    if (token == null || !token.matches(INVITATION_TOKEN_PATTERN)) throw invalid(INVALID_INVITATION);
+    Invitation invitation =
+        repository
+            .findInvitationByHash(SecureTokens.hash(token), false)
+            .orElseThrow(() -> invalid(INVALID_INVITATION));
+    if (!invitation.email().equals(email)) throw invalid(INVALID_INVITATION);
+    return invitation;
+  }
+
+  private View completeInvitation(Invitation initial, UUID userId, String token) {
+    String hash = SecureTokens.hash(token);
+    Organization org =
+        repository
+            .find(initial.organizationId(), true)
+            .orElseThrow(() -> invalid(INVALID_INVITATION));
+    requireActive(org);
+    Invitation invitation =
+        repository
+            .findInvitationByHash(hash, true)
+            .orElseThrow(() -> invalid(INVALID_INVITATION));
+    validatePendingInvitation(invitation);
+    validateInviter(org, invitation);
+    addInvitedMember(org, invitation, userId);
+    repository.acceptInvitation(org.id(), invitation.id(), userId);
+    log(org.id(), invitation.id(), "INVITATION_ACCEPTED", ROLE_DETAIL_PREFIX + invitation.role());
+    return view(
+        org, repository.findMembership(org.id(), userId).orElseThrow(), Environment.SANDBOX);
+  }
+
+  private static void validatePendingInvitation(Invitation invitation) {
+    if (invitation.status() != InvitationStatus.PENDING
+        || !invitation.expiresAt().isAfter(Instant.now())) throw invalid(INVALID_INVITATION);
+  }
+
+  private void validateInviter(Organization org, Invitation invitation) {
+    identities.requireActive(invitation.invitedBy());
+    Membership inviter =
+        repository
+            .findMembership(org.id(), invitation.invitedBy())
+            .filter(m -> m.status() == MembershipStatus.ACTIVE)
+            .orElseThrow(OrganizationService::denied);
+    requireAssignable(inviter, invitation.role());
+  }
+
+  private void addInvitedMember(Organization org, Invitation invitation, UUID userId) {
+    var existing = repository.findMembership(org.id(), userId);
+    if (existing.isPresent() && existing.get().status() != MembershipStatus.REMOVED)
+      throw invalid("You already belong to this organization");
+    if (existing.isPresent()) update(existing.get(), invitation.role(), MembershipStatus.ACTIVE);
+    else repository.addMember(org.id(), userId, invitation.role());
   }
 
   public boolean revoke(UUID org, UUID invitationId) {
@@ -242,24 +260,32 @@ public class OrganizationService {
           Membership target =
               repository.findMember(org, memberId).orElseThrow(OrganizationService::denied);
           if (target.version() != version) throw conflict();
-          if (target.role() == OrganizationRole.OWNER)
-            throw invalid("Transfer ownership before changing the owner");
-          if (manager.role() != OrganizationRole.OWNER
-              && (target.role() == OrganizationRole.ADMIN || role == OrganizationRole.ADMIN))
-            throw denied();
+          validateMemberRoleChange(manager, target, role);
           requireAssignable(manager, role);
-          if (status == MembershipStatus.ACTIVE) {
-            var identity = identities.requireActive(target.userId());
-            if (!identity.emailVerified()) throw invalid("Member email must be verified");
-          }
+          validateMemberActivation(target.userId(), status);
           update(target, role, status);
-          log(org, memberId, "MEMBERSHIP_CHANGED", "role=" + role + ";status=" + status);
+          log(org, memberId, "MEMBERSHIP_CHANGED", ROLE_DETAIL_PREFIX + role + ";status=" + status);
           var identity = identities.findByIds(List.of(target.userId())).get(target.userId());
           return new MemberView(
               repository.findMember(org, memberId).orElseThrow(),
               identity.email(),
               identity.fullName());
         });
+  }
+
+  private static void validateMemberRoleChange(
+      Membership manager, Membership target, OrganizationRole role) {
+    if (target.role() == OrganizationRole.OWNER)
+      throw invalid("Transfer ownership before changing the owner");
+    if (manager.role() != OrganizationRole.OWNER
+        && (target.role() == OrganizationRole.ADMIN || role == OrganizationRole.ADMIN))
+      throw denied();
+  }
+
+  private void validateMemberActivation(UUID userId, MembershipStatus status) {
+    if (status != MembershipStatus.ACTIVE) return;
+    if (!identities.requireActive(userId).emailVerified())
+      throw invalid("Member email must be verified");
   }
 
   public View transferOwnership(UUID org, UUID newOwnerMemberId, long version) {

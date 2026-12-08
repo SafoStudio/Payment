@@ -27,7 +27,7 @@ public class OrganizationController {
   @QueryMapping
   public List<OrganizationService.View> myOrganizations(
       @ContextValue ExecutionContext executionContext) {
-    return ExecutionContexts.call(executionContext, () -> organizations.mine());
+    return ExecutionContexts.call(executionContext, organizations::mine);
   }
 
   @QueryMapping
