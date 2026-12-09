@@ -95,7 +95,7 @@ public class ProviderSecrets {
                     false));
             count++;
           }
-          audit.record(account, "PROVIDER_SECRETS_REENCRYPTED");
+          audit.recordAction(account, "PROVIDER_SECRETS_REENCRYPTED");
           return count;
         });
   }
@@ -119,7 +119,7 @@ public class ProviderSecrets {
                 crypto.decrypt(
                     row.ciphertext(), row.keyVersion(), aad(account, row.credentialKey())));
           repository.authorizeExecution(account, operation);
-          audit.record(account, "PROVIDER_SECRETS_USED");
+          audit.recordAction(account, "PROVIDER_SECRETS_USED");
           return new SecretMaterial(values);
         });
   }

@@ -90,7 +90,7 @@ public class ProviderService {
           adapters.get(adapter);
           if ("mock".equals(adapter) && !sandboxOnly) throw invalid();
           UUID id = repository.createCatalog(code, adapter, sandboxOnly);
-          audit.record(id, "PROVIDER_CATALOG_CREATED");
+          audit.recordAction(id, "PROVIDER_CATALOG_CREATED");
           return id;
         });
   }
@@ -115,7 +115,7 @@ public class ProviderService {
             throw invalid();
           adapters.get(entry.adapterKey());
           UUID id = accounts.create(provider, region);
-          audit.record(id, "PROVIDER_ACCOUNT_CREATED");
+          audit.recordAction(id, "PROVIDER_ACCOUNT_CREATED");
           return id;
         });
   }
@@ -128,7 +128,7 @@ public class ProviderService {
         () -> {
           if (!Set.of("ACTIVE", "DISABLED").contains(status)) throw invalid();
           changed(accounts.update(id, version, status, sales, refunds, queryStatus));
-          audit.record(id, "PROVIDER_ACCOUNT_UPDATED");
+          audit.recordAction(id, "PROVIDER_ACCOUNT_UPDATED");
           return true;
         });
   }
@@ -166,7 +166,7 @@ public class ProviderService {
             throw invalid();
           changed(accounts.bump(account, version));
           repository.capability(account, capability);
-          audit.record(account, "PROVIDER_CAPABILITY_UPDATED");
+          audit.recordAction(account, "PROVIDER_CAPABILITY_UPDATED");
           return true;
         });
   }
@@ -195,7 +195,7 @@ public class ProviderService {
               && ExecutionContexts.require().environment() != ExecutionContext.Environment.SANDBOX)
             throw invalid();
           UUID id = repository.request(entityId, provider);
-          audit.record(id, "PROVIDER_CONNECTION_REQUESTED");
+          audit.recordAction(id, "PROVIDER_CONNECTION_REQUESTED");
           return id;
         });
   }
@@ -206,7 +206,7 @@ public class ProviderService {
         true,
         () -> {
           UUID id = repository.bind(request, account);
-          audit.record(id, "PROVIDER_CONNECTION_BOUND");
+          audit.recordAction(id, "PROVIDER_CONNECTION_BOUND");
           return id;
         });
   }
@@ -224,7 +224,7 @@ public class ProviderService {
       UUID id, long version, ProviderLifecycleRepository.BindingReview review) {
     validateReview(review);
     changed(repository.review(id, version, review));
-    audit.record(id, "PROVIDER_BINDING_REVIEWED");
+    audit.recordAction(id, "PROVIDER_BINDING_REVIEWED");
     return true;
   }
 
@@ -271,7 +271,7 @@ public class ProviderService {
           validatePair(method, currency);
           changed(repository.bumpBinding(id, version));
           repository.bindingCapability(id, method, currency, sales, refunds, status);
-          audit.record(id, "MERCHANT_CAPABILITY_UPDATED");
+          audit.recordAction(id, "MERCHANT_CAPABILITY_UPDATED");
           return true;
         });
   }

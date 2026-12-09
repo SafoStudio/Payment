@@ -16,7 +16,7 @@ public class AuditLogService {
   private final JdbcTemplate jdbc;
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void record(UUID subject, String action) {
+  public void recordAction(UUID subject, String action) {
     var s = DataScope.current();
     var c = ExecutionContexts.require();
     jdbc.update(

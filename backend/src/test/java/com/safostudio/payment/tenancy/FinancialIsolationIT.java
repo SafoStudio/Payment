@@ -128,7 +128,7 @@ class FinancialIsolationIT {
     tx.write(
         ca,
         () -> {
-          for (int i = 0; i < 51; i++) auditWriter.record(paymentA, "WORKSPACE_PAGE_TEST");
+          for (int i = 0; i < 51; i++) auditWriter.recordAction(paymentA, "WORKSPACE_PAGE_TEST");
           return null;
         });
     var first = ExecutionContexts.call(ca, () -> auditQueries.page(null));

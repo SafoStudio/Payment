@@ -43,7 +43,7 @@ public class RoutingService {
           if (providers.connections().stream().noneMatch(b -> b.id().equals(binding)))
             throw BusinessException.validationError("Binding unavailable");
           UUID id = repository.insert(binding, method, currency, priority);
-          audit.record(id, "ROUTING_RULE_CREATED");
+          audit.recordAction(id, "ROUTING_RULE_CREATED");
           return id;
         });
   }
@@ -55,7 +55,7 @@ public class RoutingService {
         () -> {
           if (priority < 0 || !repository.update(id, version, priority, enabled))
             throw BusinessException.validationError("Rule unavailable or version changed");
-          audit.record(id, "ROUTING_RULE_UPDATED");
+          audit.recordAction(id, "ROUTING_RULE_UPDATED");
           return true;
         });
   }
@@ -67,7 +67,7 @@ public class RoutingService {
         () -> {
           if (!repository.delete(id, version))
             throw BusinessException.validationError("Rule unavailable or version changed");
-          audit.record(id, "ROUTING_RULE_DELETED");
+          audit.recordAction(id, "ROUTING_RULE_DELETED");
           return true;
         });
   }

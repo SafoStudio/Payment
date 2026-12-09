@@ -29,7 +29,7 @@ public record PostingPlan(
       if (account == null
           || side == null
           || value == null
-          || account.merchant() != (organizationId != null))
+          || account.merchant() == (organizationId == null))
         throw BusinessException.validationError("Invalid account attribution");
       value.positive();
     }
