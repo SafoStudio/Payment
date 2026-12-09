@@ -53,16 +53,18 @@ class MerchantCommandIT extends RefundFixture {
 
   private final HttpClient http = HttpClient.newHttpClient();
   private final ObjectMapper json = new ObjectMapper();
+  private UUID routingRule;
 
   @BeforeEach
   void policy() {
+    routingRule = UUID.randomUUID();
     ownerJdbc()
         .update(
             "INSERT INTO merchant_execution_policies VALUES(?,'SANDBOX',?,?)", org, entity, grant);
     ownerJdbc()
         .update(
             "INSERT INTO routing_rules(id,organization_id,environment,merchant_provider_account_id,method,currency,priority,enabled) VALUES(?,?,'SANDBOX',?,'CARD','USD',10,true)",
-            UUID.randomUUID(),
+            routingRule,
             org,
             binding);
   }
@@ -86,9 +88,18 @@ class MerchantCommandIT extends RefundFixture {
       assertEquals(1, ids.size());
       created = ids.iterator().next();
     }
-    ownerJdbc().update("UPDATE routing_rules SET enabled=false WHERE organization_id=?", org);
+    String snapshot = routingSnapshot(created);
+    var decision = json.readTree(snapshot);
+    assertEquals("2", decision.path("version").toString());
+    assertEquals("PRIORITY_RULE", decision.path("selection").asString());
+    assertEquals(routingRule.toString(), decision.path("ruleId").asString());
+    assertEquals("0", decision.path("ruleVersion").toString());
+    assertEquals("10", decision.path("priority").toString());
+    ownerJdbc()
+        .update("UPDATE routing_rules SET enabled=false,version=version+1 WHERE id=?", routingRule);
     assertEquals(created, id(post("/payments", body, key.secret(), "order-key")));
     assertEquals(created, id(post("/payments", body, key.secret(), "alias-key")));
+    assertEquals(snapshot, routingSnapshot(created));
     assertEquals(
         409,
         post("/payments", paymentBody("changed", "10.00"), key.secret(), "order-key").statusCode());
@@ -473,6 +484,70 @@ class MerchantCommandIT extends RefundFixture {
         + "\",\"currency\":\"USD\",\"method\":\"CARD\",\"merchantReference\":\""
         + reference
         + "\"}";
+  }
+
+  @Test
+  void automaticRoutingSkipsAmountIneligibleRuleAndExplicitBindingHasNoRule() throws Exception {
+    var preferredAccount = UUID.randomUUID();
+    var preferredBinding = UUID.randomUUID();
+    var preferredRule = UUID.randomUUID();
+    var jdbc = ownerJdbc();
+    jdbc.update(
+        "INSERT INTO provider_accounts(id,platform_entity_id,environment,provider_id,sandbox_only,region,status,sales_enabled) SELECT ?,platform_entity_id,environment,provider_id,sandbox_only,region,'ACTIVE',true FROM provider_accounts WHERE id=?",
+        preferredAccount,
+        root);
+    jdbc.update(
+        "INSERT INTO provider_account_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true,0.01,5)",
+        entity,
+        preferredAccount);
+    jdbc.update(
+        "INSERT INTO merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id,verification_status,sales_enabled) VALUES(?,?,'SANDBOX',?,?,'VERIFIED',true)",
+        preferredBinding,
+        org,
+        entity,
+        preferredAccount);
+    jdbc.update(
+        "INSERT INTO merchant_provider_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true)",
+        org,
+        preferredBinding);
+    jdbc.update(
+        "INSERT INTO routing_rules(id,organization_id,environment,merchant_provider_account_id,method,currency,priority,enabled) VALUES(?,?,'SANDBOX',?,'CARD','USD',0,true)",
+        preferredRule,
+        org,
+        preferredBinding);
+
+    var key = issue("org:payment:create");
+    var small = post("/payments", paymentBody("small-order", "5"), key.secret(), "small-key");
+    assertEquals(202, small.statusCode(), small.body());
+    var smallDecision = json.readTree(routingSnapshot(id(small)));
+    assertEquals(preferredBinding.toString(), smallDecision.path("bindingId").asString());
+    assertEquals(preferredRule.toString(), smallDecision.path("ruleId").asString());
+
+    var large = post("/payments", paymentBody("large-order", "5.01"), key.secret(), "large-key");
+    assertEquals(202, large.statusCode(), large.body());
+    var largeDecision = json.readTree(routingSnapshot(id(large)));
+    assertEquals(binding.toString(), largeDecision.path("bindingId").asString());
+    assertEquals(routingRule.toString(), largeDecision.path("ruleId").asString());
+
+    String explicitBody =
+        """
+        {"amount":"5","currency":"USD","method":"CARD","merchantReference":"explicit-order","bindingId":"%s"}
+        """
+            .formatted(binding);
+    var explicit = post("/payments", explicitBody, key.secret(), "explicit-key");
+    assertEquals(202, explicit.statusCode(), explicit.body());
+    var explicitDecision = json.readTree(routingSnapshot(id(explicit)));
+    assertEquals(binding.toString(), explicitDecision.path("bindingId").asString());
+    assertEquals("EXPLICIT_BINDING", explicitDecision.path("selection").asString());
+    assertTrue(explicitDecision.path("ruleId").isMissingNode());
+  }
+
+  private String routingSnapshot(UUID paymentId) {
+    return ownerJdbc()
+        .queryForObject(
+            "SELECT routing_snapshot::text FROM payment_operations WHERE payment_id=?",
+            String.class,
+            paymentId);
   }
 
   private UUID id(HttpResponse<String> response) {
