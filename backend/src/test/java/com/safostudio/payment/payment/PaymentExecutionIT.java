@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -821,6 +822,40 @@ class PaymentExecutionIT {
     }
     assertEquals(2, external.submissions.get());
     assertEquals(2, external.accepted.size());
+  }
+
+  @Test
+  void providerDeadlinePersistsUnknownEvenWhenAdapterIgnoresCancellation() throws Exception {
+    var payment =
+        create(
+            new PaymentCommand(
+                binding, Money.parse("100", "USD"), "CARD", null, "ignores-cancel", deadline, 1000));
+    var lease = claim();
+    var accepted = new CountDownLatch(1);
+    var releaseAdapter = new CompletableFuture<Void>();
+    external.duringCall =
+        () -> {
+          accepted.countDown();
+          releaseAdapter.join();
+        };
+
+    try (var worker = Executors.newSingleThreadExecutor()) {
+      var run = worker.submit(() -> runner().run(lease));
+      try {
+        assertTrue(accepted.await(5, TimeUnit.SECONDS));
+        run.get(10, TimeUnit.SECONDS);
+        assertEquals("UNKNOWN", status(payment).state());
+        assertEquals(0, count("ledger_journals"));
+      } finally {
+        releaseAdapter.complete(null);
+      }
+    }
+
+    due();
+    runner().run(claim());
+    finishAccounting(payment);
+    assertEquals(1, external.submissions.get());
+    assertEquals(1, external.queries.get());
   }
 
   @Test

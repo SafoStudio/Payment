@@ -8,8 +8,8 @@ import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.worker.domain.ExecutionPlan;
 import com.safostudio.payment.worker.domain.WorkerLease;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -95,21 +95,21 @@ public final class ExecutionRunner {
   private ProviderResult call(ExecutionContext context, WorkerLease lease, ExecutionPlan plan) {
     heartbeat(context, lease);
     var request = plan.request(context.environment());
-    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var future =
-          executor.submit(
-              () ->
-                  ExecutionContexts.call(
-                      context,
-                      () ->
-                          provider.execute(
-                              plan.accountId(),
-                              plan.adapter(),
-                              request,
-                              plan.action() == ExecutionPlan.Action.QUERY)));
-      long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(plan.httpTimeoutMs());
-      return awaitProviderResult(future, end, context, lease);
-    }
+    var future =
+        new FutureTask<>(
+            () ->
+                ExecutionContexts.call(
+                    context,
+                    () ->
+                        provider.execute(
+                            plan.accountId(),
+                            plan.adapter(),
+                            request,
+                            plan.action() == ExecutionPlan.Action.QUERY)));
+    // Cancellation cannot force an adapter to stop. Persist UNKNOWN without joining its thread.
+    long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(plan.httpTimeoutMs());
+    Thread.startVirtualThread(future);
+    return awaitProviderResult(future, end, context, lease);
   }
 
   /**
