@@ -415,7 +415,7 @@ class LedgerContractIT {
     amount("96", balance(tenantB, "MERCHANT_AVAILABLE"));
     assertTrue(approval(tooMuch).payload().contains(RefundFeePolicy.ORIGINAL));
     assertTrue(approval(tooMuch).payload().contains(RefundFeePolicy.ADDITIONAL));
-    amount("0", RefundFeePolicy.additional(usd("50")).decimal());
+    amount("0", RefundFeePolicy.additionalFee(usd("50")).decimal());
     amount("0", RefundFeePolicy.returnedOriginal(usd("1")).decimal());
     amount(
         "3",

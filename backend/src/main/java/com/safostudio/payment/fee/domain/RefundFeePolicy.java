@@ -10,7 +10,7 @@ public final class RefundFeePolicy {
   public static final String ORIGINAL = "RETAIN_ORIGINAL";
   public static final String ADDITIONAL = "NO_ADDITIONAL_FEE";
 
-  public static Money additional(Money refund) {
+  public static Money additionalFee(Money refund) {
     refund.positive();
     return new Money(BigDecimal.ZERO, refund.currency());
   }
