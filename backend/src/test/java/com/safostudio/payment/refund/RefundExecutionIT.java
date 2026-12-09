@@ -285,6 +285,35 @@ class RefundExecutionIT extends RefundFixture {
   }
 
   @Test
+  void saleAndRefundShareDispatchQuotaWithoutUsingBlockedRefundAttempt() throws Exception {
+    var jdbc = ownerJdbc();
+    jdbc.update(
+        "UPDATE provider_execution_rate_windows SET max_claims=1,window_seconds=60,window_started_at='-infinity',claims_used=0 WHERE provider_account_id=?",
+        root);
+    newPayment("rate-limited-sale");
+    var refundOperation = operation(scheduled("rate-limited-refund", "60"));
+    var queue =
+        new WorkerClaims(new DriverManagerDataSource(database, "app_worker", runtimePassword));
+
+    assertEquals("PAYMENT_EXECUTE", queue.claimMerchant(service, 60).orElseThrow().taskType());
+    assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
+    assertEquals(
+        Integer.valueOf(0),
+        jdbc.queryForObject(
+            "SELECT attempts FROM worker_tasks WHERE task_type='REFUND_EXECUTE' AND aggregate_id=?",
+            Integer.class,
+            refundOperation));
+
+    jdbc.update(
+        "UPDATE provider_execution_rate_windows SET window_started_at=clock_timestamp()-interval '1 minute' WHERE provider_account_id=?",
+        root);
+    var refundLease = queue.claim(service, "SAGA", 60).orElseThrow();
+    assertEquals("REFUND_EXECUTE", refundLease.taskType());
+    assertEquals(refundOperation, refundLease.aggregateId());
+    assertEquals(1L, refundLease.fence());
+  }
+
+  @Test
   void pendingAndUnknownNeverReleaseEitherReservationOrAllowAnotherSixty() throws Exception {
     remote.mode = Mode.PENDING;
     var refund = scheduled("pending", "60");
@@ -524,7 +553,15 @@ class RefundExecutionIT extends RefundFixture {
     remote.mode = Mode.TRANSIENT;
     var refund = scheduled("bounded", "60");
     var key = providerKey(refund);
+    var jdbc = ownerJdbc();
     for (int i = 0; i < 5; i++) {
+      if (i >= 3) {
+        assertEquals(
+            1,
+            jdbc.update(
+                "UPDATE provider_execution_circuits SET open_until=clock_timestamp()-interval '1 second' WHERE provider_account_id=? AND open_until IS NOT NULL",
+                root));
+      }
       due();
       runner().run(claim());
     }

@@ -41,18 +41,22 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -506,6 +510,90 @@ class PaymentExecutionIT {
   }
 
   @Test
+  void concurrentQueueClaimsShareAccountCapacityAndCanReclaimExpiredLease() throws Exception {
+    for (int i = 0; i < 6; i++) create(command("capacity-" + i, "100"));
+    var leases = new ArrayList<WorkerLease>();
+    var start = new CountDownLatch(1);
+    try (var pool = Executors.newFixedThreadPool(6)) {
+      var claims = new ArrayList<Future<Optional<WorkerLease>>>();
+      for (int i = 0; i < 6; i++) {
+        boolean merchant = i % 2 == 0;
+        claims.add(
+            pool.submit(
+                () -> {
+                  assertTrue(start.await(5, TimeUnit.SECONDS));
+                  return merchant
+                      ? queue.claimMerchant(service, 60)
+                      : queue.claim(service, "SAGA", 60);
+                }));
+      }
+      start.countDown();
+      for (var claim : claims) claim.get(10, TimeUnit.SECONDS).ifPresent(leases::add);
+    }
+    assertTrue(leases.size() <= 4);
+    while (leases.size() < 4) leases.add(claim());
+    assertEquals(4, leases.stream().map(WorkerLease::taskId).distinct().count());
+    assertTrue(queue.claimMerchant(service, 60).isEmpty());
+    assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
+
+    var expired = leases.getFirst();
+    ownerJdbc()
+        .update(
+            "UPDATE worker_tasks SET lease_until=clock_timestamp()-interval '1 second',next_attempt_at=clock_timestamp()-interval '1 day' WHERE id=?",
+            expired.taskId());
+    var replacement = queue.claimMerchant(service, 60).orElseThrow();
+    assertEquals(expired.taskId(), replacement.taskId());
+    assertEquals(expired.fence() + 1, replacement.fence());
+    assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void saturatedProviderAccountDoesNotBlockAnotherAccount(boolean exhaustRateQuota) throws Exception {
+    for (int i = 0; i < 5; i++) create(command("busy-account-" + i, "100"));
+    var account = UUID.randomUUID();
+    var connection = UUID.randomUUID();
+    var jdbc = ownerJdbc();
+    jdbc.update(
+        "INSERT INTO provider_accounts(id,platform_entity_id,environment,provider_id,sandbox_only,region,status,sales_enabled) SELECT ?,platform_entity_id,environment,provider_id,sandbox_only,region,'ACTIVE',true FROM provider_accounts WHERE id=?",
+        account,
+        root);
+    jdbc.update(
+        "INSERT INTO provider_account_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true,0.01,1000000)",
+        entity,
+        account);
+    jdbc.update(
+        "INSERT INTO merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id,verification_status,sales_enabled) VALUES(?,?,'SANDBOX',?,?,'VERIFIED',true)",
+        connection,
+        org,
+        entity,
+        account);
+    jdbc.update(
+        "INSERT INTO merchant_provider_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true)",
+        org,
+        connection);
+    var availablePayment =
+        create(
+            new PaymentCommand(
+                connection, Money.parse("100", "USD"), "CARD", null, "free-account", deadline, 5000));
+    var availableOperation = status(availablePayment).operationId();
+    if (exhaustRateQuota) {
+      jdbc.update(
+          "INSERT INTO provider_execution_rate_windows(provider_account_id,max_claims,window_seconds) VALUES(?,1,60)",
+          root);
+    }
+    jdbc.update(
+        "UPDATE worker_tasks SET next_attempt_at=clock_timestamp()-interval '1 day' WHERE service_id=? AND aggregate_id<>?",
+        service,
+        availableOperation);
+
+    int expectedClaims = exhaustRateQuota ? 1 : 4;
+    for (int i = 0; i < expectedClaims; i++) assertNotEquals(availableOperation, claim().aggregateId());
+    assertEquals(availableOperation, queue.claimMerchant(service, 60).orElseThrow().aggregateId());
+    assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
+  }
+
+  @Test
   void longPendingTransferAndExpiredDeadlineDoNotBecomeFinalFailure() throws Exception {
     external.mode = ExternalProvider.Mode.PENDING;
     var soon = Instant.now().plusSeconds(3).truncatedTo(ChronoUnit.MICROS);
@@ -955,10 +1043,65 @@ class PaymentExecutionIT {
   }
 
   @Test
+  void openCircuitDefersSubmissionsWhileQueriesAndOneRecoveryProbeCanRun() throws Exception {
+    var unresolved = create(command("circuit-unresolved", "100"));
+    external.mode = ExternalProvider.Mode.LOST_REPLY;
+    runner().run(claimPayment(unresolved));
+    assertEquals("UNKNOWN", status(unresolved).state());
+
+    var probePayment = create(command("circuit-probe", "100"));
+    external.mode = ExternalProvider.Mode.TRANSIENT;
+    runner().run(claimPayment(probePayment));
+    runner().run(claimPayment(probePayment));
+    var deferredPayment = create(command("circuit-deferred", "100"));
+    var deferredLease = claimPayment(deferredPayment);
+    assertEquals(
+        ExecutionPlan.Action.WAIT,
+        tx.write(deferredLease.execution(), () -> repository.prepare(deferredLease)).action());
+    assertEquals(
+        Integer.valueOf(0),
+        ownerJdbc()
+            .queryForObject(
+                "SELECT submission_count FROM provider_attempts WHERE operation_id=?",
+                Integer.class,
+                deferredLease.aggregateId()));
+
+    external.mode = ExternalProvider.Mode.SUCCESS;
+    runner().run(claimPayment(unresolved));
+    assertEquals("SUCCEEDED", status(unresolved).state());
+    assertEquals(1, external.queries.get());
+
+    ownerJdbc()
+        .update(
+            "UPDATE provider_execution_circuits SET open_until=clock_timestamp()-interval '1 second' WHERE provider_account_id=?",
+            root);
+    var probe = claimPayment(probePayment);
+    var plan = tx.write(probe.execution(), () -> repository.prepare(probe));
+    assertEquals(ExecutionPlan.Action.SUBMIT, plan.action());
+    var competing = claimPayment(deferredPayment);
+    assertEquals(
+        ExecutionPlan.Action.WAIT,
+        tx.write(competing.execution(), () -> repository.prepare(competing)).action());
+
+    assertTrue(
+        tx.write(
+            probe.execution(),
+            () ->
+                repository.record(
+                    probe, plan, new ProviderResult(Outcome.FINAL_DECLINE, null, "DECLINED"))));
+    runner().run(claimPayment(deferredPayment));
+    assertEquals("SUCCEEDED", status(deferredPayment).state());
+  }
+
+  @Test
   void submissionBudgetIsBoundedWithoutCallingAPreSubmissionFailureADecline() throws Exception {
     external.mode = ExternalProvider.Mode.TRANSIENT;
     var payment = create(command("retry-budget", "100"));
     for (int i = 0; i < 5; i++) {
+      ownerJdbc()
+          .update(
+              "UPDATE provider_execution_circuits SET open_until=clock_timestamp()-interval '1 second' WHERE provider_account_id=? AND open_until IS NOT NULL",
+              root);
       due();
       runner().run(claim());
     }
@@ -1090,6 +1233,18 @@ class PaymentExecutionIT {
 
   private WorkerLease claim() throws Exception {
     return queue.claim(service, "SAGA", 60).orElseThrow();
+  }
+
+  private WorkerLease claimPayment(UUID payment) throws Exception {
+    var operation = status(payment).operationId();
+    ownerJdbc()
+        .update(
+            "UPDATE worker_tasks SET next_attempt_at=CASE WHEN aggregate_id=? THEN clock_timestamp()-interval '1 second' ELSE clock_timestamp()+interval '1 day' END WHERE service_id=?",
+            operation,
+            service);
+    var lease = claim();
+    assertEquals(operation, lease.aggregateId());
+    return lease;
   }
 
   private void due() {
