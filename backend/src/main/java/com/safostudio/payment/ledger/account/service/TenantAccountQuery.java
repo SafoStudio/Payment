@@ -66,22 +66,7 @@ public class TenantAccountQuery {
         () -> {
           authorization.require(context, Permissions.Organization.LEDGER_READ);
           CurrencyPolicy.scale(currency);
-          AccountRepository.StatementCursor cursor = null;
-          if (after != null) {
-            int split = after.lastIndexOf('.');
-            if (split < 1 || after.length() > 1100)
-              throw BusinessException.validationError("Invalid statement cursor");
-            try {
-              int line = Integer.parseInt(after.substring(split + 1));
-              if (line < 1 || line > 100) throw new IllegalArgumentException();
-              cursor =
-                  new AccountRepository.StatementCursor(
-                      ScopedCursorCodec.decode("statement:" + currency, after.substring(0, split)),
-                      line);
-            } catch (IllegalArgumentException invalid) {
-              throw BusinessException.validationError("Invalid statement cursor");
-            }
-          }
+          AccountRepository.StatementCursor cursor = decodeCursor(currency, after);
           var rows = repository.statement(currency, cursor);
           var shown = rows.stream().limit(50).toList();
           var items =
@@ -100,16 +85,32 @@ public class TenantAccountQuery {
                               r.createdAt().toString()))
                   .toList();
           boolean more = rows.size() > 50;
-          var last = shown.isEmpty() ? null : shown.getLast();
-          String next =
-              more && last != null
-                  ? ScopedCursorCodec.encode(
-                          "statement:" + currency, last.createdAt(), last.journalId())
-                      + "."
-                      + last.lineNo()
-                  : null;
-          return new Statement(items, more, next);
+          return new Statement(items, more, nextCursor(currency, shown, more));
         });
+  }
+
+  private AccountRepository.StatementCursor decodeCursor(String currency, String after) {
+    if (after == null) return null;
+    int split = after.lastIndexOf('.');
+    if (split < 1 || after.length() > 1100)\r\n      throw BusinessException.validationError("Invalid statement cursor");
+    try {
+      int line = Integer.parseInt(after.substring(split + 1));
+      if (line < 1 || line > 100) throw new IllegalArgumentException();
+      return new AccountRepository.StatementCursor(
+          ScopedCursorCodec.decode("statement:" + currency, after.substring(0, split)), line);
+    } catch (IllegalArgumentException invalid) {
+      throw BusinessException.validationError("Invalid statement cursor");
+    }
+  }
+
+
+  private String nextCursor(
+      String currency, List<AccountRepository.StatementEntry> shown, boolean more) {
+    if (!more || shown.isEmpty()) return null;
+    var last = shown.getLast();
+    return ScopedCursorCodec.encode("statement:" + currency, last.createdAt(), last.journalId())
+        + "."
+        + last.lineNo();
   }
 
   public List<AccountRepository.Balance> balances() {
