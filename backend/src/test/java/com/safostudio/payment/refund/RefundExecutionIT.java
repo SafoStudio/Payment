@@ -288,7 +288,17 @@ class RefundExecutionIT extends RefundFixture {
   void pendingAndUnknownNeverReleaseEitherReservationOrAllowAnotherSixty() throws Exception {
     remote.mode = Mode.PENDING;
     var refund = scheduled("pending", "60");
-    runner().run(claim());
+    var lease = claim();
+    var jdbc = ownerJdbc();
+    var before = jdbc.queryForObject("SELECT clock_timestamp()", java.sql.Timestamp.class);
+    runner().run(lease);
+    assertEquals(
+        Boolean.TRUE,
+        jdbc.queryForObject(
+            "SELECT next_attempt_at BETWEEN ?::timestamptz + interval '6 seconds' AND clock_timestamp() + interval '10 seconds' FROM worker_tasks WHERE id=?",
+            Boolean.class,
+            before,
+            lease.taskId()));
     assertEquals("PENDING", row(refund).status());
     amounts("0", "60", "40");
     assertEquals("UNKNOWN", tx.read(executor, () -> ledger.reservation(approval(refund)).state()));

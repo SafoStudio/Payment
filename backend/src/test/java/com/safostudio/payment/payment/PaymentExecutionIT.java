@@ -35,6 +35,7 @@ import com.safostudio.payment.worker.service.ExecutionRunner.Boundary;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -474,7 +475,17 @@ class PaymentExecutionIT {
   void timeoutAfterAcceptanceAndThrownTransportErrorsStayUnknownUntilQueried() throws Exception {
     external.mode = ExternalProvider.Mode.LOST_REPLY;
     var payment = create(command("timeout", "100"));
-    runner().run(claim());
+    var lease = claim();
+    var jdbc = ownerJdbc();
+    var before = jdbc.queryForObject("SELECT clock_timestamp()", Timestamp.class);
+    runner().run(lease);
+    assertEquals(
+        Boolean.TRUE,
+        jdbc.queryForObject(
+            "SELECT next_attempt_at BETWEEN ?::timestamptz + interval '6 seconds' AND clock_timestamp() + interval '10 seconds' FROM worker_tasks WHERE id=?",
+            Boolean.class,
+            before,
+            lease.taskId()));
     assertEquals("UNKNOWN", status(payment).state());
     assertEquals(0, count("ledger_journals"));
     due();
@@ -482,6 +493,16 @@ class PaymentExecutionIT {
     finishAccounting(payment);
     assertEquals(1, external.submissions.get());
     assertEquals(1, external.queries.get());
+  }
+
+  @Test
+  void providerRetryDelayStaysBoundedAtHighAttemptCounts() {
+    assertEquals(
+        Boolean.TRUE,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT bool_and(provider_retry_delay(attempts) BETWEEN interval '296 seconds' AND interval '300 seconds') FROM (VALUES (59),(60),(2147483647)) AS sample(attempts)",
+                Boolean.class));
   }
 
   @Test
