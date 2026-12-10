@@ -1,4 +1,5 @@
 import { identityRequests, StaleRequestError } from '../graphql/request-lifetime';
+import { AppError } from '../graphql/error-handler';
 
 const CSRF_HEADER = 'X-CSRF-TOKEN';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
@@ -59,6 +60,9 @@ export async function browserFetch(
     cachedToken?.value === token
   ) {
     cachedToken = undefined;
+  }
+  if (response.status === 403 && response.headers.get('X-Reauthentication-Required') === '1') {
+    throw new AppError('FORBIDDEN', 'Sign in again to manage passkeys.', 'RECENT_AUTH_REQUIRED');
   }
   return response;
 }

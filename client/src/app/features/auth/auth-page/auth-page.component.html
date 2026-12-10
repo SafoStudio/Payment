@@ -1,6 +1,9 @@
 <div class="auth">
   <div class="auth__card">
     <h1 class="auth__title">Payment Platform</h1>
+    @if (passkeyRevoked) {
+      <p role="status">Passkey revoked. Sign in again to continue.</p>
+    }
 
     <div class="auth__tabs">
       <button

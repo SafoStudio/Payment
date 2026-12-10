@@ -1,8 +1,11 @@
 package com.safostudio.payment.user.auth.api;
 
+import com.safostudio.payment.shared.security.AppUserDetails;
+import com.safostudio.payment.user.auth.RecentAuthentication;
 import com.safostudio.payment.user.auth.dto.PasskeyDeleteResponse;
 import com.safostudio.payment.user.auth.dto.PasskeyListResponse;
 import com.safostudio.payment.user.auth.dto.PasskeyView;
+import com.safostudio.payment.user.auth.service.PasskeyRevocationService;
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.repository.UserRepository;
 import java.util.Base64;
@@ -16,6 +19,7 @@ import org.springframework.security.web.webauthn.api.CredentialRecord;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,15 +34,17 @@ public class PasskeyCredentialsController {
   private static final String NOT_AUTHENTICATED = "Not authenticated";
   private static final String USER_NOT_FOUND = "User not found";
   private static final String CREDENTIAL_NOT_FOUND = "Credential not found";
-  private static final String FORBIDDEN = "Credential does not belong to current user";
-  private static final String LAST_AUTH_METHOD = "Cannot remove the only authentication method";
+  private static final String LAST_AUTH_METHOD =
+      "Add another passkey or set a password through account recovery before removing this passkey";
   private static final String INVALID_CREDENTIAL_ID = "Invalid credential id";
 
   private final UserRepository userRepository;
   private final PublicKeyCredentialUserEntityRepository userEntities;
   private final UserCredentialRepository userCredentials;
+  private final PasskeyRevocationService revocation;
 
   @GetMapping
+  @Transactional(readOnly = true)
   public ResponseEntity<PasskeyListResponse> list(Authentication authentication) {
     if (authentication == null || !authentication.isAuthenticated()) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -65,21 +71,9 @@ public class PasskeyCredentialsController {
   @DeleteMapping("/{credentialId}")
   public ResponseEntity<PasskeyDeleteResponse> delete(
       @PathVariable String credentialId, Authentication authentication) {
-    if (authentication == null || !authentication.isAuthenticated()) {
+    if (authentication == null || !(authentication.getPrincipal() instanceof AppUserDetails)) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(PasskeyDeleteResponse.error(NOT_AUTHENTICATED));
-    }
-
-    User user = userRepository.findByEmail(authentication.getName()).orElse(null);
-    if (user == null) {
-      return ResponseEntity.status(HttpStatus.NOT_FOUND)
-          .body(PasskeyDeleteResponse.error(USER_NOT_FOUND));
-    }
-
-    PublicKeyCredentialUserEntity userEntity = userEntities.findByUsername(user.getEmail());
-    if (userEntity == null) {
-      return ResponseEntity.status(HttpStatus.NOT_FOUND)
-          .body(PasskeyDeleteResponse.error(CREDENTIAL_NOT_FOUND));
     }
 
     Bytes credentialBytes = decode(credentialId);
@@ -87,26 +81,22 @@ public class PasskeyCredentialsController {
       return ResponseEntity.badRequest().body(PasskeyDeleteResponse.error(INVALID_CREDENTIAL_ID));
     }
 
-    CredentialRecord credential = userCredentials.findByCredentialId(credentialBytes);
-    if (credential == null) {
-      return ResponseEntity.status(HttpStatus.NOT_FOUND)
-          .body(PasskeyDeleteResponse.error(CREDENTIAL_NOT_FOUND));
-    }
-
-    if (!userEntity.getId().equals(credential.getUserEntityUserId())) {
-      return ResponseEntity.status(HttpStatus.FORBIDDEN)
-          .body(PasskeyDeleteResponse.error(FORBIDDEN));
-    }
-
-    List<CredentialRecord> all = userCredentials.findByUserId(userEntity.getId());
-    boolean isLast = all.size() == 1;
-    boolean noPassword = user.getPasswordHash() == null;
-    if (isLast && noPassword) {
-      return ResponseEntity.badRequest().body(PasskeyDeleteResponse.error(LAST_AUTH_METHOD));
-    }
-
-    userCredentials.delete(credentialBytes);
-    return ResponseEntity.ok(PasskeyDeleteResponse.ok());
+    return switch (revocation.revoke(credentialBytes)) {
+      case REVOKED -> ResponseEntity.ok(PasskeyDeleteResponse.ok());
+      case SESSION_EXPIRED ->
+          ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+              .body(PasskeyDeleteResponse.error(NOT_AUTHENTICATED));
+      case RECENT_AUTH_REQUIRED ->
+          ResponseEntity.status(HttpStatus.FORBIDDEN)
+              .header(RecentAuthentication.REQUIRED_HEADER, "1")
+              .header("Cache-Control", "no-store")
+              .body(PasskeyDeleteResponse.error("Sign in again to manage passkeys"));
+      case MISSING ->
+          ResponseEntity.status(HttpStatus.NOT_FOUND)
+              .body(PasskeyDeleteResponse.error(CREDENTIAL_NOT_FOUND));
+      case LAST_METHOD ->
+          ResponseEntity.badRequest().body(PasskeyDeleteResponse.error(LAST_AUTH_METHOD));
+    };
   }
 
   private PasskeyView toView(CredentialRecord credential) {

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import {
   PasskeyCredentialsService,
@@ -9,18 +10,21 @@ import { formatDate } from '@shared/utils/date';
 
 @Component({
   selector: 'app-passkeys-panel',
+  imports: [RouterLink],
   templateUrl: './passkeys-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PasskeysPanelComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly api = inject(PasskeyCredentialsService);
+  private readonly router = inject(Router);
 
   protected readonly passkeys = signal<readonly PasskeyCredential[]>([]);
   protected readonly passkeysLoading = signal(true);
   protected readonly passkeysError = signal<string | null>(null);
   protected readonly passkeyBusyId = signal<string | null>(null);
   protected readonly passkeyAddBusy = signal(false);
+  protected readonly reauthenticationRequired = signal(false);
   protected readonly formatDate = formatDate;
 
   ngOnInit(): void {
@@ -43,11 +47,12 @@ export class PasskeysPanelComponent implements OnInit {
     if (this.passkeyAddBusy() || this.passkeyBusyId()) return;
     this.passkeyAddBusy.set(true);
     this.passkeysError.set(null);
+    this.reauthenticationRequired.set(false);
     try {
       await this.auth.enrollPasskey();
       await this.loadPasskeys();
     } catch (error) {
-      this.passkeysError.set(toAppError(error).message);
+      this.showChangeError(error);
     } finally {
       this.passkeyAddBusy.set(false);
     }
@@ -60,13 +65,23 @@ export class PasskeysPanelComponent implements OnInit {
 
     this.passkeyBusyId.set(credentialId);
     this.passkeysError.set(null);
+    this.reauthenticationRequired.set(false);
     try {
       await this.api.remove(credentialId);
-      await this.loadPasskeys();
+      this.auth.clearSession();
+      await this.router.navigate(['/auth'], {
+        queryParams: { returnUrl: '/settings', reason: 'passkey-revoked' },
+      });
     } catch (error) {
-      this.passkeysError.set(toAppError(error).message);
+      this.showChangeError(error);
     } finally {
       this.passkeyBusyId.set(null);
     }
+  }
+
+  private showChangeError(error: unknown): void {
+    const changeError = toAppError(error);
+    this.reauthenticationRequired.set(changeError.code === 'RECENT_AUTH_REQUIRED');
+    this.passkeysError.set(changeError.message);
   }
 }

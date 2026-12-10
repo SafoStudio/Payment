@@ -1,17 +1,23 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { toAppError } from '@core/graphql/error-handler';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 
 @Component({
   selector: 'app-passkey-enrollment-page',
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, RouterLink],
   template: `
     <div class="enrollment">
       <h1>Create a Passkey</h1>
       <p>Your account is ready. Create a passkey to sign in without a password next time.</p>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (reauthenticationRequired()) {
+        <a class="ui-button" routerLink="/auth" [queryParams]="{ returnUrl: '/passkey-enrollment' }">
+          Sign in again
+        </a>
       }
       <app-button variant="primary" [fullWidth]="true" [loading]="loading()" (clicked)="enroll()">
         Create Passkey
@@ -46,18 +52,21 @@ export class PasskeyEnrollmentPage {
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly reauthenticationRequired = signal(false);
 
   protected async enroll(): Promise<void> {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set(null);
+    this.reauthenticationRequired.set(false);
 
     try {
       await this.auth.enrollPasskey();
       await this.router.navigate(['/organizations']);
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Passkey registration failed';
-      this.error.set(message);
+      const failure = toAppError(e);
+      this.reauthenticationRequired.set(failure.code === 'RECENT_AUTH_REQUIRED');
+      this.error.set(failure.message);
     } finally {
       this.loading.set(false);
     }

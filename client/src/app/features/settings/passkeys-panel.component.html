@@ -17,11 +17,18 @@
   @if (passkeysError(); as pe) {
     <div class="ui-alert" role="alert">
       <p>{{ pe }}</p>
-      <button type="button" class="ui-button ui-button--secondary" (click)="loadPasskeys()">
-        Refresh passkeys
-      </button>
+      @if (reauthenticationRequired()) {
+        <a class="ui-button" routerLink="/auth" [queryParams]="{ returnUrl: '/settings' }">
+          Sign in again
+        </a>
+      } @else {
+        <button type="button" class="ui-button ui-button--secondary" (click)="loadPasskeys()">
+          Refresh passkeys
+        </button>
+      }
     </div>
   }
+  <p>If you lose access to your passkeys, use <a routerLink="/forgot-password">password recovery</a>.</p>
 
   @if (passkeysLoading()) {
     <div class="ui-state" role="status">Loading passkeys…</div>

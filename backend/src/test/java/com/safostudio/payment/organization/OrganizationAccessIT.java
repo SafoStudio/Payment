@@ -18,14 +18,19 @@ import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.user.auth.DatabaseUserDetailsService;
 import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
+import com.safostudio.payment.user.auth.service.IdentityTokenService;
+import com.safostudio.payment.user.auth.service.IdentityTokenService.Purpose;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +85,7 @@ class OrganizationAccessIT {
   @Autowired DatabaseUserDetailsService users;
   @Autowired OrganizationAuthorization authorization;
   @Autowired OrganizationService organizations;
+  @Autowired IdentityTokenService identityTokens;
   @Autowired ExecutionTransactions transactions;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate runtime;
@@ -278,6 +284,76 @@ class OrganizationAccessIT {
         logout.headers().allValues("Set-Cookie").stream()
             .anyMatch(cookie -> cookie.startsWith("JSESSIONID=") && cookie.contains("Max-Age=0")));
     assertDenied(gql(aliceSession, CURRENT, a));
+  }
+
+  @Test
+  void onlyTheOwnerCanRevokeAPasskeyAndItsIdentifierStaysRevoked() throws Exception {
+    var credential = addPasskey(alice);
+    assertEquals(404, deletePasskey(bobSession, "/webauthn/credentials/" + credential).statusCode());
+    assertEquals(403, deletePasskey(aliceSession, "/webauthn/register/" + credential).statusCode());
+    assertEquals(1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+
+    var removed = deletePasskey(aliceSession, "/webauthn/credentials/" + credential);
+    assertEquals(200, removed.statusCode(), removed.body());
+    assertEquals(0, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+    assertDenied(gql(aliceSession, CURRENT, a));
+    var reinsert = assertThrows(SQLException.class, () -> insertPasskey(alice, credential));
+    assertEquals("23514", reinsert.getSQLState());
+    successful(gql(login(alice), CURRENT, a));
+  }
+
+  @Test
+  void accountRecoveryRestoresPasswordAccessWithoutRemovingTheOnlyPasskey() throws Exception {
+    var credential = addPasskey(alice);
+    ownerUpdate("UPDATE users SET password_hash=NULL WHERE id=?", alice);
+    var blocked = deletePasskey(aliceSession, "/webauthn/credentials/" + credential);
+    assertEquals(400, blocked.statusCode(), blocked.body());
+    assertTrue(blocked.body().contains("account recovery"));
+    assertEquals(1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+
+    var recovery = identityTokens.issue(aliceEmail, Purpose.RESET_PASSWORD).orElseThrow();
+    var recovered =
+        post(null, "/auth/reset-password", Map.of("token", recovery.token(), "password", PASSWORD), Map.of());
+    assertEquals(200, recovered.statusCode(), recovered.body());
+    assertDenied(gql(aliceSession, CURRENT, a));
+    var recoveredSession = login(alice);
+    assertEquals(1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+    assertEquals(200, deletePasskey(recoveredSession, "/webauthn/credentials/" + credential).statusCode());
+  }
+
+  private String addPasskey(UUID user) throws Exception {
+    var entity = webAuthnEntity(user);
+    var credential = webAuthnEntity(UUID.randomUUID());
+    ownerUpdate("INSERT INTO user_entities(id,name) VALUES(?,?)", entity, user + "@access.example");
+    insertPasskey(user, credential);
+    return credential;
+  }
+
+  private void insertPasskey(UUID user, String credential) throws Exception {
+    ownerUpdate(
+        """
+        INSERT INTO user_credentials(credential_id,user_entity_user_id,public_key,signature_count,
+          uv_initialized,backup_eligible,authenticator_transports,public_key_credential_type,backup_state,label)
+        VALUES(?,?,?::bytea,0,true,false,'internal','public-key',false,'Test passkey')
+        """,
+        credential, webAuthnEntity(user), new byte[] {1});
+  }
+
+  private static String webAuthnEntity(UUID id) {
+    return Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(id.toString().getBytes(StandardCharsets.UTF_8));
+  }
+
+  private HttpResponse<String> deletePasskey(String session, String path) throws Exception {
+    var csrf = loadCsrf(session);
+    var request =
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+            .timeout(Duration.ofSeconds(20))
+            .header("Cookie", csrf.session())
+            .header("X-CSRF-TOKEN", csrf.token())
+            .DELETE()
+            .build();
+    return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
   }
 
   @Test

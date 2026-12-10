@@ -80,4 +80,26 @@ describe('browser requests with a session CSRF token', () => {
 
     expect(network.mock.calls.map(([url]) => url)).toEqual(['/webauthn/credentials']);
   });
+
+  it('distinguishes a required fresh sign-in from a rejected CSRF token', async () => {
+    const network = vi
+      .fn()
+      .mockResolvedValueOnce(token('current'))
+      .mockResolvedValueOnce(
+        new Response(null, { status: 403, headers: { 'X-Reauthentication-Required': '1' } }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', network);
+
+    await expect(browserFetch('/webauthn/register/options', { method: 'POST' })).rejects.toMatchObject({
+      code: 'RECENT_AUTH_REQUIRED',
+    });
+    await browserFetch('/graphql', { method: 'POST' });
+
+    expect(network.mock.calls.map(([url]) => url)).toEqual([
+      '/auth/csrf',
+      '/webauthn/register/options',
+      '/graphql',
+    ]);
+  });
 });

@@ -1,12 +1,16 @@
 package com.safostudio.payment.user.auth;
 
+import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.shared.security.AppUserDetailsNormalizingFilter;
 import com.safostudio.payment.shared.security.BrowserSessionAuthenticationStrategy;
+import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,8 +24,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -55,6 +59,9 @@ public class SecurityConfig {
       SecurityContextRepository securityContextRepository,
       CsrfTokenRepository csrfTokens,
       PlatformTransactionManager transactionManager,
+      OrganizationAuthorization authorization,
+      ExecutionTransactions transactions,
+      UserRepository users,
       @Value("${payment.security.session-max-age:PT12H}") Duration sessionMaxAge,
       @Value("${payment.security.rp-id:localhost}") String relyingParty,
       @Value("${payment.security.browser-origins:http://localhost:4200,http://localhost:8080}")
@@ -63,7 +70,8 @@ public class SecurityConfig {
         new AppUserDetailsNormalizingFilter(uds, Clock.systemUTC(), sessionMaxAge);
 
     WebAuthnTransactionFilter webauthnTxFilter =
-        new WebAuthnTransactionFilter(new TransactionTemplate(transactionManager));
+        new WebAuthnTransactionFilter(
+            new TransactionTemplate(transactionManager), authorization, transactions, users);
     var denied = new AccessDeniedHandlerImpl();
 
     return http.securityContext(sc -> sc.securityContextRepository(securityContextRepository))
@@ -89,6 +97,8 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/webauthn/authenticate/**", "/login/webauthn")
                     .permitAll()
+                    .requestMatchers(HttpMethod.DELETE, "/webauthn/register/**")
+                    .denyAll()
                     .requestMatchers("/webauthn/register/**", "/webauthn/credentials/**")
                     .authenticated()
                     .anyRequest()
@@ -101,6 +111,7 @@ public class SecurityConfig {
                     .rpName("Payment Platform")
                     .allowedOrigins(browserOrigins)
                     .disableDefaultRegistrationPage(true)
+                    .creationOptionsRepository(new PasskeyCreationOptions(Clock.systemUTC()))
                     .withObjectPostProcessor(
                         new ObjectPostProcessor<WebAuthnAuthenticationFilter>() {
                           @Override
@@ -114,8 +125,9 @@ public class SecurityConfig {
             csrf ->
                 csrf.csrfTokenRepository(csrfTokens)
                     .csrfTokenRequestHandler(new BrowserCsrfTokenHandler()))
-        .addFilterBefore(webauthnTxFilter, AuthorizationFilter.class)
         .addFilterBefore(normalizerFilter, LogoutFilter.class)
+        .addFilterAfter(new WebAuthnCredentialChangeFilter(), LogoutFilter.class)
+        .addFilterBefore(webauthnTxFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
   }
 
