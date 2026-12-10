@@ -80,7 +80,7 @@ public class IdentityMailService implements InvitationDelivery {
         Path directory = Path.of(LOCAL_MAIL_TARGET_DIR, LOCAL_MAIL_DIR);
         Files.createDirectories(directory);
         Files.writeString(
-            directory.resolve(UUID.randomUUID() + ".eml"),
+            directory.resolve(UUID.randomUUID() + ".txt"),
             "To: " + email + "\nSubject: " + subject + "\n\n" + body);
       } else {
         var message = new SimpleMailMessage();
