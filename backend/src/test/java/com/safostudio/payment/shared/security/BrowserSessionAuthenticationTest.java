@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.session.SessionAuthenticationException;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 class BrowserSessionAuthenticationTest {
   private static final Instant SIGN_IN = Instant.parse("2026-12-10T08:00:00Z");
@@ -27,6 +28,7 @@ class BrowserSessionAuthenticationTest {
   private static final String EMAIL = "member@session.example";
 
   private final UUID user = UUID.randomUUID();
+  private final HttpSessionCsrfTokenRepository csrf = new HttpSessionCsrfTokenRepository();
   private final MockHttpServletRequest request = new MockHttpServletRequest();
   private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -41,11 +43,13 @@ class BrowserSessionAuthenticationTest {
     var preLogin = request.getSession().getId();
     request.setRequestedSessionId(preLogin);
     request.setRequestedSessionIdValid(true);
-    var strategy = new BrowserSessionAuthenticationStrategy(email -> principal);
+    csrf.saveToken(csrf.generateToken(request), request, response);
+    var strategy = new BrowserSessionAuthenticationStrategy(email -> principal, csrf);
 
     strategy.onAuthentication(passkeyIdentity(), request, response);
 
     assertNotEquals(preLogin, request.getSession(false).getId());
+    assertNull(csrf.loadToken(request));
     var stamp =
         (AppUserDetails)
             request.getSession(false).getAttribute(BrowserSessionAuthenticationStrategy.SESSION_IDENTITY);
@@ -58,7 +62,7 @@ class BrowserSessionAuthenticationTest {
   @Test
   void disabledIdentityCannotEstablishAPasskeySession() {
     var preLogin = request.getSession().getId();
-    var strategy = new BrowserSessionAuthenticationStrategy(email -> identity(user, false, 5));
+    var strategy = new BrowserSessionAuthenticationStrategy(email -> identity(user, false, 5), csrf);
 
     assertThrows(
         SessionAuthenticationException.class,
@@ -106,7 +110,7 @@ class BrowserSessionAuthenticationTest {
 
   private void establish() {
     var authentication = passkeyIdentity();
-    new BrowserSessionAuthenticationStrategy(email -> identity(user, true, 5))
+    new BrowserSessionAuthenticationStrategy(email -> identity(user, true, 5), csrf)
         .onAuthentication(authentication, request, response);
     SecurityContextHolder.getContext().setAuthentication(authentication);
   }

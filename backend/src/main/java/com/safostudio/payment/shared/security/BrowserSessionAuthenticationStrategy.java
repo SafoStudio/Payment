@@ -9,6 +9,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationException;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -17,6 +18,7 @@ public class BrowserSessionAuthenticationStrategy implements SessionAuthenticati
   static final String SESSION_IDENTITY = BrowserSessionAuthenticationStrategy.class.getName();
 
   private final UserDetailsService users;
+  private final CsrfTokenRepository csrfTokens;
   private final ChangeSessionIdAuthenticationStrategy rotate =
       new ChangeSessionIdAuthenticationStrategy();
 
@@ -34,6 +36,7 @@ public class BrowserSessionAuthenticationStrategy implements SessionAuthenticati
     }
     if (!identity.isEnabled()) throw new SessionAuthenticationException("Identity unavailable");
     rotate.onAuthentication(authentication, request, response);
+    csrfTokens.saveToken(null, request, response);
     request
         .getSession(true)
         .setAttribute(SESSION_IDENTITY, identity.forSession(identity.getAuthenticatedAt()));

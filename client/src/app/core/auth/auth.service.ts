@@ -4,6 +4,7 @@ import { gqlClient } from '../graphql/client';
 import { MeDocument } from '../graphql/graphql';
 import { AppError, toAppError } from '../graphql/error-handler';
 import { identityRequests } from '../graphql/request-lifetime';
+import { browserFetch } from './browser-fetch';
 
 export interface AppUser {
   id: string;
@@ -108,7 +109,7 @@ export class AuthService implements OnDestroy {
   async loginWithPasskey(email: string): Promise<void> {
     this.clearSession();
     const identity = identityRequests.capture();
-    const optionsResponse = await fetch('/webauthn/authenticate/options', {
+    const optionsResponse = await browserFetch('/webauthn/authenticate/options', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -144,7 +145,7 @@ export class AuthService implements OnDestroy {
 
     identityRequests.requireCurrent(identity);
 
-    const verifyResponse = await fetch('/login/webauthn', {
+    const verifyResponse = await browserFetch('/login/webauthn', {
       signal: identity,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -164,7 +165,7 @@ export class AuthService implements OnDestroy {
 
   async enrollPasskey(): Promise<void> {
     const identity = identityRequests.capture();
-    const optionsResponse = await fetch('/webauthn/register/options', {
+    const optionsResponse = await browserFetch('/webauthn/register/options', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -190,7 +191,7 @@ export class AuthService implements OnDestroy {
     }
 
     identityRequests.requireCurrent(identity);
-    const verifyResponse = await fetch('/webauthn/register', {
+    const verifyResponse = await browserFetch('/webauthn/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -210,7 +211,7 @@ export class AuthService implements OnDestroy {
     }
 
     identityRequests.requireCurrent(identity);
-    await fetch('/auth/passkey-enrolled', {
+    await browserFetch('/auth/passkey-enrolled', {
       method: 'POST',
       credentials: 'include',
       signal: identity,
@@ -223,7 +224,7 @@ export class AuthService implements OnDestroy {
   async loginWithPassword(email: string, password: string): Promise<void> {
     this.clearSession();
     const identity = identityRequests.capture();
-    const response = await fetch('/auth/login', {
+    const response = await browserFetch('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -254,9 +255,10 @@ export class AuthService implements OnDestroy {
   async logout(): Promise<void> {
     this.clearSession();
     const identity = identityRequests.capture();
-    await fetch('/auth/logout', {
+    await browserFetch('/auth/logout', {
       method: 'POST',
       credentials: 'include',
+      signal: identity,
     }).catch(() => undefined);
     if (identityRequests.isCurrent(identity)) this.clearSession();
   }

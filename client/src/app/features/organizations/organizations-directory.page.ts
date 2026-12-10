@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { browserFetch } from '@core/auth/browser-fetch';
 import { OrganizationContext } from '@core/organization/organization-context';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import { CreateOrganizationDocument } from '@core/graphql/graphql';
@@ -124,7 +125,7 @@ export class OrganizationsDirectoryPage {
   protected async verify(): Promise<void> {
     const identity = identityRequests.capture();
     await this.run(async () => {
-      const response = await fetch('/auth/request-email-verification', {
+      const response = await browserFetch('/auth/request-email-verification', {
         method: 'POST',
         credentials: 'include',
       });

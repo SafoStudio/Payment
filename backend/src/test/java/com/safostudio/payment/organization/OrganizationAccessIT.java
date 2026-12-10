@@ -2,6 +2,7 @@ package com.safostudio.payment.organization;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,8 +26,10 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
@@ -218,6 +221,51 @@ class OrganizationAccessIT {
     assertDenied(gql(aliceSession, metrics, b));
     assertDenied(gql(aliceSession, metrics, null));
     assertDenied(gql(aliceSession, paymentRoute, null));
+  }
+
+  @Test
+  void browserCommandsRequireTheCsrfTokenForTheCurrentSession() throws Exception {
+    var csrf = loadCsrf(aliceSession);
+    var other = loadCsrf(bobSession);
+    String name = "CSRF fixture " + UUID.randomUUID();
+    var mutation =
+        Map.of("query", "mutation{createOrganization(name:\"%s\"){organization{id}}}".formatted(name));
+    var missing = postRaw(csrf.session(), "/graphql", mutation, Map.of());
+    var wrongSession =
+        postRaw(csrf.session(), "/graphql", mutation, Map.of("X-CSRF-TOKEN", other.token()));
+    var queryParameter =
+        postRaw(csrf.session(), "/graphql?_csrf=" + csrf.token(), mutation, Map.of());
+    var webauthn = postRaw(null, "/webauthn/authenticate/options", Map.of(), Map.of());
+    for (var rejected : List.of(missing, wrongSession, queryParameter, webauthn)) {
+      assertEquals(403, rejected.statusCode());
+      assertEquals("1", rejected.headers().firstValue("X-CSRF-Rejected").orElseThrow());
+    }
+    assertEquals(0, count("SELECT count(*) FROM organizations WHERE name=?", name));
+
+    var accepted =
+        postRaw(csrf.session(), "/graphql", mutation, Map.of("X-CSRF-TOKEN", csrf.token()));
+    assertEquals(200, accepted.statusCode());
+    successful(JSON.readTree(accepted.body()));
+    assertEquals(1, count("SELECT count(*) FROM organizations WHERE name=?", name));
+  }
+
+  @Test
+  void signInRotatesTheCsrfTokenAlongWithTheSessionId() throws Exception {
+    var guest = loadCsrf(null);
+    var credentials = Map.of("email", alice + "@access.example", "password", PASSWORD);
+    assertEquals(403, postRaw(guest.session(), "/auth/login", credentials, Map.of()).statusCode());
+
+    var login =
+        postRaw(
+            guest.session(), "/auth/login", credentials, Map.of("X-CSRF-TOKEN", guest.token()));
+    assertEquals(200, login.statusCode());
+    var signedIn = responseSession(login).orElseThrow();
+    assertNotEquals(guest.session(), signedIn);
+    assertEquals(
+        403,
+        postRaw(signedIn, "/auth/logout", Map.of(), Map.of("X-CSRF-TOKEN", guest.token()))
+            .statusCode());
+    successful(gql(signedIn, CURRENT, a));
   }
 
   @Test
@@ -594,11 +642,7 @@ class OrganizationAccessIT {
             Map.of("email", id + "@access.example", "password", PASSWORD),
             Map.of());
     assertEquals(200, result.statusCode(), result.body());
-    return result.headers().allValues("Set-Cookie").stream()
-        .filter(c -> c.startsWith("JSESSIONID="))
-        .findFirst()
-        .orElseThrow()
-        .split(";", 2)[0];
+    return responseSession(result).orElseThrow();
   }
 
   private JsonNode gql(String session, String query, UUID org) throws Exception {
@@ -613,6 +657,37 @@ class OrganizationAccessIT {
   }
 
   private HttpResponse<String> post(
+      String session, String path, Object body, Map<String, String> headers) throws Exception {
+    var csrf = loadCsrf(session);
+    var protectedHeaders = new HashMap<>(headers);
+    protectedHeaders.put("X-CSRF-TOKEN", csrf.token());
+    return postRaw(csrf.session(), path, body, protectedHeaders);
+  }
+
+  private record BrowserCsrf(String session, String token) {}
+
+  private BrowserCsrf loadCsrf(String session) throws Exception {
+    var request =
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/auth/csrf"))
+            .timeout(Duration.ofSeconds(20))
+            .GET();
+    if (session != null) request.header("Cookie", session);
+    var response = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    assertEquals(200, response.statusCode(), response.body());
+    assertTrue(response.headers().firstValue("Cache-Control").orElseThrow().contains("no-store"));
+    var csrf = JSON.readTree(response.body());
+    assertEquals("X-CSRF-TOKEN", csrf.path("headerName").asText());
+    return new BrowserCsrf(responseSession(response).orElse(session), csrf.path("token").asText());
+  }
+
+  private static Optional<String> responseSession(HttpResponse<?> response) {
+    return response.headers().allValues("Set-Cookie").stream()
+        .filter(cookie -> cookie.startsWith("JSESSIONID="))
+        .map(cookie -> cookie.split(";", 2)[0])
+        .findFirst();
+  }
+
+  private HttpResponse<String> postRaw(
       String session, String path, Object body, Map<String, String> headers) throws Exception {
     var request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))

@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { browserFetch } from '@core/auth/browser-fetch';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { InputComponent } from '@shared/ui/input/input.component';
 import { FormFieldComponent } from '@shared/ui/form-field/form-field.component';
@@ -57,7 +58,7 @@ export class RegisterFormComponent {
     const identity = identityRequests.capture();
 
     try {
-      const response = await fetch('/auth/register', {
+      const response = await browserFetch('/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

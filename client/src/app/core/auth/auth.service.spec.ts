@@ -17,6 +17,10 @@ class SessionChannel {
   close = vi.fn();
 }
 
+function csrfResponse(): Response {
+  return new Response(JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'test-token' }));
+}
+
 describe('AuthService identity boundary', () => {
   const channels: SessionChannel[] = [];
   beforeEach(() => {
@@ -107,10 +111,11 @@ describe('AuthService identity boundary', () => {
 
   it('invalidates interim reads and broadcasts again after the login cookie changes', async () => {
     let complete!: (response: Response) => void;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockReturnValue(new Promise<Response>((resolve) => (complete = resolve))),
-    );
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(csrfResponse())
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (complete = resolve)));
+    vi.stubGlobal('fetch', fetch);
     query.mockReturnValue({
       toPromise: async () => ({
         data: {
@@ -128,6 +133,7 @@ describe('AuthService identity boundary', () => {
     const pending = auth.loginWithPassword('new@example.test', 'password');
     const interim = identityRequests.capture();
     expect(channels[0].postMessage).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     complete(new Response(null, { status: 200 }));
     await pending;
     expect(interim.aborted).toBe(true);
@@ -164,7 +170,10 @@ describe('AuthService identity boundary', () => {
   it('does not submit an old passkey credential after the identity is reset', async () => {
     let complete!: (credential: unknown) => void;
     startRegistration.mockReturnValue(new Promise((resolve) => (complete = resolve)));
-    const fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(csrfResponse())
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     const auth = new AuthService();
     const pending = auth.enrollPasskey();
@@ -175,7 +184,7 @@ describe('AuthService identity boundary', () => {
     complete({ id: 'old-credential' });
     await rejected;
     expect(enrollmentIdentity.aborted).toBe(true);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenCalledWith(
       '/webauthn/register/options',
       expect.objectContaining({ signal: enrollmentIdentity }),
@@ -189,30 +198,33 @@ describe('AuthService identity boundary', () => {
     startRegistration.mockResolvedValue({ id: 'old-credential' });
     const fetch = vi
       .fn()
+      .mockResolvedValueOnce(csrfResponse())
       .mockResolvedValueOnce(new Response('{}', { status: 200 }))
-      .mockReturnValueOnce(new Promise<Response>((resolve) => (complete = resolve)));
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (complete = resolve)));
     vi.stubGlobal('fetch', fetch);
     const auth = new AuthService();
     const pending = auth.enrollPasskey();
     const rejected = expect(pending).rejects.toThrow('inactive session');
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     auth.clearSession();
     complete(new Response(null, { status: 200 }));
     await rejected;
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
     expect(query).not.toHaveBeenCalled();
     auth.ngOnDestroy();
   });
 
   it('invalidates interim session reads after logout finishes on the server', async () => {
     let complete!: (response: Response) => void;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockReturnValue(new Promise<Response>((resolve) => (complete = resolve))),
-    );
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(csrfResponse())
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (complete = resolve)));
+    vi.stubGlobal('fetch', fetch);
     const auth = new AuthService();
     const pending = auth.logout();
     const interim = identityRequests.capture();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     complete(new Response(null, { status: 200 }));
     await pending;
     expect(interim.aborted).toBe(true);

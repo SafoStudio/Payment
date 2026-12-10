@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { AppError } from '../graphql/error-handler';
+import { browserFetch } from './browser-fetch';
 
 export interface PasskeyCredential {
   credentialId: string;
@@ -24,7 +25,7 @@ export class PasskeyCredentialsService {
   }
 
   async remove(credentialId: string): Promise<void> {
-    const response = await fetch(`/webauthn/credentials/${encodeURIComponent(credentialId)}`, {
+    const response = await browserFetch(`/webauthn/credentials/${encodeURIComponent(credentialId)}`, {
       method: 'DELETE',
       credentials: 'include',
     });

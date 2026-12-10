@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { createClient, fetchExchange, type AnyVariables } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { browserFetch } from '../auth/browser-fetch';
 import { identityRequests, StaleRequestError, type OrganizationScope } from './request-lifetime';
 
 /** Each request carries its own scope and has no shared cache across organizations. */
@@ -11,6 +12,7 @@ export class OrganizationApi {
       url: '/graphql',
       preferGetMethod: false,
       exchanges: [fetchExchange],
+      fetch: browserFetch,
       fetchOptions: {
         credentials: 'include',
         signal,

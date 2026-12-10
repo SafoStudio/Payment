@@ -19,11 +19,15 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
 import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository;
@@ -49,6 +53,7 @@ public class SecurityConfig {
       DatabaseUserDetailsService uds,
       BrowserSessionAuthenticationStrategy sessions,
       SecurityContextRepository securityContextRepository,
+      CsrfTokenRepository csrfTokens,
       PlatformTransactionManager transactionManager,
       @Value("${payment.security.session-max-age:PT12H}") Duration sessionMaxAge,
       @Value("${payment.security.rp-id:localhost}") String relyingParty,
@@ -59,11 +64,23 @@ public class SecurityConfig {
 
     WebAuthnTransactionFilter webauthnTxFilter =
         new WebAuthnTransactionFilter(new TransactionTemplate(transactionManager));
+    var denied = new AccessDeniedHandlerImpl();
 
     return http.securityContext(sc -> sc.securityContextRepository(securityContextRepository))
         .exceptionHandling(
             exceptions ->
-                exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                exceptions
+                    .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                    .accessDeniedHandler(
+                        (request, response, failure) -> {
+                          if (failure instanceof CsrfException) {
+                            response.setHeader("X-CSRF-Rejected", "1");
+                            response.setHeader("Cache-Control", "no-store");
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                          } else {
+                            denied.handle(request, response, failure);
+                          }
+                        }))
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers("/auth/**")
@@ -95,12 +112,8 @@ public class SecurityConfig {
                         }))
         .csrf(
             csrf ->
-                csrf.ignoringRequestMatchers(
-                    "/graphql",
-                    "/auth/**",
-                    "/webauthn/**",
-                    "/webauthn/credentials/**",
-                    "/login/webauthn"))
+                csrf.csrfTokenRepository(csrfTokens)
+                    .csrfTokenRequestHandler(new BrowserCsrfTokenHandler()))
         .addFilterBefore(webauthnTxFilter, AuthorizationFilter.class)
         .addFilterBefore(normalizerFilter, LogoutFilter.class)
         .build();
@@ -124,5 +137,10 @@ public class SecurityConfig {
   @Bean
   SecurityContextRepository securityContextRepository() {
     return new HttpSessionSecurityContextRepository();
+  }
+
+  @Bean
+  CsrfTokenRepository browserCsrfTokens() {
+    return new HttpSessionCsrfTokenRepository();
   }
 }

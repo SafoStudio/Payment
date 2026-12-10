@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { browserFetch } from '@core/auth/browser-fetch';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import { AcceptOrganizationInvitationDocument } from '@core/graphql/graphql';
 
@@ -117,7 +118,7 @@ export class IdentityLinkPage {
         if (this.mode === 'reset-password' && this.password !== this.confirmation)
           throw new Error('Passwords do not match');
         const endpoint = this.mode === 'forgot-password' ? 'request-password-reset' : this.mode;
-        const response = await fetch('/auth/' + endpoint, {
+        const response = await browserFetch('/auth/' + endpoint, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },

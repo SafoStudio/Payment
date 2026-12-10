@@ -41,7 +41,7 @@ spring:
     cors:
       allowed-origins: ${payment.security.browser-origins}
       allowed-methods: POST, OPTIONS
-      allowed-headers: Content-Type, X-Organization-Id, X-Environment
+      allowed-headers: Content-Type, X-Organization-Id, X-Environment, X-CSRF-TOKEN
       allow-credentials: true
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
