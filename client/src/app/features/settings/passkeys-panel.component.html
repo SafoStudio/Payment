@@ -1,8 +1,10 @@
 <section class="ui-section">
   <header class="ui-section-header">
     <div>
-      <h2 class="ui-section-title">Passkeys</h2>
-      <p class="workspace__subtitle">Manage the passkeys you use for passwordless sign-in.</p>
+      <h2 class="ui-section-title">{{ 'Passkeys' | uiText }}</h2>
+      <p class="workspace__subtitle">
+        {{ 'Manage the passkeys you use for passwordless sign-in.' | uiText }}
+      </p>
     </div>
     <button
       type="button"
@@ -10,49 +12,51 @@
       (click)="addPasskey()"
       [disabled]="passkeyAddBusy() || passkeysLoading() || !!passkeyBusyId()"
     >
-      {{ passkeyAddBusy() ? 'Adding…' : 'Add passkey' }}
+      {{ (passkeyAddBusy() ? 'Adding…' : 'Add passkey') | uiText }}
     </button>
   </header>
 
   @if (passkeysError(); as pe) {
     <div class="ui-alert" role="alert">
-      <p>{{ pe }}</p>
+      <p>{{ pe | uiText }}</p>
       @if (reauthenticationRequired()) {
         <a class="ui-button" routerLink="/auth" [queryParams]="{ returnUrl: '/settings' }">
-          Sign in again
+          {{ 'Sign in again' | uiText }}
         </a>
       } @else {
         <button type="button" class="ui-button ui-button--secondary" (click)="loadPasskeys()">
-          Refresh passkeys
+          {{ 'Refresh passkeys' | uiText }}
         </button>
       }
     </div>
   }
   <p>
-    If you lose access to your passkeys, use <a routerLink="/forgot-password">password recovery</a>.
+    {{ 'If you lose access to your passkeys, use' | uiText }}
+    <a routerLink="/forgot-password">{{ 'password recovery' | uiText }}</a
+    >.
   </p>
 
   @if (passkeysLoading()) {
-    <div class="ui-state" role="status">Loading passkeys…</div>
+    <div class="ui-state" role="status">{{ 'Loading passkeys…' | uiText }}</div>
   } @else if (passkeys().length === 0) {
-    <div class="ui-state">No passkeys registered.</div>
+    <div class="ui-state">{{ 'No passkeys registered.' | uiText }}</div>
   } @else {
-    <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Passkeys">
+    <div class="ui-table-scroll" tabindex="0" role="region" [attr.aria-label]="'Passkeys' | uiText">
       <table class="ui-table">
         <thead>
           <tr>
-            <th scope="col">Label</th>
-            <th scope="col">Created</th>
-            <th scope="col">Last used</th>
-            <th scope="col" class="ui-cell--actions" aria-label="Actions"></th>
+            <th scope="col">{{ 'Label' | uiText }}</th>
+            <th scope="col">{{ 'Created' | uiText }}</th>
+            <th scope="col">{{ 'Last used' | uiText }}</th>
+            <th scope="col" class="ui-cell--actions" [attr.aria-label]="'Actions' | uiText"></th>
           </tr>
         </thead>
         <tbody>
           @for (pk of passkeys(); track pk.credentialId) {
             <tr>
               <td>{{ pk.label }}</td>
-              <td>{{ pk.created ? formatDate(pk.created) : '—' }}</td>
-              <td>{{ pk.lastUsed ? formatDate(pk.lastUsed) : '—' }}</td>
+              <td>{{ pk.created | uiDate }}</td>
+              <td>{{ pk.lastUsed | uiDate }}</td>
               <td class="ui-cell--actions">
                 <button
                   type="button"
@@ -60,7 +64,7 @@
                   (click)="revokePasskey(pk.credentialId)"
                   [disabled]="!!passkeyBusyId() || passkeyAddBusy()"
                 >
-                  {{ passkeyBusyId() === pk.credentialId ? 'Revoking…' : 'Revoke' }}
+                  {{ (passkeyBusyId() === pk.credentialId ? 'Revoking…' : 'Revoke') | uiText }}
                 </button>
               </td>
             </tr>

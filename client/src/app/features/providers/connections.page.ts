@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,6 +23,7 @@ import {
   RoutingMetricsDocument,
   ProviderConnectionCapabilitiesDocument,
   type PaymentRoutingQuery,
+  type PreviewRoutingQuery,
   type ProviderConnectionCapabilitiesQuery,
   type RoutingMetricsQuery,
   type TenantProviderConnectionsQuery,
@@ -31,7 +33,7 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-provider-connections',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   templateUrl: './connections.page.html',
   styleUrl: './providers-workspace.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,7 +50,7 @@ export class ConnectionsPage {
   protected capabilityBinding = '';
   protected readonly permissions = signal<string[]>([]);
   protected readonly error = signal('');
-  protected readonly decision = signal('');
+  protected readonly decision = signal<PreviewRoutingQuery['previewRouting'] | null>(null);
   protected readonly paymentRouting = signal<PaymentRoutingQuery['paymentRouting']>(null);
   protected readonly metrics = signal<RoutingMetricsQuery['routingMetrics'] | null>(null);
   protected readonly busy = signal(false);
@@ -82,7 +84,7 @@ export class ConnectionsPage {
       this.priority = 10;
       this.error.set('');
       this.busy.set(false);
-      this.decision.set('');
+      this.decision.set(null);
       this.paymentId = '';
       this.paymentRouting.set(null);
       this.metrics.set(null);
@@ -134,7 +136,7 @@ export class ConnectionsPage {
     this.data.set(null);
     this.permissions.set([]);
     this.organizationName.set('');
-    this.decision.set('');
+    this.decision.set(null);
     this.rules.set([]);
     this.capabilities.set([]);
     this.capabilityBinding = '';
@@ -219,7 +221,7 @@ export class ConnectionsPage {
   protected async preview(): Promise<void> {
     const generation = this.generation;
     const scope = this.scope();
-    this.decision.set('');
+    this.decision.set(null);
     this.error.set('');
     this.busy.set(true);
     try {
@@ -233,10 +235,7 @@ export class ConnectionsPage {
         !this.destroy.destroyed &&
         this.context.isCurrent(scope)
       ) {
-        const route = result.previewRouting;
-        this.decision.set(
-          `Connection ${route.bindingId} · Rule ${route.ruleId} · Priority ${route.priority} · Version ${route.ruleVersion}`,
-        );
+        this.decision.set(result.previewRouting);
       }
     } catch (e) {
       if (this.context.handleFailure(scope, e)) return;

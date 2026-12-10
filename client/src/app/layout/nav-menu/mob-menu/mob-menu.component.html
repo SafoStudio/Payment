@@ -3,14 +3,19 @@
     type="button"
     class="mob__backdrop"
     (click)="onClose()"
-    aria-label="Close navigation"
+    [attr.aria-label]="'Close navigation' | uiText"
     tabindex="-1"
   ></button>
 
-  <aside class="mob__panel" aria-label="Navigation">
+  <aside class="mob__panel" [attr.aria-label]="'Navigation' | uiText">
     <div class="mob__header">
       <span class="mob__brand">PSP Hub</span>
-      <button type="button" class="mob__close" (click)="onClose()" aria-label="Close navigation">
+      <button
+        type="button"
+        class="mob__close"
+        (click)="onClose()"
+        [attr.aria-label]="'Close navigation' | uiText"
+      >
         ✕
       </button>
     </div>
@@ -28,7 +33,7 @@
             >
               <span class="mob__group-label">
                 <span class="mob__icon" aria-hidden="true">{{ item.icon }}</span>
-                {{ item.label }}
+                {{ item.label | uiText }}
               </span>
               <span class="mob__chevron" aria-hidden="true">›</span>
             </button>
@@ -38,11 +43,11 @@
                 @for (section of item.sections; track section.title) {
                   <div class="mob__sub-section">
                     @if (!section.hideTitle) {
-                      <div class="mob__sub-title">{{ section.title }}</div>
+                      <div class="mob__sub-title">{{ section.title | uiText }}</div>
                     }
                     @for (link of section.links; track link.label) {
                       <a class="mob__sub-link" [routerLink]="link.link" (click)="onClose()">
-                        {{ link.label }}
+                        {{ link.label | uiText }}
                       </a>
                     }
                   </div>
@@ -58,7 +63,7 @@
             (click)="onClose()"
           >
             <span class="mob__icon" aria-hidden="true">{{ item.icon }}</span>
-            {{ item.label }}
+            {{ item.label | uiText }}
           </a>
         }
       }

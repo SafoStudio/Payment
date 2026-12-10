@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
@@ -8,7 +9,7 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-login-form',
-  imports: [RouterLink, ButtonComponent, InputComponent, FormFieldComponent],
+  imports: [UiTextPipe, RouterLink, ButtonComponent, InputComponent, FormFieldComponent],
   templateUrl: './login-form.component.html',
   styleUrl: './login-form.component.scss',
 })

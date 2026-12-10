@@ -1,8 +1,8 @@
 <form class="ui-panel ui-form" (submit)="$event.preventDefault(); save()">
-  <h2 class="ui-section-title">Profile</h2>
+  <h2 class="ui-section-title">{{ 'Profile' | uiText }}</h2>
   <div class="ui-grid">
     <label class="ui-field">
-      <span class="ui-label">Email</span>
+      <span class="ui-label">{{ 'Email' | uiText }}</span>
       <input
         class="ui-control"
         type="email"
@@ -14,7 +14,7 @@
       />
     </label>
     <label class="ui-field">
-      <span class="ui-label">Phone</span>
+      <span class="ui-label">{{ 'Phone' | uiText }}</span>
       <input
         class="ui-control"
         type="tel"
@@ -25,7 +25,7 @@
       />
     </label>
     <label class="ui-field">
-      <span class="ui-label">First name</span>
+      <span class="ui-label">{{ 'First name' | uiText }}</span>
       <input
         class="ui-control"
         type="text"
@@ -36,7 +36,7 @@
       />
     </label>
     <label class="ui-field">
-      <span class="ui-label">Last name</span>
+      <span class="ui-label">{{ 'Last name' | uiText }}</span>
       <input
         class="ui-control"
         type="text"
@@ -49,7 +49,7 @@
   </div>
   <div class="ui-actions ui-actions--end">
     <button type="submit" class="ui-button" [disabled]="busy() || !canSave()">
-      {{ busy() ? 'Saving…' : 'Save changes' }}
+      {{ (busy() ? 'Saving…' : 'Save changes') | uiText }}
     </button>
   </div>
 </form>

@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,39 +23,56 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-api-keys',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './integrations.scss',
   template: `
-    <h2>Sandbox API keys</h2>
+    <h2>{{ 'Sandbox API keys' | uiText }}</h2>
     <p>
-      Create payments and request refunds from your integration. Keys belong to this organization.
-    </p>
-    <p>Use Authorization: Bearer with GET /api/v1/payments/:id or /api/v1/payments/:id/refunds.</p>
-    <p>
-      POST /api/v1/payments creates a payment. POST /api/v1/payments/:id/refunds requests a refund.
-      Both require an Idempotency-Key header.
+      {{
+        'Create payments and request refunds from your integration. Keys belong to this organization.'
+          | uiText
+      }}
     </p>
     <p>
-      Limit: 120 requests per minute per key. Refund requests require independent finance approval.
+      {{
+        'Use Authorization: Bearer with GET /api/v1/payments/:id or /api/v1/payments/:id/refunds.'
+          | uiText
+      }}
+    </p>
+    <p>
+      {{
+        'POST /api/v1/payments creates a payment. POST /api/v1/payments/:id/refunds requests a refund. Both require an Idempotency-Key header.'
+          | uiText
+      }}
+    </p>
+    <p>
+      {{
+        'Limit: 120 requests per minute per key. Refund requests require independent finance approval.'
+          | uiText
+      }}
     </p>
     @if (error()) {
-      <p role="alert">{{ error() }}</p>
+      <p role="alert">{{ error() | uiText }}</p>
     }
     @if (secret()) {
-      <section aria-label="New API key">
-        <h3>Save this secret now</h3>
-        <p>It is shown once. Keep it on your server and out of browser code and logs.</p>
+      <section [attr.aria-label]="'New API key' | uiText">
+        <h3>{{ 'Save this secret now' | uiText }}</h3>
+        <p>
+          {{
+            'It is shown once. Keep it on your server and out of browser code and logs.' | uiText
+          }}
+        </p>
         <code data-testid="api-key-secret">{{ secret() }}</code>
         <button type="button" class="ui-button ui-button--secondary" (click)="secret.set('')">
-          Dismiss secret
+          {{ 'Dismiss secret' | uiText }}
         </button>
       </section>
     }
     @if (context.can('org:api_key:write')) {
       <form (ngSubmit)="issue()">
         <label
-          >Label
+          >{{ 'Label' | uiText }}
           <input
             class="ui-control"
             name="label"
@@ -64,7 +82,7 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy()"
         /></label>
         <label
-          >Expiry (UTC)
+          >{{ 'Expiry (UTC)' | uiText }}
           <input
             type="datetime-local"
             class="ui-control"
@@ -75,11 +93,11 @@ import { toErrorMessage } from '@shared/utils/error';
         /></label>
         <label
           ><input type="checkbox" name="refunds" [(ngModel)]="refunds" [disabled]="busy()" />
-          Include refund status</label
+          {{ 'Include refund status' | uiText }}</label
         >
         <label
           ><input type="checkbox" name="payments" [(ngModel)]="payments" [disabled]="busy()" />
-          Create payments</label
+          {{ 'Create payments' | uiText }}</label
         >
         <label
           ><input
@@ -88,18 +106,22 @@ import { toErrorMessage } from '@shared/utils/error';
             [(ngModel)]="requestRefunds"
             [disabled]="busy()"
           />
-          Request refunds and cancel unreserved API requests (includes refund status)</label
+          {{
+            'Request refunds and cancel unreserved API requests (includes refund status)' | uiText
+          }}</label
         >
         <p>
-          Payment status is always included. Rotation uses the expiry above and immediately revokes
-          the previous key.
+          {{
+            'Payment status is always included. Rotation uses the expiry above and immediately revokes the previous key.'
+              | uiText
+          }}
         </p>
         <button
           class="ui-button"
           type="submit"
           [disabled]="busy() || !label.trim() || !expires || !!secret()"
         >
-          Issue key
+          {{ 'Issue key' | uiText }}
         </button>
       </form>
     }
@@ -109,16 +131,19 @@ import { toErrorMessage } from '@shared/utils/error';
       [disabled]="busy()"
       (click)="refresh()"
     >
-      Refresh
+      {{ 'Refresh' | uiText }}
     </button>
     @for (key of keys(); track key.id) {
       <section>
         <h3>{{ key.label }}</h3>
         <p>
           <code>{{ key.prefix }}</code> ·
-          {{ key.revokedAt ? 'Revoked' : 'Expires ' + key.expiresAt }}
+          {{ key.revokedAt ? ('Revoked' | uiText) : ('Expires' | uiText) + ' ' + key.expiresAt }}
         </p>
-        <p>Scopes: {{ key.scopes.join(', ') }} · Last used: {{ key.lastUsedAt ?? 'Never' }}</p>
+        <p>
+          {{ 'Scopes:' | uiText }} {{ key.scopes.join(', ') }} {{ '· Last used:' | uiText }}
+          {{ key.lastUsedAt ?? 'Never' | uiText }}
+        </p>
         @if (!key.revokedAt && context.can('org:api_key:write')) {
           <button
             type="button"
@@ -126,7 +151,7 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy() || !expires || !!secret()"
             (click)="rotate(key.id)"
           >
-            Rotate
+            {{ 'Rotate' | uiText }}
           </button>
           <button
             type="button"
@@ -134,12 +159,12 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy()"
             (click)="revoke(key.id)"
           >
-            Revoke
+            {{ 'Revoke' | uiText }}
           </button>
         }
       </section>
     } @empty {
-      <p role="status">{{ busy() ? 'Loading…' : 'No API keys.' }}</p>
+      <p role="status">{{ (busy() ? 'Loading…' : 'No API keys.') | uiText }}</p>
     }
     @if (nextCursor()) {
       <button
@@ -148,7 +173,7 @@ import { toErrorMessage } from '@shared/utils/error';
         [disabled]="busy()"
         (click)="more()"
       >
-        Load older keys
+        {{ 'Load older keys' | uiText }}
       </button>
     }
   `,
@@ -261,7 +286,7 @@ export class ApiKeysPage {
         !(error instanceof StaleRequestError) &&
         !this.context.handleFailure(scope, error)
       )
-        this.error.set(toErrorMessage(error, 'Не удалось выполнить операцию с API-ключом'));
+        this.error.set(toErrorMessage(error, 'API key operation failed'));
     } finally {
       if (this.current(scope)) this.busy.set(false);
     }

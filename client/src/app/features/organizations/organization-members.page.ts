@@ -1,3 +1,5 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
+import { UiLanguageService } from '@core/localization/ui-language.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,11 +28,12 @@ import type { OrganizationScope } from '@core/graphql/request-lifetime';
 type Member = OrganizationMembersQuery['organizationMembers'][number];
 @Component({
   selector: 'app-organization-members',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   templateUrl: './organization-members.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrganizationMembersPage {
+  private readonly locale = inject(UiLanguageService);
   private readonly context = inject(OrganizationContext);
   private readonly api = inject(OrganizationApi);
   private readonly destroy = inject(DestroyRef);
@@ -123,8 +126,10 @@ export class OrganizationMembersPage {
     );
   }
   protected async transfer(member: Member): Promise<void> {
-    if (!confirm('Transfer ownership to ' + member.email + '? Your role will become ADMIN.'))
-      return;
+    const confirmation = this.locale
+      .translate('Transfer ownership to {email}? Your role will become ADMIN.')
+      .replace('{email}', () => member.email);
+    if (!confirm(confirmation)) return;
     await this.run((scope) =>
       this.api.mutate(
         TransferOrganizationOwnershipDocument,

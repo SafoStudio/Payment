@@ -2,13 +2,14 @@
   <header class="ui-section-header">
     <h2 class="ui-section-title">
       {{
-        kind === 'fees'
+        (kind === 'fees'
           ? 'Fee agreements'
           : kind === 'audit'
             ? 'Audit'
             : kind === 'notifications'
               ? 'Notifications'
               : 'Account metadata'
+        ) | uiText
       }}
       · SANDBOX
     </h2>
@@ -18,30 +19,30 @@
       [disabled]="busy()"
       (click)="load(false)"
     >
-      Refresh
+      {{ 'Refresh' | uiText }}
     </button>
   </header>
   @if (error()) {
-    <p class="ui-alert" role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
   }
   @if (busy()) {
-    <p role="status">Loading…</p>
+    <p role="status">{{ 'Loading…' | uiText }}</p>
   }
   @switch (kind) {
     @case ('accounts') {
-      <h3>Ledger balances</h3>
+      <h3>{{ 'Ledger balances' | uiText }}</h3>
       @for (balance of balances(); track balance.id) {
         <article class="ui-panel">
           <h4>{{ balance.kind }} · {{ balance.currency }}</h4>
           <p>{{ formatAmount(balance.amount, balance.currency) }}</p>
-          <p>{{ balance.postingCount }} postings · Updated {{ balance.asOf }}</p>
+          <p>{{ balance.postingCount }} {{ 'postings · Updated' | uiText }} {{ balance.asOf }}</p>
         </article>
       } @empty {
         @if (!busy()) {
-          <p>No ledger accounts provisioned yet.</p>
+          <p>{{ 'No ledger accounts provisioned yet.' | uiText }}</p>
         }
       }
-      <h3>Account metadata</h3>
+      <h3>{{ 'Account metadata' | uiText }}</h3>
       @for (account of accounts(); track account.id) {
         <article class="ui-panel">
           <h3>{{ account.kind }}</h3>
@@ -49,12 +50,13 @@
         </article>
       } @empty {
         @if (!busy()) {
-          <p>No organization accounts provisioned yet.</p>
+          <p>{{ 'No organization accounts provisioned yet.' | uiText }}</p>
         }
       }
-      <h3>Statement</h3>
+      <h3>{{ 'Statement' | uiText }}</h3>
       <label class="ui-field"
-        >Currency<input
+        >{{ 'Currency' | uiText
+        }}<input
           class="ui-control"
           maxlength="3"
           [(ngModel)]="currency"
@@ -68,13 +70,14 @@
         </article>
       } @empty {
         @if (!busy()) {
-          <p>No ledger postings for this currency.</p>
+          <p>{{ 'No ledger postings for this currency.' | uiText }}</p>
         }
       }
     }
     @case ('fees') {
       <label class="ui-field"
-        >Currency<input
+        >{{ 'Currency' | uiText
+        }}<input
           class="ui-control"
           maxlength="3"
           [(ngModel)]="currency"
@@ -84,14 +87,14 @@
         <article class="ui-panel">
           <h3>{{ fee.currency }}</h3>
           <p>
-            Fixed {{ formatAmount(fee.fixedAmount, fee.currency) }} · Percentage
-            {{ fee.percentage }}% · Revision
+            {{ 'Fixed' | uiText }} {{ formatAmount(fee.fixedAmount, fee.currency) }}
+            {{ '· Percentage' | uiText }} {{ fee.percentage }}{{ '% · Revision' | uiText }}
             {{ fee.version }}
           </p>
         </article>
       } @empty {
         @if (!busy()) {
-          <p>No fee agreement assigned for this currency.</p>
+          <p>{{ 'No fee agreement assigned for this currency.' | uiText }}</p>
         }
       }
     }
@@ -101,32 +104,35 @@
           <h3>{{ entry.action }}</h3>
           <p>{{ entry.result }}</p>
           <p>{{ entry.createdAt }} · {{ entry.actorKind }} {{ entry.actorId }}</p>
-          <p>Subject {{ entry.subjectId }} · Request {{ entry.correlationId }}</p>
+          <p>
+            {{ 'Subject' | uiText }} {{ entry.subjectId }} {{ '· Request' | uiText }}
+            {{ entry.correlationId }}
+          </p>
           @if (entry.reasonCode) {
-            <p>Reason {{ entry.reasonCode }}</p>
+            <p>{{ 'Reason' | uiText }} {{ entry.reasonCode }}</p>
           }
           @if (entry.source) {
-            <p>Source {{ entry.source }}</p>
+            <p>{{ 'Source' | uiText }} {{ entry.source }}</p>
           }
           @if (entry.serviceGrantId) {
-            <p>Service grant {{ entry.serviceGrantId }}</p>
+            <p>{{ 'Service grant' | uiText }} {{ entry.serviceGrantId }}</p>
           }
           @if (entry.automationRunId) {
-            <p>Automation run {{ entry.automationRunId }}</p>
+            <p>{{ 'Automation run' | uiText }} {{ entry.automationRunId }}</p>
           }
           @if (entry.initiatedBy) {
-            <p>Initiator {{ entry.initiatedBy }}</p>
+            <p>{{ 'Initiator' | uiText }} {{ entry.initiatedBy }}</p>
           }
           @if (entry.approvalId) {
-            <p>Approval {{ entry.approvalId }}</p>
+            <p>{{ 'Approval' | uiText }} {{ entry.approvalId }}</p>
           }
           @if (entry.causationId) {
-            <p>Related record {{ entry.causationId }}</p>
+            <p>{{ 'Related record' | uiText }} {{ entry.causationId }}</p>
           }
         </article>
       } @empty {
         @if (!busy()) {
-          <p>No audit entries.</p>
+          <p>{{ 'No audit entries.' | uiText }}</p>
         }
       }
     }
@@ -142,15 +148,15 @@
               [disabled]="busy()"
               (click)="markRead(notification.id)"
             >
-              Mark read
+              {{ 'Mark read' | uiText }}
             </button>
           } @else {
-            <p>Read {{ notification.readAt }}</p>
+            <p>{{ 'Read' | uiText }} {{ notification.readAt }}</p>
           }
         </article>
       } @empty {
         @if (!busy()) {
-          <p>No notifications for you in this organization.</p>
+          <p>{{ 'No notifications for you in this organization.' | uiText }}</p>
         }
       }
     }
@@ -162,7 +168,7 @@
       [disabled]="busy()"
       (click)="load(true)"
     >
-      Load more
+      {{ 'Load more' | uiText }}
     </button>
   }
 </section>

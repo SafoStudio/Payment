@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { OrganizationContext } from '@core/organization/organization-context';
@@ -5,16 +6,19 @@ import { StaleRequestError } from '@core/graphql/request-lifetime';
 
 @Component({
   selector: 'app-organization-workspace',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [UiTextPipe, RouterLink, RouterLinkActive, RouterOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ':host { display:block; min-inline-size:0; overflow-wrap:anywhere; }',
   template: `
     @if (context.view(); as view) {
-      <section class="workspace" aria-label="Organization workspace">
+      <section class="workspace" [attr.aria-label]="'Organization workspace' | uiText">
         <header class="workspace__header">
           <div>
             <h1 class="workspace__title">{{ view.organization.name }}</h1>
-            <p>{{ view.membership.role }} · SANDBOX · {{ view.organization.status }}</p>
+            <p>
+              {{ view.membership.role | uiText }} · SANDBOX ·
+              {{ view.organization.status | uiText }}
+            </p>
           </div>
           <button
             class="ui-button ui-button--secondary"
@@ -22,10 +26,10 @@ import { StaleRequestError } from '@core/graphql/request-lifetime';
             [disabled]="context.loading()"
             (click)="refresh()"
           >
-            Refresh access
+            {{ 'Refresh access' | uiText }}
           </button>
         </header>
-        <nav class="ui-actions" aria-label="Organization navigation">
+        <nav class="ui-actions" [attr.aria-label]="'Organization navigation' | uiText">
           @for (link of links; track link.path) {
             @if (context.can(link.permission)) {
               <a
@@ -33,7 +37,7 @@ import { StaleRequestError } from '@core/graphql/request-lifetime';
                 [routerLink]="[link.path]"
                 routerLinkActive="ui-button--active"
                 ariaCurrentWhenActive="page"
-                >{{ link.label }}</a
+                >{{ link.label | uiText }}</a
               >
             }
           }
@@ -41,7 +45,7 @@ import { StaleRequestError } from '@core/graphql/request-lifetime';
         <router-outlet />
       </section>
     } @else {
-      <p role="status">Resolving organization access…</p>
+      <p role="status">{{ 'Resolving organization access…' | uiText }}</p>
     }
   `,
 })
@@ -65,6 +69,7 @@ export class OrganizationWorkspaceComponent {
     { path: 'fees', label: 'Fee agreements', permission: 'org:fee:read' },
     { path: 'audit', label: 'Audit', permission: 'org:audit:read' },
     { path: 'notifications', label: 'Notifications', permission: 'org:notification:read' },
+    { path: 'help', label: 'Docs & FAQ', permission: 'org:organization:read' },
   ];
   protected async refresh(): Promise<void> {
     try {

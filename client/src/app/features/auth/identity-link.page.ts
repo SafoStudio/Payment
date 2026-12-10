@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -5,34 +6,41 @@ import { AuthService } from '@core/auth/auth.service';
 import { browserFetch } from '@core/auth/browser-fetch';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import { AcceptOrganizationInvitationDocument } from '@core/graphql/graphql';
+import { LanguageSwitcherComponent } from '@core/localization/language-switcher.component';
 
 @Component({
   selector: 'app-identity-link',
-  imports: [FormsModule, RouterLink],
+  imports: [UiTextPipe, FormsModule, RouterLink, LanguageSwitcherComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="workspace" style="max-width: 540px; margin: 3rem auto">
-      <h1>{{ title }}</h1>
+      <div class="ui-actions"><app-language-switcher /></div>
+      <h1>{{ title | uiText }}</h1>
       @if (error()) {
-        <p class="ui-alert" role="alert">{{ error() }}</p>
+        <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
       }
       @if (message()) {
-        <p class="ui-panel" role="status">{{ message() }}</p>
+        <p class="ui-panel" role="status">{{ message() | uiText }}</p>
       }
       @if (mode === 'accept-invitation' && !auth.isAuthenticated()) {
-        <p>Sign in with the email address that received the invitation.</p>
-        <a class="ui-button" routerLink="/auth" [queryParams]="{ returnUrl: returnUrl }"
-          >Sign in or register</a
-        >
+        <p>{{ 'Sign in with the email address that received the invitation.' | uiText }}</p>
+        <a class="ui-button" routerLink="/auth" [queryParams]="{ returnUrl: returnUrl }">{{
+          'Sign in or register' | uiText
+        }}</a>
       } @else if (mode === 'accept-invitation' && !auth.user()?.emailVerified) {
-        <p>Verify your email from the Organizations page, then reopen this invitation.</p>
-        <a class="ui-button" routerLink="/organizations">Verify account</a>
+        <p>
+          {{
+            'Verify your email from the Organizations page, then reopen this invitation.' | uiText
+          }}
+        </p>
+        <a class="ui-button" routerLink="/organizations">{{ 'Verify account' | uiText }}</a>
       } @else if (!done()) {
         <form class="ui-form" (ngSubmit)="submit()">
           @if (mode === 'forgot-password') {
-            <p>Enter your account email to receive a recovery link.</p>
+            <p>{{ 'Enter your account email to receive a recovery link.' | uiText }}</p>
             <label class="ui-field"
-              >Email<input
+              >{{ 'Email' | uiText
+              }}<input
                 class="ui-control"
                 type="email"
                 name="email"
@@ -44,7 +52,8 @@ import { AcceptOrganizationInvitationDocument } from '@core/graphql/graphql';
           }
           @if (mode === 'reset-password') {
             <label class="ui-field"
-              >New password<input
+              >{{ 'New password' | uiText
+              }}<input
                 class="ui-control"
                 type="password"
                 name="password"
@@ -55,7 +64,8 @@ import { AcceptOrganizationInvitationDocument } from '@core/graphql/graphql';
                 autocomplete="new-password"
             /></label>
             <label class="ui-field"
-              >Confirm password<input
+              >{{ 'Confirm password' | uiText
+              }}<input
                 class="ui-control"
                 type="password"
                 name="confirmation"
@@ -65,18 +75,19 @@ import { AcceptOrganizationInvitationDocument } from '@core/graphql/graphql';
             /></label>
           }
           @if (mode === 'verify-email') {
-            <p>Confirm that this email address belongs to you.</p>
+            <p>{{ 'Confirm that this email address belongs to you.' | uiText }}</p>
           }
           @if (mode === 'accept-invitation') {
-            <p>Accept the invitation for {{ auth.user()?.email }}.</p>
+            <p>{{ 'Accept the invitation for' | uiText }} {{ auth.user()?.email }}.</p>
           }
           <button class="ui-button" [disabled]="busy()">
-            {{ mode === 'forgot-password' ? 'Send recovery link' : 'Confirm' }}
+            {{ (mode === 'forgot-password' ? 'Send recovery link' : 'Confirm') | uiText }}
           </button>
         </form>
       }
       <div class="ui-actions">
-        <a routerLink="/auth">Sign in</a><a routerLink="/organizations">Organizations</a>
+        <a routerLink="/auth">{{ 'Sign in' | uiText }}</a
+        ><a routerLink="/organizations">{{ 'Organizations' | uiText }}</a>
       </div>
     </section>
   `,

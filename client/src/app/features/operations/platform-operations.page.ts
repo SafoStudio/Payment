@@ -1,3 +1,5 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
+import { UiLanguageService } from '@core/localization/ui-language.service';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '@core/auth/auth.service';
@@ -12,41 +14,49 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-platform-operations',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="workspace">
-      <h1 class="workspace__title">Payment operations · SANDBOX</h1>
+      <h1 class="workspace__title">{{ 'Payment operations · SANDBOX' | uiText }}</h1>
       @if (error()) {
-        <p class="ui-alert" role="alert">{{ error() }}</p>
+        <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
       }
       @if (canRead()) {
-        <h2>Payment timeline</h2>
+        <h2>{{ 'Payment timeline' | uiText }}</h2>
         <form class="ui-form" (ngSubmit)="lookup()">
           <label class="ui-field">
-            Payment ID
+            {{ 'Payment ID' | uiText }}
             <input class="ui-control" name="payment" [(ngModel)]="paymentId" />
           </label>
           @if (auth.hasPermission('platform:case:read')) {
             <label class="ui-field">
-              Support grant ID
+              {{ 'Support grant ID' | uiText }}
               <input class="ui-control" name="grant" [(ngModel)]="supportGrantId" />
             </label>
           }
-          <button class="ui-button" [disabled]="busy() || !paymentId.trim()">Find payment</button>
+          <button class="ui-button" [disabled]="busy() || !paymentId.trim()">
+            {{ 'Find payment' | uiText }}
+          </button>
         </form>
         @if (timeline(); as payment) {
-          <p>{{ payment.paymentId }} · {{ payment.state }} · {{ payment.accountingStatus }}</p>
+          <p>
+            {{ payment.paymentId }} · {{ payment.state | uiText }} ·
+            {{ payment.accountingStatus | uiText }}
+          </p>
           @if (payment.reviewRequired) {
-            <p role="status">Review required</p>
+            <p role="status">{{ 'Review required' | uiText }}</p>
           }
           @for (attempt of payment.attempts; track attempt.number) {
-            <h3>Attempt {{ attempt.number }} · {{ attempt.adapter }} · {{ attempt.state }}</h3>
+            <h3>
+              {{ 'Attempt' | uiText }} {{ attempt.number }} · {{ attempt.adapter }} ·
+              {{ attempt.state | uiText }}
+            </h3>
             <ul>
               @for (observation of attempt.observations; track $index) {
                 <li>
                   {{ observation.at }} · {{ observation.outcome }} ·
-                  {{ observation.accepted ? 'Accepted' : 'Quarantined' }}
+                  {{ (observation.accepted ? 'Accepted' : 'Quarantined') | uiText }}
                 </li>
               }
             </ul>
@@ -54,10 +64,10 @@ import { toErrorMessage } from '@shared/utils/error';
         }
       }
       @if (auth.hasPermission('platform:provider_account:manage')) {
-        <h2>Organization sales</h2>
+        <h2>{{ 'Organization sales' | uiText }}</h2>
         <form class="ui-form" (ngSubmit)="loadHold()">
           <label class="ui-field">
-            Organization ID
+            {{ 'Organization ID' | uiText }}
             <input
               class="ui-control"
               name="organization"
@@ -66,12 +76,12 @@ import { toErrorMessage } from '@shared/utils/error';
             />
           </label>
           <button class="ui-button" [disabled]="busy() || !organizationId.trim()">
-            Check sales status
+            {{ 'Check sales status' | uiText }}
           </button>
         </form>
         @if (hold() !== null) {
           <p role="status">
-            {{ hold() ? 'New sales paused' : 'Organization sales hold inactive' }}
+            {{ (hold() ? 'New sales paused' : 'Organization sales hold inactive') | uiText }}
           </p>
           <button
             type="button"
@@ -79,7 +89,7 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy()"
             (click)="changeHold()"
           >
-            {{ hold() ? 'Release organization hold' : 'Pause new sales' }}
+            {{ (hold() ? 'Release organization hold' : 'Pause new sales') | uiText }}
           </button>
         }
       }
@@ -87,6 +97,7 @@ import { toErrorMessage } from '@shared/utils/error';
   `,
 })
 export class PlatformOperationsPage {
+  private readonly locale = inject(UiLanguageService);
   protected readonly auth = inject(AuthService);
   private readonly api = inject(OrganizationApi);
   protected readonly busy = signal(false);
@@ -134,7 +145,9 @@ export class PlatformOperationsPage {
     if (
       previous === null ||
       !window.confirm(
-        previous ? 'Release this sales hold?' : 'Pause new sales for this organization?',
+        this.locale.translate(
+          previous ? 'Release this sales hold?' : 'Pause new sales for this organization?',
+        ),
       )
     )
       return;

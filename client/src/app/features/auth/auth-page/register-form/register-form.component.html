@@ -1,5 +1,5 @@
 <form class="ui-form" (submit)="onSubmit($event)">
-  <app-form-field label="First Name" forId="register-firstname">
+  <app-form-field [label]="'First Name' | uiText" forId="register-firstname">
     <app-input
       id="register-firstname"
       type="text"
@@ -9,7 +9,7 @@
     ></app-input>
   </app-form-field>
 
-  <app-form-field label="Last Name" forId="register-lastname">
+  <app-form-field [label]="'Last Name' | uiText" forId="register-lastname">
     <app-input
       id="register-lastname"
       type="text"
@@ -19,7 +19,7 @@
     ></app-input>
   </app-form-field>
 
-  <app-form-field label="Email" forId="register-email">
+  <app-form-field [label]="'Email' | uiText" forId="register-email">
     <app-input
       id="register-email"
       type="email"
@@ -30,7 +30,11 @@
     ></app-input>
   </app-form-field>
 
-  <app-form-field label="Password" forId="register-password" hint="At least 8 characters">
+  <app-form-field
+    [label]="'Password' | uiText"
+    forId="register-password"
+    hint="At least 8 characters"
+  >
     <app-input
       id="register-password"
       type="password"
@@ -41,10 +45,10 @@
   </app-form-field>
 
   @if (error()) {
-    <p class="ui-alert" role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
   }
 
   <app-button type="submit" variant="primary" [fullWidth]="true" [loading]="loading()">
-    Create Account
+    {{ 'Create Account' | uiText }}
   </app-button>
 </form>

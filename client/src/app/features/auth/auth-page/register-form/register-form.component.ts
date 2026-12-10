@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
@@ -15,7 +16,7 @@ interface RegisterResponse {
 
 @Component({
   selector: 'app-register-form',
-  imports: [ButtonComponent, InputComponent, FormFieldComponent],
+  imports: [UiTextPipe, ButtonComponent, InputComponent, FormFieldComponent],
   templateUrl: './register-form.component.html',
 })
 export class RegisterFormComponent {

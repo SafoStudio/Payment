@@ -1,5 +1,5 @@
 <form class="ui-form" (submit)="onSubmit($event)">
-  <app-form-field label="Email" forId="login-email">
+  <app-form-field [label]="'Email' | uiText" forId="login-email">
     <app-input
       id="login-email"
       type="email"
@@ -16,14 +16,14 @@
     [loading]="passkeyLoading()"
     (clicked)="onPasskeyLogin()"
   >
-    Sign in with Passkey
+    {{ 'Sign in with Passkey' | uiText }}
   </app-button>
 
   <div class="login-form__divider">
-    <span>or sign in with password</span>
+    <span>{{ 'or sign in with password' | uiText }}</span>
   </div>
 
-  <app-form-field label="Password" forId="login-password">
+  <app-form-field [label]="'Password' | uiText" forId="login-password">
     <app-input
       id="login-password"
       type="password"
@@ -34,12 +34,12 @@
   </app-form-field>
 
   @if (error()) {
-    <p class="ui-alert" role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
   }
 
   <app-button type="submit" variant="secondary" [fullWidth]="true" [loading]="loading()">
-    Sign In with Password
+    {{ 'Sign In with Password' | uiText }}
   </app-button>
 </form>
 
-<a routerLink="/forgot-password">Forgot your password?</a>
+<a routerLink="/forgot-password">{{ 'Forgot your password?' | uiText }}</a>

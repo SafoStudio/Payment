@@ -1,87 +1,114 @@
-<h1>{{ platform ? 'Treasury & reconciliation' : 'Payouts & recovery' }}</h1>
+<h1>{{ (platform ? 'Treasury & reconciliation' : 'Payouts & recovery') | uiText }}</h1>
 @if (platform && auth.hasPermission('platform:ledger:approve')) {
   <form (ngSubmit)="act('import')">
-    <label>PSP account ID <input name="report-account" [(ngModel)]="account" required /></label>
-    <label>From (UTC ISO, inclusive) <input name="from" [(ngModel)]="periodFrom" required /></label>
     <label
-      >Until (UTC ISO, exclusive) <input name="until" [(ngModel)]="periodUntil" required
+      >{{ 'PSP account ID' | uiText }} <input name="report-account" [(ngModel)]="account" required
     /></label>
-    <label>Report request ID <input name="report-key" [(ngModel)]="key" required /></label>
-    <button type="submit" [disabled]="busy()">Request authenticated PSP report</button>
+    <label
+      >{{ 'From (UTC ISO, inclusive)' | uiText }}
+      <input name="from" [(ngModel)]="periodFrom" required
+    /></label>
+    <label
+      >{{ 'Until (UTC ISO, exclusive)' | uiText }}
+      <input name="until" [(ngModel)]="periodUntil" required
+    /></label>
+    <label
+      >{{ 'Report request ID' | uiText }} <input name="report-key" [(ngModel)]="key" required
+    /></label>
+    <button type="submit" [disabled]="busy()">
+      {{ 'Request authenticated PSP report' | uiText }}
+    </button>
   </form>
 }
 <p>
-  Sandbox. Payouts require a verified destination, independent finance approval and available funds.
-  An uncertain payout keeps its reservation.
+  {{
+    'Sandbox. Payouts require a verified destination, independent finance approval and available funds. An uncertain payout keeps its reservation.'
+      | uiText
+  }}
 </p>
 @if (error()) {
-  <p role="alert">{{ error() }}</p>
+  <p role="alert">{{ error() | uiText }}</p>
 }
 @if (message()) {
-  <p role="status">{{ message() }}</p>
+  <p role="status">{{ message() | uiText }}</p>
 }
 <label
-  >Records
+  >{{ 'Records' | uiText }}
   <select [(ngModel)]="resource" (ngModelChange)="load(false)" [disabled]="busy()">
     @for (item of resources; track item) {
       <option [value]="item">{{ item }}</option>
     }
   </select></label
 >
-<button type="button" (click)="load(false)" [disabled]="busy()">Refresh</button>
+<button type="button" (click)="load(false)" [disabled]="busy()">{{ 'Refresh' | uiText }}</button>
 <div class="records">
   <table>
     <thead>
       <tr>
-        <th>Reference / ID</th>
-        <th>State</th>
-        <th>Amount</th>
-        <th>Details</th>
-        <th>Review</th>
+        <th>{{ 'Reference / ID' | uiText }}</th>
+        <th>{{ 'State' | uiText }}</th>
+        <th>{{ 'Amount' | uiText }}</th>
+        <th>{{ 'Details' | uiText }}</th>
+        <th>{{ 'Review' | uiText }}</th>
       </tr>
     </thead>
     <tbody>
       @for (row of rows(); track row.id) {
         <tr>
           <td>{{ row.reference }}<br />{{ row.id }}<br />{{ row.organizationId }}</td>
-          <td>{{ row.state }}</td>
+          <td>{{ row.state | uiText }}</td>
           <td>{{ row.amount }} {{ row.currency }}</td>
           <td>{{ row.detail }}</td>
-          <td><button type="button" (click)="choose(row)" [disabled]="busy()">Select</button></td>
+          <td>
+            <button type="button" (click)="choose(row)" [disabled]="busy()">
+              {{ 'Select' | uiText }}
+            </button>
+          </td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="5">No records.</td>
+          <td colspan="5">{{ 'No records.' | uiText }}</td>
         </tr>
       }
     </tbody>
   </table>
 </div>
 @if (hasMore()) {
-  <button type="button" (click)="load(true)" [disabled]="busy()">Load more</button>
+  <button type="button" (click)="load(true)" [disabled]="busy()">{{ 'Load more' | uiText }}</button>
 }
 @if (!platform && context.can('org:payout:request')) {
   <form (ngSubmit)="act('request')">
-    <label>Connection ID <input name="binding" [(ngModel)]="binding" required /></label>
     <label
-      >Verified destination ID <input name="destination" [(ngModel)]="destination" required
+      >{{ 'Connection ID' | uiText }} <input name="binding" [(ngModel)]="binding" required
     /></label>
-    <label>Amount <input name="amount" [(ngModel)]="amount" inputmode="decimal" required /></label>
     <label
-      >Currency
+      >{{ 'Verified destination ID' | uiText }}
+      <input name="destination" [(ngModel)]="destination" required
+    /></label>
+    <label
+      >{{ 'Amount' | uiText }}
+      <input name="amount" [(ngModel)]="amount" inputmode="decimal" required
+    /></label>
+    <label
+      >{{ 'Currency' | uiText }}
       <select name="currency" [(ngModel)]="currency">
         <option>USD</option>
         <option>EUR</option>
       </select></label
     >
-    <label>Request reference <input name="key" [(ngModel)]="key" required maxlength="100" /></label>
-    <label>Reason <input name="reason" [(ngModel)]="reason" required maxlength="500" /></label>
-    <button type="submit" [disabled]="busy()">Request payout</button>
+    <label
+      >{{ 'Request reference' | uiText }}
+      <input name="key" [(ngModel)]="key" required maxlength="100"
+    /></label>
+    <label
+      >{{ 'Reason' | uiText }} <input name="reason" [(ngModel)]="reason" required maxlength="500"
+    /></label>
+    <button type="submit" [disabled]="busy()">{{ 'Request payout' | uiText }}</button>
   </form>
   @if (context.can('org:payout_destination:request_change')) {
     <form (ngSubmit)="act('destination')">
       <label
-        >New mock bank beneficiary
+        >{{ 'New mock bank beneficiary' | uiText }}
         <input
           name="beneficiary"
           [(ngModel)]="beneficiary"
@@ -89,14 +116,19 @@
           required
           maxlength="200"
       /></label>
-      <button type="submit" [disabled]="busy() || !binding">Request destination version</button>
+      <button type="submit" [disabled]="busy() || !binding">
+        {{ 'Request destination version' | uiText }}
+      </button>
     </form>
   }
   <form (ngSubmit)="act('recovery')">
     <label
-      >Post-payout refund ID (empty for debt repayment) <input name="refund" [(ngModel)]="refund"
+      >{{ 'Post-payout refund ID (empty for debt repayment)' | uiText }}
+      <input name="refund" [(ngModel)]="refund"
     /></label>
-    <button type="submit" [disabled]="busy() || !reason">Request refund advance / repayment</button>
+    <button type="submit" [disabled]="busy() || !reason">
+      {{ 'Request refund advance / repayment' | uiText }}
+    </button>
   </form>
 }
 @if (
@@ -105,16 +137,25 @@
     auth.hasPermission('platform:verification:review'))
 ) {
   <form (ngSubmit)="act('hold')">
-    <label>Organization ID <input name="org" [(ngModel)]="organization" required /></label>
-    <label>Connection ID <input name="binding" [(ngModel)]="binding" required /></label
-    ><label>Hold amount <input name="amount" [(ngModel)]="amount" required /></label>
-    <label>Currency <input name="currency" [(ngModel)]="currency" required maxlength="3" /></label
-    ><label>Reason <input name="reason" [(ngModel)]="reason" required maxlength="500" /></label
-    ><button type="submit" [disabled]="busy()">Place hold</button>
+    <label
+      >{{ 'Organization ID' | uiText }} <input name="org" [(ngModel)]="organization" required
+    /></label>
+    <label
+      >{{ 'Connection ID' | uiText }} <input name="binding" [(ngModel)]="binding" required /></label
+    ><label
+      >{{ 'Hold amount' | uiText }} <input name="amount" [(ngModel)]="amount" required
+    /></label>
+    <label
+      >{{ 'Currency' | uiText }}
+      <input name="currency" [(ngModel)]="currency" required maxlength="3" /></label
+    ><label
+      >{{ 'Reason' | uiText }}
+      <input name="reason" [(ngModel)]="reason" required maxlength="500" /></label
+    ><button type="submit" [disabled]="busy()">{{ 'Place hold' | uiText }}</button>
   </form>
 }
 @if (selected(); as row) {
-  <h2>Selected {{ row.kind }}</h2>
+  <h2>{{ 'Selected' | uiText }} {{ row.kind | uiText }}</h2>
   <p>{{ row.id }} · {{ row.reference }} · {{ row.amount }} {{ row.currency }}</p>
   @if (
     !platform &&
@@ -122,72 +163,82 @@
     (row.state === 'REQUESTED' || row.state === 'RESERVED') &&
     context.can('org:payout:cancel')
   ) {
-    <button type="button" (click)="act('cancel')" [disabled]="busy()">Cancel request</button>
+    <button type="button" (click)="act('cancel')" [disabled]="busy()">
+      {{ 'Cancel request' | uiText }}
+    </button>
   }
   @if (platform && auth.hasPermission('platform:ledger:approve')) {
     @if (row.kind === 'DESTINATION') {
       <label
-        >Independent verification reference <input [(ngModel)]="verification" maxlength="200"
+        >{{ 'Independent verification reference' | uiText }}
+        <input [(ngModel)]="verification" maxlength="200"
       /></label>
       @if (row.state === 'REQUESTED') {
         <button type="button" (click)="act('verify')" [disabled]="busy() || !verification">
-          Verify destination
+          {{ 'Verify destination' | uiText }}
         </button>
       }
       @if (row.state === 'VERIFIED') {
         <button type="button" (click)="act('revoke')" [disabled]="busy() || !verification">
-          Revoke destination
+          {{ 'Revoke destination' | uiText }}
         </button>
       }
     }
     @if (row.kind === 'PAYOUT' && row.state === 'REQUESTED') {
       <label
-        >Approval hash from reviewed payout details
+        >{{ 'Approval hash from reviewed payout details' | uiText }}
         <input [(ngModel)]="hash" maxlength="64" /></label
       ><button type="button" (click)="act('approve')" [disabled]="busy() || hash.length !== 64">
-        Approve exact payout
+        {{ 'Approve exact payout' | uiText }}
       </button>
     }
     @if (row.kind === 'REPORT') {
-      <button type="button" (click)="act('batches')" [disabled]="busy()">View totals</button
+      <button type="button" (click)="act('batches')" [disabled]="busy()">
+        {{ 'View totals' | uiText }}</button
       ><button type="button" (click)="act('report')" [disabled]="busy() || row.state !== 'REVIEW'">
-        Approve settlement
+        {{ 'Approve settlement' | uiText }}
       </button>
     }
     @if (row.kind === 'OPERATIONAL' || row.kind === 'SETTLEMENT') {
-      <label>Review reason <input [(ngModel)]="reason" maxlength="500" /></label
-      ><label><input type="checkbox" [(ngModel)]="repair" />Request permitted repair</label
+      <label>{{ 'Review reason' | uiText }} <input [(ngModel)]="reason" maxlength="500" /></label
+      ><label
+        ><input type="checkbox" [(ngModel)]="repair" />{{
+          'Request permitted repair' | uiText
+        }}</label
       ><button type="button" (click)="act('review')" [disabled]="busy() || !reason">
-        Save review
+        {{ 'Save review' | uiText }}
       </button>
     }
     @if (row.kind === 'HOLD' && row.state === 'ACTIVE') {
-      <label>Release reason <input [(ngModel)]="reason" maxlength="500" /></label
+      <label>{{ 'Release reason' | uiText }} <input [(ngModel)]="reason" maxlength="500" /></label
       ><button type="button" (click)="act('release')" [disabled]="busy() || !reason">
-        Release hold independently
+        {{ 'Release hold independently' | uiText }}
       </button>
     }
     @if ((row.kind === 'REFUND_ADVANCE' || row.kind === 'REPAYMENT') && row.state === 'REQUESTED') {
       <button type="button" (click)="act('approve-recovery')" [disabled]="busy()">
-        Approve recovery exposure
+        {{ 'Approve recovery exposure' | uiText }}
       </button>
     }
   }
 }
 @for (batch of batches(); track batch.currency) {
   <p>
-    {{ batch.currency }}: {{ batch.saleCount }} sales, gross {{ batch.gross }}, PSP fees
-    {{ batch.fees }}, net {{ batch.net }}, refunds {{ batch.refunds }}, payouts {{ batch.payouts }},
-    balance transfers {{ batch.transfers }}.
+    {{ batch.currency }}: {{ batch.saleCount }} {{ 'sales, gross' | uiText }} {{ batch.gross
+    }}{{ ', PSP fees' | uiText }} {{ batch.fees }}{{ ', net' | uiText }} {{ batch.net
+    }}{{ ', refunds' | uiText }} {{ batch.refunds }}{{ ', payouts' | uiText }} {{ batch.payouts
+    }}{{ ', balance transfers' | uiText }} {{ batch.transfers }}.
   </p>
 }
 @for (position of positions(); track position.currency) {
   <p>
-    {{ position.currency }} · Report closing cash:
-    {{ position.reportCash ?? 'Period report; opening balance required' }}. Current PSP available
-    {{ position.sourceAvailable }}, pending {{ position.sourcePending }}, reserved source
-    {{ position.sourceHeld }}. Book assets {{ position.bookAssets }}, merchant liabilities
-    {{ position.merchantLiabilities }}, receivables {{ position.merchantReceivables }}, fee income
-    {{ position.feeIncome }}. Accounting balance gap: {{ position.balanceGap }}.
+    {{ position.currency }} {{ '· Report closing cash:' | uiText }}
+    {{ position.reportCash ?? 'Period report; opening balance required' | uiText
+    }}{{ '. Current PSP available' | uiText }} {{ position.sourceAvailable
+    }}{{ ', pending' | uiText }} {{ position.sourcePending }}{{ ', reserved source' | uiText }}
+    {{ position.sourceHeld }}{{ '. Book assets' | uiText }} {{ position.bookAssets
+    }}{{ ', merchant liabilities' | uiText }} {{ position.merchantLiabilities
+    }}{{ ', receivables' | uiText }} {{ position.merchantReceivables }}{{ ', fee income' | uiText }}
+    {{ position.feeIncome }}{{ '. Accounting balance gap:' | uiText }} {{ position.balanceGap }}.
   </p>
 }

@@ -1,3 +1,5 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
+import { UiLanguageService } from '@core/localization/ui-language.service';
 import { ChangeDetectionStrategy, Component, inject, signal, type OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
@@ -6,15 +8,16 @@ import {
   type PasskeyCredential,
 } from '@core/auth/passkey-credentials.service';
 import { toAppError } from '@core/graphql/error-handler';
-import { formatDate } from '@shared/utils/date';
+import { UiDatePipe } from '@core/localization/ui-date.pipe';
 
 @Component({
   selector: 'app-passkeys-panel',
-  imports: [RouterLink],
+  imports: [UiDatePipe, UiTextPipe, RouterLink],
   templateUrl: './passkeys-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PasskeysPanelComponent implements OnInit {
+  private readonly locale = inject(UiLanguageService);
   private readonly auth = inject(AuthService);
   private readonly api = inject(PasskeyCredentialsService);
   private readonly router = inject(Router);
@@ -25,7 +28,6 @@ export class PasskeysPanelComponent implements OnInit {
   protected readonly passkeyBusyId = signal<string | null>(null);
   protected readonly passkeyAddBusy = signal(false);
   protected readonly reauthenticationRequired = signal(false);
-  protected readonly formatDate = formatDate;
 
   ngOnInit(): void {
     void this.loadPasskeys();
@@ -60,7 +62,13 @@ export class PasskeysPanelComponent implements OnInit {
 
   protected async revokePasskey(credentialId: string): Promise<void> {
     if (this.passkeyBusyId() || this.passkeyAddBusy()) return;
-    if (!confirm('Revoke this passkey? It will stop working for signing in on this device.'))
+    if (
+      !confirm(
+        this.locale.translate(
+          'Revoke this passkey? It will stop working for signing in on this device.',
+        ),
+      )
+    )
       return;
 
     this.passkeyBusyId.set(credentialId);

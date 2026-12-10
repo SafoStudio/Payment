@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,7 +16,7 @@ import { MobMenuComponent } from './mob-menu/mob-menu.component';
 @Component({
   selector: 'app-nav-menu',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, MobMenuComponent],
+  imports: [UiTextPipe, RouterLink, RouterLinkActive, MobMenuComponent],
   templateUrl: './nav-menu.component.html',
   styleUrl: './nav-menu.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

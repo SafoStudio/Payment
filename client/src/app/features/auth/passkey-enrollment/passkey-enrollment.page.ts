@@ -1,18 +1,26 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { toAppError } from '@core/graphql/error-handler';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { LanguageSwitcherComponent } from '@core/localization/language-switcher.component';
 
 @Component({
   selector: 'app-passkey-enrollment-page',
-  imports: [ButtonComponent, RouterLink],
+  imports: [UiTextPipe, ButtonComponent, RouterLink, LanguageSwitcherComponent],
   template: `
     <div class="enrollment">
-      <h1>Create a Passkey</h1>
-      <p>Your account is ready. Create a passkey to sign in without a password next time.</p>
+      <div class="ui-actions"><app-language-switcher /></div>
+      <h1>{{ 'Create a Passkey' | uiText }}</h1>
+      <p>
+        {{
+          'Your account is ready. Create a passkey to sign in without a password next time.'
+            | uiText
+        }}
+      </p>
       @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
+        <p class="error" role="alert">{{ error() | uiText }}</p>
       }
       @if (reauthenticationRequired()) {
         <a
@@ -20,14 +28,14 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
           routerLink="/auth"
           [queryParams]="{ returnUrl: '/passkey-enrollment' }"
         >
-          Sign in again
+          {{ 'Sign in again' | uiText }}
         </a>
       }
       <app-button variant="primary" [fullWidth]="true" [loading]="loading()" (clicked)="enroll()">
-        Create Passkey
+        {{ 'Create Passkey' | uiText }}
       </app-button>
       <app-button variant="secondary" [fullWidth]="true" (clicked)="skip()">
-        Skip for now
+        {{ 'Skip for now' | uiText }}
       </app-button>
     </div>
   `,

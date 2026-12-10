@@ -106,14 +106,14 @@ describe('Connection form scope lifecycle', () => {
       currency: 'USD',
       amount: '10.00',
       priority: 10,
-      decision: '',
+      decision: null,
       canWrite: false,
       busy: false,
     });
     await vi.waitFor(() => expect(connections.state().busy).toBe(false));
     complete({ previewRouting: { bindingId: 'binding-A' } });
     await pending;
-    expect(connections.state().decision).toBe('');
+    expect(connections.state().decision).toBeNull();
     expect(connections.state().canWrite).toBe(false);
   });
 

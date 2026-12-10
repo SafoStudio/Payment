@@ -1,45 +1,47 @@
 <section class="workspace">
   <header class="workspace__header workspace__header--detail">
-    <a class="ui-button ui-button--secondary" routerLink="/platform/users"> ‹ Back to users </a>
-    <h1 class="workspace__title">User</h1>
+    <a class="ui-button ui-button--secondary" routerLink="/platform/users">
+      {{ '‹ Back to users' | uiText }}
+    </a>
+    <h1 class="workspace__title">{{ 'User' | uiText }}</h1>
   </header>
 
   @if (error(); as err) {
     <div class="ui-alert" role="alert">
-      <p>{{ err.message }}</p>
+      <p>{{ err.message | uiText }}</p>
       <button type="button" class="ui-button ui-button--secondary" (click)="reload()">
-        Try again
+        {{ 'Try again' | uiText }}
       </button>
     </div>
   } @else if (loading()) {
-    <div class="ui-state" role="status">Loading user…</div>
+    <div class="ui-state" role="status">{{ 'Loading user…' | uiText }}</div>
   } @else if (user(); as u) {
     <div class="ui-panel ui-summary">
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Email</span>
+        <span class="ui-summary__label">{{ 'Email' | uiText }}</span>
         <span>{{ u.email }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Full name</span>
+        <span class="ui-summary__label">{{ 'Full name' | uiText }}</span>
         <span>{{ u.fullName }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Status</span>
+        <span class="ui-summary__label">{{ 'Status' | uiText }}</span>
         <span class="status" [class]="statusClass(u.status)">
-          {{ u.status }}
+          {{ u.status | uiText }}
         </span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Passkey</span>
-        <span>{{ u.hasPasskey ? 'Yes' : 'No' }}</span>
+        <span class="ui-summary__label">{{ 'Passkey' | uiText }}</span>
+        <span>{{ (u.hasPasskey ? 'Yes' : 'No') | uiText }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Created</span>
-        <span>{{ formatDate(u.createdAt) }}</span>
+        <span class="ui-summary__label">{{ 'Created' | uiText }}</span>
+        <span>{{ u.createdAt | uiDate }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Updated</span>
-        <span>{{ formatDate(u.updatedAt) }}</span>
+        <span class="ui-summary__label">{{ 'Updated' | uiText }}</span>
+        <span>{{ u.updatedAt | uiDate }}</span>
       </div>
     </div>
 
@@ -52,7 +54,7 @@
             (click)="changeStatus('block')"
             [disabled]="busy()"
           >
-            Block
+            {{ 'Block' | uiText }}
           </button>
         }
         @if (u.status === 'BLOCKED') {
@@ -62,7 +64,7 @@
             (click)="changeStatus('activate')"
             [disabled]="busy()"
           >
-            Activate
+            {{ 'Activate' | uiText }}
           </button>
         }
         @if (u.status !== 'DELETED') {
@@ -72,7 +74,7 @@
             (click)="changeStatus('delete')"
             [disabled]="busy()"
           >
-            Delete
+            {{ 'Delete' | uiText }}
           </button>
         }
       </div>
@@ -83,7 +85,7 @@
     }
 
     @if (actionError(); as ae) {
-      <p class="ui-error" role="alert">{{ ae }}</p>
+      <p class="ui-error" role="alert">{{ ae | uiText }}</p>
     }
   }
 </section>

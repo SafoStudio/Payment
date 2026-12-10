@@ -4,7 +4,7 @@
     class="nav__burger"
     (click)="toggleMobile()"
     [attr.aria-expanded]="mobileOpen()"
-    aria-label="Toggle navigation"
+    [attr.aria-label]="'Toggle navigation' | uiText"
   >
     <span class="nav__burger-line"></span>
     <span class="nav__burger-line"></span>
@@ -28,7 +28,7 @@
               (click)="onItemClick(item)"
             >
               <span class="nav__icon" aria-hidden="true">{{ item.icon }}</span>
-              <span class="nav__label">{{ item.label }}</span>
+              <span class="nav__label">{{ item.label | uiText }}</span>
             </button>
 
             @if (activeMenu() === item.id) {
@@ -37,12 +37,12 @@
                   @for (section of item.sections; track section.title) {
                     <div class="nav__mega-section">
                       @if (!section.hideTitle) {
-                        <div class="nav__mega-title">{{ section.title }}</div>
+                        <div class="nav__mega-title">{{ section.title | uiText }}</div>
                       }
                       <div class="nav__mega-links">
                         @for (link of section.links; track link.label) {
                           <a class="nav__mega-link" [routerLink]="link.link" (click)="closeMenu()">
-                            {{ link.label }}
+                            {{ link.label | uiText }}
                           </a>
                         }
                       </div>
@@ -60,7 +60,7 @@
             (click)="closeMenu()"
           >
             <span class="nav__icon" aria-hidden="true">{{ item.icon }}</span>
-            <span class="nav__label">{{ item.label }}</span>
+            <span class="nav__label">{{ item.label | uiText }}</span>
           </a>
         }
       </li>

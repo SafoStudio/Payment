@@ -1,23 +1,23 @@
 <section class="workspace">
-  <h2 class="ui-section-title">Members · SANDBOX</h2>
+  <h2 class="ui-section-title">{{ 'Members · SANDBOX' | uiText }}</h2>
   @if (error()) {
-    <p class="ui-alert" role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
   }
   @if (loading()) {
-    <p role="status">Loading members…</p>
+    <p role="status">{{ 'Loading members…' | uiText }}</p>
   }
   @if (selected()) {
     @if (can('org:member:read')) {
       <section class="ui-section">
-        <h2>Members</h2>
+        <h2>{{ 'Members' | uiText }}</h2>
         <div class="ui-table-scroll">
           <table class="ui-table">
             <thead>
               <tr>
-                <th>Member</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th>{{ 'Member' | uiText }}</th>
+                <th>{{ 'Role' | uiText }}</th>
+                <th>{{ 'Status' | uiText }}</th>
+                <th>{{ 'Actions' | uiText }}</th>
               </tr>
             </thead>
             <tbody>
@@ -31,10 +31,10 @@
                         #role
                         [disabled]="busy()"
                         [value]="member.membership.role"
-                        aria-label="Member role"
+                        [attr.aria-label]="'Member role' | uiText"
                       >
                         @for (option of roles(); track option) {
-                          <option [value]="option">{{ option }}</option>
+                          <option [value]="option">{{ option | uiText }}</option>
                         }
                       </select>
                     </td>
@@ -44,11 +44,11 @@
                         #status
                         [disabled]="busy()"
                         [value]="member.membership.status"
-                        aria-label="Member status"
+                        [attr.aria-label]="'Member status' | uiText"
                       >
-                        <option>ACTIVE</option>
-                        <option>SUSPENDED</option>
-                        <option>REMOVED</option>
+                        <option value="ACTIVE">{{ 'ACTIVE' | uiText }}</option>
+                        <option value="SUSPENDED">{{ 'SUSPENDED' | uiText }}</option>
+                        <option value="REMOVED">{{ 'REMOVED' | uiText }}</option>
                       </select>
                     </td>
                     <td>
@@ -57,7 +57,7 @@
                         [disabled]="busy()"
                         (click)="change(member, role.value, status.value)"
                       >
-                        Save
+                        {{ 'Save' | uiText }}
                       </button>
                       @if (can('org:ownership:transfer') && member.membership.status === 'ACTIVE') {
                         <button
@@ -65,13 +65,13 @@
                           [disabled]="busy()"
                           (click)="transfer(member)"
                         >
-                          Transfer ownership
+                          {{ 'Transfer ownership' | uiText }}
                         </button>
                       }
                     </td>
                   } @else {
-                    <td>{{ member.membership.role }}</td>
-                    <td>{{ member.membership.status }}</td>
+                    <td>{{ member.membership.role | uiText }}</td>
+                    <td>{{ member.membership.status | uiText }}</td>
                     <td></td>
                   }
                 </tr>
@@ -83,10 +83,11 @@
     }
     @if (can('org:member:invite')) {
       <section class="ui-section">
-        <h2>Invite a member</h2>
+        <h2>{{ 'Invite a member' | uiText }}</h2>
         <form class="ui-form ui-panel" (ngSubmit)="invite()">
           <label class="ui-field"
-            >Email<input
+            >{{ 'Email' | uiText
+            }}<input
               class="ui-control"
               name="email"
               type="email"
@@ -95,19 +96,23 @@
               [(ngModel)]="email"
           /></label>
           <label class="ui-field"
-            >Role<select class="ui-control" name="invitationRole" [(ngModel)]="invitationRole">
+            >{{ 'Role' | uiText
+            }}<select class="ui-control" name="invitationRole" [(ngModel)]="invitationRole">
               @for (role of roles(); track role) {
-                <option [value]="role">{{ role }}</option>
+                <option [value]="role">{{ role | uiText }}</option>
               }
             </select></label
           >
-          <button class="ui-button" [disabled]="busy() || !email">Send invitation</button>
+          <button class="ui-button" [disabled]="busy() || !email">
+            {{ 'Send invitation' | uiText }}
+          </button>
         </form>
-        <h3>Invitations</h3>
+        <h3>{{ 'Invitations' | uiText }}</h3>
         @for (invitation of invitations(); track invitation.id) {
           <div class="ui-panel ui-actions">
             <span
-              >{{ invitation.email }} · {{ invitation.role }} · {{ invitation.status }} · expires
+              >{{ invitation.email }} · {{ invitation.role | uiText }} ·
+              {{ invitation.status | uiText }} {{ '· expires' | uiText }}
               {{ invitation.expiresAt }}</span
             >
             @if (invitation.status === 'PENDING') {
@@ -116,12 +121,12 @@
                 [disabled]="busy()"
                 (click)="revoke(invitation.id)"
               >
-                Revoke
+                {{ 'Revoke' | uiText }}
               </button>
             }
           </div>
         } @empty {
-          <p>No invitations.</p>
+          <p>{{ 'No invitations.' | uiText }}</p>
         }
       </section>
     }

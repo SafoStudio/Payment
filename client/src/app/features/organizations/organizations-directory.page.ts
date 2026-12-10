@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -10,34 +11,39 @@ import { identityRequests } from '@core/graphql/request-lifetime';
 
 @Component({
   selector: 'app-organizations-directory',
-  imports: [FormsModule, RouterLink],
+  imports: [UiTextPipe, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ':host { display:block; min-inline-size:0; overflow-wrap:anywhere; }',
   template: `
     <section class="workspace">
       <header class="workspace__header">
-        <h1 class="workspace__title">Organizations</h1>
+        <h1 class="workspace__title">{{ 'Organizations' | uiText }}</h1>
         <button
           type="button"
           class="ui-button ui-button--secondary"
           (click)="context.refreshDirectory()"
         >
-          Refresh organizations
+          {{ 'Refresh organizations' | uiText }}
         </button>
       </header>
       @if (error() || context.directoryError()) {
-        <p class="ui-alert" role="alert">{{ error() || context.directoryError() }}</p>
+        <p class="ui-alert" role="alert">{{ error() || context.directoryError() | uiText }}</p>
       }
       @if (message()) {
-        <p class="ui-panel" role="status">{{ message() }}</p>
+        <p class="ui-panel" role="status">{{ message() | uiText }}</p>
       }
       @if (!auth.user()?.emailVerified) {
         <section class="ui-panel ui-section">
-          <h2>Verify your email</h2>
-          <p>Verify your email before creating an organization or accepting an invitation.</p>
+          <h2>{{ 'Verify your email' | uiText }}</h2>
+          <p>
+            {{
+              'Verify your email before creating an organization or accepting an invitation.'
+                | uiText
+            }}
+          </p>
           <div class="ui-actions">
             <button type="button" class="ui-button" [disabled]="busy()" (click)="verify()">
-              Send verification email
+              {{ 'Send verification email' | uiText }}
             </button>
             <button
               type="button"
@@ -45,15 +51,16 @@ import { identityRequests } from '@core/graphql/request-lifetime';
               [disabled]="busy()"
               (click)="refreshIdentity()"
             >
-              Refresh account
+              {{ 'Refresh account' | uiText }}
             </button>
           </div>
         </section>
       } @else {
         <form class="ui-panel ui-form" (ngSubmit)="create()">
-          <h2>Create organization</h2>
+          <h2>{{ 'Create organization' | uiText }}</h2>
           <label class="ui-field"
-            >Organization name<input
+            >{{ 'Organization name' | uiText
+            }}<input
               class="ui-control"
               name="name"
               required
@@ -62,29 +69,34 @@ import { identityRequests } from '@core/graphql/request-lifetime';
               [(ngModel)]="name"
           /></label>
           <button class="ui-button" [disabled]="busy() || name.trim().length < 2">
-            Create organization
+            {{ 'Create organization' | uiText }}
           </button>
         </form>
       }
       <section class="ui-section">
-        <h2>Your organizations</h2>
+        <h2>{{ 'Your organizations' | uiText }}</h2>
         @for (view of context.organizations(); track view.organization.id) {
           <article class="ui-panel ui-section">
             <h3>{{ view.organization.name }}</h3>
             <p>
-              {{ view.membership.role }} · {{ view.membership.status }} ·
-              {{ view.organization.status }}
+              {{ view.membership.role | uiText }} · {{ view.membership.status | uiText }} ·
+              {{ view.organization.status | uiText }}
             </p>
             @if (view.membership.status === 'ACTIVE') {
               <a
                 class="ui-button ui-button--secondary"
                 [routerLink]="['/organizations', view.organization.id, 'sandbox', 'overview']"
-                >Open organization · SANDBOX</a
+                >{{ 'Open organization · SANDBOX' | uiText }}</a
               >
             }
           </article>
         } @empty {
-          <p>No organizations yet. Create one or accept an invitation sent to your email.</p>
+          <p>
+            {{
+              'No organizations yet. Create one or accept an invitation sent to your email.'
+                | uiText
+            }}
+          </p>
         }
       </section>
     </section>

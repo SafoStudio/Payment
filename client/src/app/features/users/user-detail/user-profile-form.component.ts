@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,6 +12,7 @@ import type { UpdateUserInput, UserQuery } from '@core/graphql/graphql';
 type Draft = Required<Pick<UpdateUserInput, 'email' | 'phone' | 'firstName' | 'lastName'>>;
 
 @Component({
+  imports: [UiTextPipe],
   selector: 'app-user-profile-form',
   templateUrl: './user-profile-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,8 +1,9 @@
-﻿import { ChangeDetectionStrategy, Component, computed, signal, type OnInit } from '@angular/core';
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
+import { ChangeDetectionStrategy, Component, computed, signal, type OnInit } from '@angular/core';
 import { toAppError, type AppError } from '@core/graphql/error-handler';
 import { MeProfileDocument, UpdateMeDocument, type MeProfileQuery } from '@core/graphql/graphql';
 import { mutate, queryFromNetwork } from '@core/graphql/request';
-import { formatDate } from '@shared/utils/date';
+import { UiDatePipe } from '@core/localization/ui-date.pipe';
 import { PasskeysPanelComponent } from './passkeys-panel.component';
 
 type Profile = NonNullable<MeProfileQuery['me']>;
@@ -10,7 +11,7 @@ type Draft = { phone: string; firstName: string; lastName: string };
 
 @Component({
   selector: 'app-settings-page',
-  imports: [PasskeysPanelComponent],
+  imports: [UiDatePipe, UiTextPipe, PasskeysPanelComponent],
   templateUrl: './settings-page.component.html',
   styleUrl: './settings-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,7 +38,6 @@ export class SettingsPageComponent implements OnInit {
         this.lastName() !== profile.lastName)
     );
   });
-  protected readonly formatDate = formatDate;
 
   ngOnInit(): void {
     void this.load();

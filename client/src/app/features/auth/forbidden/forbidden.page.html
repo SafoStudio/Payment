@@ -1,15 +1,16 @@
 <section class="forbidden">
-  <h1 class="forbidden__title">Access Denied</h1>
-  <p class="forbidden__text">You don't have permission to view this page.</p>
+  <app-language-switcher />
+  <h1 class="forbidden__title">{{ 'Access Denied' | uiText }}</h1>
+  <p class="forbidden__text">{{ "You don't have permission to view this page." | uiText }}</p>
   <p class="forbidden__text">
-    If you believe this is a mistake, please contact your administrator.
+    {{ 'If you believe this is a mistake, please contact your administrator.' | uiText }}
   </p>
 
   <div class="forbidden__actions">
     @if (auth.isAuthenticated()) {
-      <a routerLink="/" class="ui-button">Go to Home</a>
+      <a routerLink="/" class="ui-button">{{ 'Go to Home' | uiText }}</a>
     } @else {
-      <a routerLink="/auth" class="ui-button">Sign In</a>
+      <a routerLink="/auth" class="ui-button">{{ 'Sign In' | uiText }}</a>
     }
   </div>
 </section>

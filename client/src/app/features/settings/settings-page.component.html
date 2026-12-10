@@ -1,50 +1,50 @@
 <section class="workspace">
   <header class="workspace__header">
-    <h1 class="workspace__title">Settings</h1>
+    <h1 class="workspace__title">{{ 'Settings' | uiText }}</h1>
     <p class="workspace__subtitle">
-      Your account profile. Email is your login and is not editable here.
+      {{ 'Your account profile. Email is your login and is not editable here.' | uiText }}
     </p>
   </header>
 
   @if (error(); as err) {
     <div class="ui-alert" role="alert">
-      <p>{{ err.message }}</p>
+      <p>{{ err.message | uiText }}</p>
       <button type="button" class="ui-button ui-button--secondary" (click)="load()">
-        Try again
+        {{ 'Try again' | uiText }}
       </button>
     </div>
   } @else if (loading()) {
-    <div class="ui-state" role="status">Loading profile…</div>
+    <div class="ui-state" role="status">{{ 'Loading profile…' | uiText }}</div>
   } @else if (profile(); as p) {
     <div class="ui-panel ui-summary">
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Email</span>
+        <span class="ui-summary__label">{{ 'Email' | uiText }}</span>
         <span class="ui-mono">{{ p.email }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Roles</span>
+        <span class="ui-summary__label">{{ 'Roles' | uiText }}</span>
         <span>{{ p.platformRoles.join(', ') || '—' }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Status</span>
-        <span>{{ p.status }}</span>
+        <span class="ui-summary__label">{{ 'Status' | uiText }}</span>
+        <span>{{ p.status | uiText }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Member since</span>
-        <span>{{ formatDate(p.createdAt) }}</span>
+        <span class="ui-summary__label">{{ 'Member since' | uiText }}</span>
+        <span>{{ p.createdAt | uiDate }}</span>
       </div>
       <div class="ui-summary__item">
-        <span class="ui-summary__label">Last updated</span>
-        <span>{{ formatDate(p.updatedAt) }}</span>
+        <span class="ui-summary__label">{{ 'Last updated' | uiText }}</span>
+        <span>{{ p.updatedAt | uiDate }}</span>
       </div>
     </div>
 
     <form class="ui-panel ui-form" (submit)="$event.preventDefault(); save()">
-      <h2 class="ui-section-title">Profile</h2>
+      <h2 class="ui-section-title">{{ 'Profile' | uiText }}</h2>
 
       <div class="ui-grid">
         <label class="ui-field">
-          <span class="ui-label">First name</span>
+          <span class="ui-label">{{ 'First name' | uiText }}</span>
           <input
             type="text"
             class="ui-control"
@@ -57,7 +57,7 @@
         </label>
 
         <label class="ui-field">
-          <span class="ui-label">Last name</span>
+          <span class="ui-label">{{ 'Last name' | uiText }}</span>
           <input
             type="text"
             class="ui-control"
@@ -70,7 +70,7 @@
         </label>
 
         <label class="ui-field">
-          <span class="ui-label">Phone</span>
+          <span class="ui-label">{{ 'Phone' | uiText }}</span>
           <input
             type="text"
             class="ui-control"
@@ -85,15 +85,15 @@
       </div>
 
       @if (saveError(); as se) {
-        <p class="ui-error" role="alert">{{ se }}</p>
+        <p class="ui-error" role="alert">{{ se | uiText }}</p>
       }
       @if (savedAt()) {
-        <p class="settings__form-success" role="status">Profile saved.</p>
+        <p class="settings__form-success" role="status">{{ 'Profile saved.' | uiText }}</p>
       }
 
       <div class="ui-actions">
         <button type="submit" class="ui-button" [disabled]="!canSave()">
-          {{ saving() ? 'Saving…' : 'Save changes' }}
+          {{ (saving() ? 'Saving…' : 'Save changes') | uiText }}
         </button>
         <button
           type="button"
@@ -101,7 +101,7 @@
           (click)="reset()"
           [disabled]="!canSave()"
         >
-          Reset
+          {{ 'Reset' | uiText }}
         </button>
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { ChangeDetectionStrategy, Component, type OnInit, signal } from '@angular/core';
 import { CursorList } from '@core/graphql/cursor-list';
 import { queryFromNetwork } from '@core/graphql/request';
@@ -10,7 +11,7 @@ import {
   type UsersQueryVariables,
 } from '@core/graphql/graphql';
 import { userStatusClass } from '@shared/utils/status';
-import { formatDate } from '@shared/utils/date';
+import { UiDatePipe } from '@core/localization/ui-date.pipe';
 
 type UserRow = NonNullable<UsersQuery['users']['items']>[number];
 
@@ -27,7 +28,7 @@ interface RoleOption {
 @Component({
   selector: 'app-users-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [UiDatePipe, UiTextPipe, RouterLink],
   templateUrl: './users-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -59,8 +60,6 @@ export class UsersPageComponent implements OnInit {
     const data = await queryFromNetwork(UsersDocument, this.buildVariables(after));
     return data.users;
   });
-
-  protected readonly formatDate = formatDate;
 
   ngOnInit(): void {
     void this.page.reload();

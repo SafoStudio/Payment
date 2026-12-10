@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,7 +40,7 @@ type Secret = ProviderSecretMetadataQuery['providerSecretMetadata'][number];
 
 @Component({
   selector: 'app-platform-providers',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   templateUrl: './platform-providers.page.html',
   styleUrl: './providers-workspace.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

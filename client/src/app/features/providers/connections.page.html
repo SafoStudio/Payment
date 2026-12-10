@@ -1,19 +1,19 @@
 <section class="workspace">
-  <h1 class="workspace__title">PSP connections — {{ organizationName() }}</h1>
-  <p>Organization {{ org }} · SANDBOX</p>
+  <h1 class="workspace__title">{{ 'PSP connections —' | uiText }} {{ organizationName() }}</h1>
+  <p>{{ 'Organization' | uiText }} {{ org }} · SANDBOX</p>
   @if (error()) {
-    <p class="ui-alert" role="alert">{{ error() }}</p>
+    <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
   }
   <button class="ui-button ui-button--secondary" type="button" [disabled]="busy()" (click)="load()">
-    Refresh
+    {{ 'Refresh' | uiText }}
   </button>
   @if (data(); as view) {
     @if (can('org:provider_connection:request')) {
-      <h2 class="ui-section-title">Request a connection</h2>
+      <h2 class="ui-section-title">{{ 'Request a connection' | uiText }}</h2>
       <label class="ui-field"
-        >Provider
+        >{{ 'Provider' | uiText }}
         <select class="ui-control" [(ngModel)]="providerId">
-          <option value="">Select</option>
+          <option value="">{{ 'Select' | uiText }}</option>
           @for (p of view.providerCatalog; track p.id) {
             <option [value]="p.id">{{ p.code }}</option>
           }
@@ -25,18 +25,19 @@
         [disabled]="busy() || !providerId"
         (click)="request()"
       >
-        Request in SANDBOX
+        {{ 'Request in SANDBOX' | uiText }}
       </button>
     }
-    <h2 class="ui-section-title">Requests</h2>
+    <h2 class="ui-section-title">{{ 'Requests' | uiText }}</h2>
     @for (request of view.providerConnectionRequests; track request.id) {
-      <p>{{ request.id }} · {{ request.status }}</p>
+      <p>{{ request.id }} · {{ request.status | uiText }}</p>
     }
-    <h2 class="ui-section-title">Connections</h2>
+    <h2 class="ui-section-title">{{ 'Connections' | uiText }}</h2>
     @for (connection of view.providerConnections; track connection.id) {
       <p>
-        {{ connection.id }} · {{ connection.verificationStatus }} · Sales
-        {{ connection.salesEnabled }} · Refunds {{ connection.refundsEnabled }} · Status
+        {{ connection.id }} · {{ connection.verificationStatus | uiText }} {{ '· Sales' | uiText }}
+        {{ connection.salesEnabled }} {{ '· Refunds' | uiText }} {{ connection.refundsEnabled }}
+        {{ '· Status' | uiText }}
         {{ connection.statusEnabled }}
         <button
           class="ui-button ui-button--secondary"
@@ -44,25 +45,26 @@
           [disabled]="busy()"
           (click)="inspect(connection.id)"
         >
-          Capabilities
+          {{ 'Capabilities' | uiText }}
         </button>
       </p>
     }
     @if (capabilityBinding) {
-      <h3>Effective capabilities · {{ capabilityBinding }}</h3>
+      <h3>{{ 'Effective capabilities ·' | uiText }} {{ capabilityBinding }}</h3>
       @for (cap of capabilities(); track cap.method + cap.currency) {
         <p>
-          {{ cap.method }} · {{ cap.currency }} · Sales {{ cap.salesEnabled }} · Refunds
-          {{ cap.refundsEnabled }} · Status {{ cap.statusEnabled }}
+          {{ cap.method }} · {{ cap.currency }} {{ '· Sales' | uiText }} {{ cap.salesEnabled }}
+          {{ '· Refunds' | uiText }} {{ cap.refundsEnabled }} {{ '· Status' | uiText }}
+          {{ cap.statusEnabled }}
         </p>
       } @empty {
-        <p>No effective method capabilities.</p>
+        <p>{{ 'No effective method capabilities.' | uiText }}</p>
       }
     }
     @if (can('org:routing:read')) {
-      <h2 class="ui-section-title">Routing</h2>
+      <h2 class="ui-section-title">{{ 'Routing' | uiText }}</h2>
       <label class="ui-field"
-        >Method
+        >{{ 'Method' | uiText }}
         <select class="ui-control" [(ngModel)]="method" (ngModelChange)="load()">
           <option>CARD</option>
           <option>BANK_TRANSFER</option>
@@ -70,7 +72,7 @@
         </select></label
       >
       <label class="ui-field"
-        >Currency
+        >{{ 'Currency' | uiText }}
         <select class="ui-control" [(ngModel)]="currency" (ngModelChange)="load()">
           <option>USD</option>
           <option>EUR</option>
@@ -78,16 +80,17 @@
       >
       @if (can('org:routing:write')) {
         <label class="ui-field"
-          >Connection
+          >{{ 'Connection' | uiText }}
           <select class="ui-control" [(ngModel)]="bindingId">
-            <option value="">Select</option>
+            <option value="">{{ 'Select' | uiText }}</option>
             @for (c of view.providerConnections; track c.id) {
               <option [value]="c.id">{{ c.id }}</option>
             }
           </select></label
         >
         <label class="ui-field"
-          >Priority <input class="ui-control" type="number" min="0" [(ngModel)]="priority"
+          >{{ 'Priority' | uiText }}
+          <input class="ui-control" type="number" min="0" [(ngModel)]="priority"
         /></label>
         <button
           class="ui-button ui-button--secondary"
@@ -95,12 +98,13 @@
           [disabled]="busy() || !bindingId"
           (click)="createRule()"
         >
-          Create disabled rule
+          {{ 'Create disabled rule' | uiText }}
         </button>
       }
       @for (rule of rules(); track rule.id) {
         <p>
-          {{ rule.bindingId }} · Priority {{ rule.priority }} · Enabled {{ rule.enabled }}
+          {{ rule.bindingId }} {{ '· Priority' | uiText }} {{ rule.priority }}
+          {{ '· Enabled' | uiText }} {{ rule.enabled }}
           @if (can('org:routing:write')) {
             <button
               class="ui-button ui-button--secondary"
@@ -108,7 +112,7 @@
               [disabled]="busy()"
               (click)="toggle(rule)"
             >
-              {{ rule.enabled ? 'Disable' : 'Enable' }}
+              {{ (rule.enabled ? 'Disable' : 'Enable') | uiText }}
             </button>
             <button
               class="ui-button ui-button--secondary"
@@ -116,13 +120,13 @@
               [disabled]="busy()"
               (click)="remove(rule)"
             >
-              Delete rule
+              {{ 'Delete rule' | uiText }}
             </button>
           }
         </p>
       }
       <label class="ui-field"
-        >Amount <input class="ui-control" inputmode="decimal" [(ngModel)]="amount"
+        >{{ 'Amount' | uiText }} <input class="ui-control" inputmode="decimal" [(ngModel)]="amount"
       /></label>
       <button
         class="ui-button ui-button--secondary"
@@ -130,48 +134,54 @@
         [disabled]="busy()"
         (click)="preview()"
       >
-        Preview SANDBOX routing
+        {{ 'Preview SANDBOX routing' | uiText }}
       </button>
-      @if (decision()) {
-        <p role="status">{{ decision() }}</p>
-        <p>Eligible rules are ordered by ascending priority, then by rule ID.</p>
+      @if (decision(); as route) {
+        <p role="status">
+          {{ 'Connection' | uiText }} {{ route.bindingId }} · {{ 'Rule' | uiText }}
+          {{ route.ruleId }} {{ '· Priority' | uiText }} {{ route.priority }}
+          {{ '· Version' | uiText }} {{ route.ruleVersion }}
+        </p>
+        <p>{{ 'Eligible rules are ordered by ascending priority, then by rule ID.' | uiText }}</p>
       }
-      <h3 class="ui-section-title">Provider metrics · Last 24 hours</h3>
+      <h3 class="ui-section-title">{{ 'Provider metrics · Last 24 hours' | uiText }}</h3>
       <button
         class="ui-button ui-button--secondary"
         type="button"
         [disabled]="busy()"
         (click)="loadMetrics()"
       >
-        Load provider metrics
+        {{ 'Load provider metrics' | uiText }}
       </button>
       @if (metrics(); as rows) {
         @if (rows.length) {
           <p>
-            Approval rate counts unique attempts with a final approval or decline. The technical
-            error rate counts unknown outcomes, transient failures and configuration errors among
-            recorded submissions. Latency measures those submissions from dispatch to result or
-            timeout, including credential lookup.
+            {{
+              'Approval rate counts unique attempts with a final approval or decline. The technical error rate counts unknown outcomes, transient failures and configuration errors among recorded submissions. Latency measures those submissions from dispatch to result or timeout, including credential lookup.'
+                | uiText
+            }}
           </p>
           <div class="routing-metrics">
             <table>
               <caption>
-                Recorded SANDBOX results by provider account and operation
+                {{
+                  'Recorded SANDBOX results by provider account and operation' | uiText
+                }}
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Provider account</th>
-                  <th scope="col">Operation</th>
-                  <th scope="col">Approvals</th>
-                  <th scope="col">Technical errors</th>
-                  <th scope="col">p50 / p95 (ms)</th>
+                  <th scope="col">{{ 'Provider account' | uiText }}</th>
+                  <th scope="col">{{ 'Operation' | uiText }}</th>
+                  <th scope="col">{{ 'Approvals' | uiText }}</th>
+                  <th scope="col">{{ 'Technical errors' | uiText }}</th>
+                  <th scope="col">{{ 'p50 / p95 (ms)' | uiText }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of rows; track row.accountId + row.operationKind) {
                   <tr>
                     <th scope="row">{{ row.adapter }} · {{ row.accountId }}</th>
-                    <td>{{ row.operationKind }}</td>
+                    <td>{{ row.operationKind | uiText }}</td>
                     <td>{{ rate(row.approvals, row.approvals + row.declines) }}</td>
                     <td>{{ rate(row.technicalErrors, row.submissions) }}</td>
                     <td>{{ row.p50Millis ?? '—' }} / {{ row.p95Millis ?? '—' }}</td>
@@ -181,15 +191,15 @@
             </table>
           </div>
         } @else {
-          <p role="status">No measured provider results in the last 24 hours.</p>
+          <p role="status">{{ 'No measured provider results in the last 24 hours.' | uiText }}</p>
         }
       }
     }
     @if (can('org:payment:read')) {
-      <h2 class="ui-section-title">Saved payment route</h2>
+      <h2 class="ui-section-title">{{ 'Saved payment route' | uiText }}</h2>
       <form (ngSubmit)="lookupPayment()">
         <label class="ui-field">
-          Payment ID
+          {{ 'Payment ID' | uiText }}
           <input
             class="ui-control"
             name="paymentId"
@@ -203,43 +213,50 @@
           type="submit"
           [disabled]="busy() || !paymentId.trim()"
         >
-          Look up payment route
+          {{ 'Look up payment route' | uiText }}
         </button>
       </form>
       @if (paymentRouting(); as route) {
         <dl>
-          <dt>Routing reason</dt>
+          <dt>{{ 'Routing reason' | uiText }}</dt>
           <dd>
             @switch (route.reason) {
               @case ('EXPLICIT_BINDING') {
-                The payment request specified a connection.
+                {{ 'The payment request specified a connection.' | uiText }}
               }
               @case ('PRIORITY_RULE') {
-                The eligible rule with the lowest priority number was selected. Rule ID breaks ties.
+                {{
+                  'The eligible rule with the lowest priority number was selected. Rule ID breaks ties.'
+                    | uiText
+                }}
               }
               @case ('PRIMARY_NOT_EXECUTED') {
-                The original provider confirmed through a status query that its operation key could
-                never execute. The payment switched to the saved fallback.
+                {{
+                  'The original provider confirmed through a status query that its operation key could never execute. The payment switched to the saved fallback.'
+                    | uiText
+                }}
               }
             }
           </dd>
-          <dt>Current connection</dt>
+          <dt>{{ 'Current connection' | uiText }}</dt>
           <dd>{{ route.activeBindingId }}</dd>
-          <dt>Original connection</dt>
+          <dt>{{ 'Original connection' | uiText }}</dt>
           <dd>{{ route.primary.adapter }} · {{ route.primary.bindingId }}</dd>
           @if (route.primary.ruleId) {
-            <dt>Original rule</dt>
+            <dt>{{ 'Original rule' | uiText }}</dt>
             <dd>
-              {{ route.primary.ruleId }} · Priority {{ route.primary.priority }} · Version
+              {{ route.primary.ruleId }} {{ '· Priority' | uiText }} {{ route.primary.priority }}
+              {{ '· Version' | uiText }}
               {{ route.primary.ruleVersion }}
             </dd>
           }
           @if (route.fallback; as fallback) {
-            <dt>Saved fallback</dt>
+            <dt>{{ 'Saved fallback' | uiText }}</dt>
             <dd>{{ fallback.adapter }} · {{ fallback.bindingId }}</dd>
-            <dt>Fallback rule</dt>
+            <dt>{{ 'Fallback rule' | uiText }}</dt>
             <dd>
-              {{ fallback.ruleId }} · Priority {{ fallback.priority }} · Version
+              {{ fallback.ruleId }} {{ '· Priority' | uiText }} {{ fallback.priority }}
+              {{ '· Version' | uiText }}
               {{ fallback.ruleVersion }}
             </dd>
           }

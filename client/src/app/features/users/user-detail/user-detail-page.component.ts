@@ -1,4 +1,5 @@
-﻿import {
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
+import {
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -19,7 +20,7 @@ import {
   type UserQuery,
 } from '@core/graphql/graphql';
 import { mutate, queryFromNetwork } from '@core/graphql/request';
-import { formatDate } from '@shared/utils/date';
+import { UiDatePipe } from '@core/localization/ui-date.pipe';
 import { userStatusClass } from '@shared/utils/status';
 import { UserProfileFormComponent } from './user-profile-form.component';
 
@@ -31,7 +32,7 @@ const userActions = {
 
 @Component({
   selector: 'app-user-detail-page',
-  imports: [RouterLink, UserProfileFormComponent],
+  imports: [UiDatePipe, UiTextPipe, RouterLink, UserProfileFormComponent],
   templateUrl: './user-detail-page.component.html',
   styleUrl: './user-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,7 +48,6 @@ export class UserDetailPageComponent implements OnInit {
   protected readonly actionError = signal<string | null>(null);
   protected readonly canUpdate = computed(() => this.auth.hasPermission('platform:user:manage'));
   protected readonly canBlock = computed(() => this.auth.hasPermission('platform:user:manage'));
-  protected readonly formatDate = formatDate;
   protected readonly statusClass = userStatusClass;
 
   ngOnInit(): void {

@@ -1,8 +1,9 @@
 <div class="auth">
   <div class="auth__card">
-    <h1 class="auth__title">Payment Platform</h1>
+    <app-language-switcher class="auth__language" />
+    <h1 class="auth__title">{{ 'Payment Platform' | uiText }}</h1>
     @if (passkeyRevoked) {
-      <p role="status">Passkey revoked. Sign in again to continue.</p>
+      <p role="status">{{ 'Passkey revoked. Sign in again to continue.' | uiText }}</p>
     }
 
     <div class="auth__tabs">
@@ -12,7 +13,7 @@
         [class.auth__tab--active]="mode() === 'login'"
         (click)="setMode('login')"
       >
-        Sign In
+        {{ 'Sign In' | uiText }}
       </button>
       <button
         type="button"
@@ -20,7 +21,7 @@
         [class.auth__tab--active]="mode() === 'register'"
         (click)="setMode('register')"
       >
-        Sign Up
+        {{ 'Sign Up' | uiText }}
       </button>
     </div>
 

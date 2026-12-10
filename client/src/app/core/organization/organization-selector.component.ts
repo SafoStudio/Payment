@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -5,7 +6,7 @@ import { OrganizationContext } from './organization-context';
 
 @Component({
   selector: 'app-organization-selector',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -28,16 +29,16 @@ import { OrganizationContext } from './organization-context';
   `,
   template: `
     <label class="ui-field"
-      >Organization
+      >{{ 'Organization' | uiText }}
       <select
         class="ui-control"
         [ngModel]="context.scope()?.organizationId ?? ''"
         (ngModelChange)="select($event)"
       >
-        <option value="">Choose an organization</option>
+        <option value="">{{ 'Choose an organization' | uiText }}</option>
         @for (view of context.organizations(); track view.organization.id) {
           <option [value]="view.organization.id" [disabled]="view.membership.status !== 'ACTIVE'">
-            {{ view.organization.name }} · {{ view.membership.role }}
+            {{ view.organization.name }} · {{ view.membership.role | uiText }}
           </option>
         }
       </select>

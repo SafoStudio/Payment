@@ -9,11 +9,12 @@
   </div>
 
   <div class="header__actions">
+    <app-language-switcher />
     <button
       type="button"
       class="header__theme-toggle"
       (click)="toggleTheme()"
-      [attr.aria-label]="isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+      [attr.aria-label]="(isDark() ? 'Switch to light theme' : 'Switch to dark theme') | uiText"
       [attr.aria-pressed]="isDark()"
     >
       {{ isDark() ? '☀' : '☾' }}

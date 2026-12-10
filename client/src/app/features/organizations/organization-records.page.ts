@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,7 +33,7 @@ type Audit = OrganizationAuditQuery['organizationAudit'];
 type Notifications = OrganizationNotificationsQuery['organizationNotifications'];
 @Component({
   selector: 'app-organization-records',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   templateUrl: './organization-records.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: ':host { display:block; min-inline-size:0; overflow-wrap:anywhere; }',

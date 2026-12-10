@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,7 +37,7 @@ import { toErrorMessage } from '@shared/utils/error';
 type Entry = TreasuryEntriesQuery['treasuryEntries']['items'][number];
 @Component({
   selector: 'app-treasury',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   templateUrl: './treasury.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles:

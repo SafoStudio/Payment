@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,38 +28,40 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-merchant-webhooks',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './integrations.scss',
   template: `
-    <h2>Sandbox webhooks</h2>
+    <h2>{{ 'Sandbox webhooks' | uiText }}</h2>
     <p>
-      Receive signed payment and refund events on your server. Accept duplicate events by ID without
-      repeating your business action.
+      {{
+        'Receive signed payment and refund events on your server. Accept duplicate events by ID without repeating your business action.'
+          | uiText
+      }}
     </p>
     @if (error()) {
-      <p role="alert">{{ error() }}</p>
+      <p role="alert">{{ error() | uiText }}</p>
     }
     @if (message()) {
-      <p role="status">{{ message() }}</p>
+      <p role="status">{{ message() | uiText }}</p>
     }
     @if (secret()) {
-      <section aria-label="Webhook signing secret">
-        <h3>Save the signing secret now</h3>
+      <section [attr.aria-label]="'Webhook signing secret' | uiText">
+        <h3>{{ 'Save the signing secret now' | uiText }}</h3>
         <p>
-          Shown once for {{ secretEndpoint() }}. During rotation, accept both keys for in-flight
-          deliveries.
+          {{ 'Shown once for' | uiText }} {{ secretEndpoint()
+          }}{{ '. During rotation, accept both keys for in-flight deliveries.' | uiText }}
         </p>
         <code>{{ secret() }}</code>
         <button type="button" class="ui-button ui-button--secondary" (click)="secret.set('')">
-          Dismiss secret
+          {{ 'Dismiss secret' | uiText }}
         </button>
       </section>
     }
     @if (context.can('org:webhook:write')) {
       <form (ngSubmit)="create()">
         <label
-          >Destination URL
+          >{{ 'Destination URL' | uiText }}
           <input
             name="url"
             class="ui-control"
@@ -70,7 +73,7 @@ import { toErrorMessage } from '@shared/utils/error';
             placeholder="https://merchant.example/events"
         /></label>
         <fieldset [disabled]="busy()">
-          <legend>Event subscriptions</legend>
+          <legend>{{ 'Event subscriptions' | uiText }}</legend>
           @for (event of eventTypes; track event) {
             <label
               ><input
@@ -84,15 +87,17 @@ import { toErrorMessage } from '@shared/utils/error';
           }
         </fieldset>
         <p>
-          Use a public HTTPS address on port 443. To change a destination, disable it and create a
-          new endpoint.
+          {{
+            'Use a public HTTPS address on port 443. To change a destination, disable it and create a new endpoint.'
+              | uiText
+          }}
         </p>
         <button
           type="submit"
           class="ui-button"
           [disabled]="busy() || !url || !subscriptions.length || !!secret()"
         >
-          Create endpoint
+          {{ 'Create endpoint' | uiText }}
         </button>
       </form>
     }
@@ -102,13 +107,13 @@ import { toErrorMessage } from '@shared/utils/error';
       [disabled]="busy()"
       (click)="refresh()"
     >
-      Refresh
+      {{ 'Refresh' | uiText }}
     </button>
     @for (endpoint of endpoints(); track endpoint.id) {
       <section>
         <h3>{{ endpoint.url }}</h3>
         <p>
-          {{ endpoint.enabled ? 'Enabled' : 'Disabled' }} · Signing key
+          {{ (endpoint.enabled ? 'Enabled' : 'Disabled') | uiText }} {{ '· Signing key' | uiText }}
           {{ endpoint.signingVersion }} · {{ endpoint.subscriptions.join(', ') }}
         </p>
         @if (context.can('org:webhook:write')) {
@@ -118,7 +123,7 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy()"
             (click)="configure(endpoint)"
           >
-            {{ endpoint.enabled ? 'Disable' : 'Enable' }}
+            {{ (endpoint.enabled ? 'Disable' : 'Enable') | uiText }}
           </button>
           <button
             type="button"
@@ -126,28 +131,34 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy() || !!secret()"
             (click)="rotate(endpoint)"
           >
-            Rotate signing key
+            {{ 'Rotate signing key' | uiText }}
           </button>
         }
       </section>
     } @empty {
-      <p>No webhook endpoints.</p>
+      <p>{{ 'No webhook endpoints.' | uiText }}</p>
     }
-    <h3>Delivery history</h3>
+    <h3>{{ 'Delivery history' | uiText }}</h3>
     <p>
-      Each endpoint retries independently, up to 8 attempts. A manual replay keeps the same event
-      and delivery IDs. A disabled endpoint pauses pending deliveries.
+      {{
+        'Each endpoint retries independently, up to 8 attempts. A manual replay keeps the same event and delivery IDs. A disabled endpoint pauses pending deliveries.'
+          | uiText
+      }}
     </p>
     @for (delivery of deliveries(); track delivery.id) {
       <section>
         <p>
-          {{ delivery.eventType }} · {{ delivery.state }} · Attempts {{ delivery.attemptCount }} ·
-          Replays {{ delivery.replayCount }}/5
+          {{ delivery.eventType }} · {{ delivery.state | uiText }} {{ '· Attempts' | uiText }}
+          {{ delivery.attemptCount }} {{ '· Replays' | uiText }} {{ delivery.replayCount }}/5
         </p>
-        <p>Event {{ delivery.eventId }} · Endpoint {{ delivery.endpointId }}</p>
         <p>
-          {{ delivery.lastStatus ?? 'No HTTP response' }} {{ delivery.lastErrorCode ?? '' }} · Next
-          attempt {{ delivery.nextAttemptAt }}
+          {{ 'Event' | uiText }} {{ delivery.eventId }} {{ '· Endpoint' | uiText }}
+          {{ delivery.endpointId }}
+        </p>
+        <p>
+          {{ delivery.lastStatus ?? 'No HTTP response' | uiText }}
+          {{ delivery.lastErrorCode ?? '' }} {{ '· Next attempt' | uiText }}
+          {{ delivery.nextAttemptAt }}
         </p>
         <button
           type="button"
@@ -155,7 +166,7 @@ import { toErrorMessage } from '@shared/utils/error';
           [disabled]="busy()"
           (click)="inspect(delivery.id)"
         >
-          View attempts
+          {{ 'View attempts' | uiText }}
         </button>
         @if (
           context.can('org:webhook:write') &&
@@ -167,12 +178,12 @@ import { toErrorMessage } from '@shared/utils/error';
             [disabled]="busy() || delivery.replayCount >= 5"
             (click)="replay(delivery.id)"
           >
-            Replay this delivery
+            {{ 'Replay this delivery' | uiText }}
           </button>
         }
       </section>
     } @empty {
-      <p>No deliveries yet. Subscriptions start with newly created events.</p>
+      <p>{{ 'No deliveries yet. Subscriptions start with newly created events.' | uiText }}</p>
     }
     @if (nextCursor()) {
       <button
@@ -181,18 +192,19 @@ import { toErrorMessage } from '@shared/utils/error';
         [disabled]="busy()"
         (click)="more()"
       >
-        Load older deliveries
+        {{ 'Load older deliveries' | uiText }}
       </button>
     }
     @if (inspected()) {
-      <h3>Attempts for {{ inspected() }}</h3>
+      <h3>{{ 'Attempts for' | uiText }} {{ inspected() }}</h3>
       @for (attempt of attempts(); track attempt.id) {
         <p>
-          {{ attempt.startedAt }} · Key {{ attempt.signingVersion }} · {{ attempt.outcome }} ·
-          {{ attempt.httpStatus ?? 'No response' }} {{ attempt.errorCode ?? '' }}
+          {{ attempt.startedAt }} {{ '· Key' | uiText }} {{ attempt.signingVersion }} ·
+          {{ attempt.outcome | uiText }} · {{ attempt.httpStatus ?? 'No response' | uiText }}
+          {{ attempt.errorCode ?? '' }}
         </p>
       } @empty {
-        <p>No completed attempts.</p>
+        <p>{{ 'No completed attempts.' | uiText }}</p>
       }
     }
   `,
@@ -355,7 +367,7 @@ export class WebhooksPage {
         !(error instanceof StaleRequestError) &&
         !this.context.handleFailure(scope, error)
       )
-        this.error.set(toErrorMessage(error, 'Не удалось выполнить операцию с webhook'));
+        this.error.set(toErrorMessage(error, 'Webhook operation failed'));
     } finally {
       if (this.current(scope)) this.busy.set(false);
     }

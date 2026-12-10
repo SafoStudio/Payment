@@ -1,3 +1,4 @@
+import { UiTextPipe } from '@core/localization/ui-text.pipe';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OrganizationApi } from '@core/graphql/organization-api';
@@ -13,15 +14,15 @@ import { toErrorMessage } from '@shared/utils/error';
 
 @Component({
   selector: 'app-tenant-payment-support',
-  imports: [FormsModule],
+  imports: [UiTextPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="ui-section">
-      <h2>Payment support access</h2>
-      <p>A support operator can read the timeline of one payment for one hour.</p>
+      <h2>{{ 'Payment support access' | uiText }}</h2>
+      <p>{{ 'A support operator can read the timeline of one payment for one hour.' | uiText }}</p>
       <form class="ui-form" (ngSubmit)="lookup()">
         <label class="ui-field">
-          Payment ID
+          {{ 'Payment ID' | uiText }}
           <input
             class="ui-control"
             name="payment"
@@ -30,37 +31,38 @@ import { toErrorMessage } from '@shared/utils/error';
           />
         </label>
         <button class="ui-button" [disabled]="busy() || !paymentId.trim()">
-          List active grants
+          {{ 'List active grants' | uiText }}
         </button>
       </form>
       @if (grants(); as entries) {
         <form class="ui-form" (ngSubmit)="grant()">
           <label class="ui-field">
-            Support operator ID
+            {{ 'Support operator ID' | uiText }}
             <input class="ui-control" name="operator" [(ngModel)]="supportUserId" />
           </label>
           <button class="ui-button" [disabled]="busy() || !supportUserId.trim()">
-            Grant access
+            {{ 'Grant access' | uiText }}
           </button>
         </form>
         @for (entry of entries; track entry.id) {
           <p>
-            {{ entry.id }} · {{ entry.supportUserId }} · Expires {{ entry.expiresAt }}
+            {{ entry.id }} · {{ entry.supportUserId }} {{ '· Expires' | uiText }}
+            {{ entry.expiresAt }}
             <button
               type="button"
               class="ui-button ui-button--secondary"
               [disabled]="busy()"
               (click)="revoke(entry.id)"
             >
-              Revoke
+              {{ 'Revoke' | uiText }}
             </button>
           </p>
         } @empty {
-          <p>No active grants for this payment.</p>
+          <p>{{ 'No active grants for this payment.' | uiText }}</p>
         }
       }
       @if (error()) {
-        <p class="ui-alert" role="alert">{{ error() }}</p>
+        <p class="ui-alert" role="alert">{{ error() | uiText }}</p>
       }
     </section>
   `,

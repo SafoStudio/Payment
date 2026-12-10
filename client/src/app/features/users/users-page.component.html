@@ -1,22 +1,24 @@
 <section class="workspace">
   <header class="workspace__header">
-    <h1 class="workspace__title">Users</h1>
+    <h1 class="workspace__title">{{ 'Users' | uiText }}</h1>
     <div class="ui-filters">
       <label class="ui-field">
-        <span class="ui-label">Status</span>
+        <span class="ui-label">{{ 'Status' | uiText }}</span>
         <select class="ui-control" (change)="onStatusChange($any($event.target).value)">
           @for (opt of statusOptions; track opt.value) {
-            <option [value]="opt.value" [selected]="status() === opt.value">{{ opt.label }}</option>
+            <option [value]="opt.value" [selected]="status() === opt.value">
+              {{ opt.label | uiText }}
+            </option>
           }
         </select>
       </label>
 
       <label class="ui-field">
-        <span class="ui-label">Role</span>
+        <span class="ui-label">{{ 'Role' | uiText }}</span>
         <select class="ui-control" (change)="onRoleChange($any($event.target).value)">
           @for (opt of roleOptions; track opt.value) {
             <option [value]="opt.value" [selected]="roleCode() === opt.value">
-              {{ opt.label }}
+              {{ opt.label | uiText }}
             </option>
           }
         </select>
@@ -28,35 +30,35 @@
         (click)="page.reload()"
         [disabled]="page.loading()"
       >
-        {{ page.loading() ? 'Loading…' : 'Refresh' }}
+        {{ (page.loading() ? 'Loading…' : 'Refresh') | uiText }}
       </button>
     </div>
   </header>
 
   @if (page.error(); as err) {
     <div class="ui-alert" role="alert">
-      <p>{{ err.message }}</p>
+      <p>{{ err.message | uiText }}</p>
       <button type="button" class="ui-button ui-button--secondary" (click)="page.reload()">
-        Try again
+        {{ 'Try again' | uiText }}
       </button>
     </div>
   } @else if (page.loading()) {
-    <div class="ui-state" role="status">Loading users…</div>
+    <div class="ui-state" role="status">{{ 'Loading users…' | uiText }}</div>
   } @else if (page.items().length === 0) {
     <div class="ui-state">
-      <p>No users found.</p>
+      <p>{{ 'No users found.' | uiText }}</p>
     </div>
   } @else {
-    <div class="ui-table-scroll" tabindex="0" role="region" aria-label="Users">
+    <div class="ui-table-scroll" tabindex="0" role="region" [attr.aria-label]="'Users' | uiText">
       <table class="ui-table">
         <thead>
           <tr>
-            <th scope="col">Email</th>
-            <th scope="col">Full name</th>
-            <th scope="col">Roles</th>
-            <th scope="col">Status</th>
-            <th scope="col">Created</th>
-            <th scope="col" class="ui-cell--chevron" aria-label="Open"></th>
+            <th scope="col">{{ 'Email' | uiText }}</th>
+            <th scope="col">{{ 'Full name' | uiText }}</th>
+            <th scope="col">{{ 'Roles' | uiText }}</th>
+            <th scope="col">{{ 'Status' | uiText }}</th>
+            <th scope="col">{{ 'Created' | uiText }}</th>
+            <th scope="col" class="ui-cell--chevron" [attr.aria-label]="'Open' | uiText"></th>
           </tr>
         </thead>
         <tbody>
@@ -71,16 +73,16 @@
               <td>
                 <span class="ui-actions">
                   @for (role of user.platformRoles; track role) {
-                    <span class="status">{{ role }}</span>
+                    <span class="status">{{ role | uiText }}</span>
                   }
                 </span>
               </td>
               <td>
                 <span class="status" [class]="statusClass(user.status)">
-                  {{ user.status }}
+                  {{ user.status | uiText }}
                 </span>
               </td>
-              <td>{{ formatDate(user.createdAt) }}</td>
+              <td>{{ user.createdAt | uiDate }}</td>
               <td class="ui-cell--chevron">
                 <span aria-hidden="true">›</span>
               </td>
@@ -91,7 +93,7 @@
     </div>
 
     @if (page.paginationError(); as err) {
-      <p class="ui-error" role="alert">{{ err.message }}</p>
+      <p class="ui-error" role="alert">{{ err.message | uiText }}</p>
     }
 
     @if (page.hasMore()) {
@@ -102,7 +104,7 @@
           (click)="page.loadMore()"
           [disabled]="page.loadingMore()"
         >
-          {{ page.loadingMore() ? 'Loading…' : 'Load more' }}
+          {{ (page.loadingMore() ? 'Loading…' : 'Load more') | uiText }}
         </button>
       </div>
     }

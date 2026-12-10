@@ -95,6 +95,14 @@ export const routes: Routes = [
                 (m) => m.TenantPaymentSupportPage,
               ),
           },
+          {
+            path: 'help',
+            data: { permission: 'org:organization:read' },
+            loadComponent: () =>
+              import('@features/organizations/organization-help.page').then(
+                (m) => m.OrganizationHelpPage,
+              ),
+          },
           ...[
             { path: 'accounts', permission: 'org:ledger:read' },
             { path: 'fees', permission: 'org:fee:read' },

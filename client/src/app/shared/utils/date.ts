@@ -3,8 +3,8 @@
  * browser time zone. Shape is fixed (y/m/d + h:m) so list and detail pages
  * render timestamps consistently.
  */
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
+export function formatDate(iso: string, locale?: string): string {
+  return new Date(iso).toLocaleString(locale, {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
