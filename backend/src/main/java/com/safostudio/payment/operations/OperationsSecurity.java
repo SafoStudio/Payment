@@ -18,18 +18,22 @@ public class OperationsSecurity {
   SecurityFilterChain probes(HttpSecurity http, @Value("${management.server.port:8081}") int port) {
     var localIpv4 = new IpAddressMatcher("127.0.0.0/8");
     var localIpv6 = new IpAddressMatcher("::1");
-    return http
-        .securityMatcher("/actuator/**", "/livez", "/readyz")
+    return http.securityMatcher("/actuator/**", "/livez", "/readyz")
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .securityContext(s -> s.securityContextRepository(new NullSecurityContextRepository()))
         .requestCache(cache -> cache.disable())
-        .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/livez", "/readyz").permitAll()
-            .anyRequest().access((authentication, context) -> {
-              var request = context.getRequest();
-              return new AuthorizationDecision(
-                  request.getLocalPort() == port && (localIpv4.matches(request) || localIpv6.matches(request)));
-            }))
+        .authorizeHttpRequests(
+            auth ->
+                auth.requestMatchers("/livez", "/readyz")
+                    .permitAll()
+                    .anyRequest()
+                    .access(
+                        (authentication, context) -> {
+                          var request = context.getRequest();
+                          return new AuthorizationDecision(
+                              request.getLocalPort() == port
+                                  && (localIpv4.matches(request) || localIpv6.matches(request)));
+                        }))
         .build();
   }
 }

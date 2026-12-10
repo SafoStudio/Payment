@@ -162,7 +162,8 @@ public class MockStore implements AutoCloseable {
     if (request.scenario() == Scenario.FENCED_NON_EXECUTION) {
       if (!request.kind().equals("SALE") || request.originalReference() != null)
         throw new Rejected(400, "FENCED_NON_EXECUTION_REQUIRES_SALE");
-      // Reserve this account/key permanently before returning. Even a delayed submit cannot charge it.
+      // Reserve this account/key permanently before returning. Even a delayed submit cannot charge
+      // it.
       var rejected =
           new Operation(
               account.id(), request, null, NOT_EXECUTED, "MOCK_KEY_FENCED", null, now, 0, 0);

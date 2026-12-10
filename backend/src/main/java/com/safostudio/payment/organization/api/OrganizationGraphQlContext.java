@@ -184,8 +184,7 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     try {
       ExecutionContext context =
           scope.providerPlatform()
-              ? authorization.resolvePlatformData(
-                  selection.environment(), RequestCorrelation.id())
+              ? authorization.resolvePlatformData(selection.environment(), RequestCorrelation.id())
               : authorization.resolve(
                   selection.organizationId(),
                   selection.environment(),
@@ -280,7 +279,9 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     return shape.roots;
   }
 
-  /** Traverses the selected operation once for scope and work limits, including expanded aliases. */
+  /**
+   * Traverses the selected operation once for scope and work limits, including expanded aliases.
+   */
   private static final class QueryShape {
     private final Map<String, FragmentDefinition> fragments;
     private final Set<String> roots = new HashSet<>();

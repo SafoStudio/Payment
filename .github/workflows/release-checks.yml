@@ -1,4 +1,4 @@
-name: Stage 14 release checks
+name: Release checks
 
 on:
   workflow_dispatch:
@@ -55,11 +55,10 @@ jobs:
       - name: Prepare disposable credentials and certificate
         run: |
           mkdir -p "$STAGING_SECRETS_DIRECTORY" "$STAGING_TLS_DIRECTORY"
-          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/postgres_password"
-          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/app_password"
-          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/app_worker_password"
-          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/migrator_password"
-          openssl rand -base64 32 | tr -d '\n' > "$STAGING_SECRETS_DIRECTORY/provider_credentials_key"
+          for secret in postgres_password app_password app_worker_password migrator_password; do
+            openssl rand -hex 24 | tr -d '\r\n' > "$STAGING_SECRETS_DIRECTORY/$secret"
+          done
+          openssl rand -base64 32 | tr -d '\r\n' > "$STAGING_SECRETS_DIRECTORY/provider_credentials_key"
           : > "$STAGING_SECRETS_DIRECTORY/provider_previous_keys"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
             -addext subjectAltName=DNS:localhost -keyout "$STAGING_TLS_DIRECTORY/tls.key" \

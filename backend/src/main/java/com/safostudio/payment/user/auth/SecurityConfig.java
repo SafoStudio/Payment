@@ -136,7 +136,8 @@ public class SecurityConfig {
                 csrf.csrfTokenRepository(csrfTokens)
                     .csrfTokenRequestHandler(new BrowserCsrfTokenHandler()))
         .addFilterBefore(normalizerFilter, LogoutFilter.class)
-        .addFilterAfter(new BrowserRequestLimitsFilter(limits), AppUserDetailsNormalizingFilter.class)
+        .addFilterAfter(
+            new BrowserRequestLimitsFilter(limits), AppUserDetailsNormalizingFilter.class)
         .addFilterAfter(
             new BoundedRequestBodyFilter(
                 BrowserRequestLimitsFilter::maxBody,

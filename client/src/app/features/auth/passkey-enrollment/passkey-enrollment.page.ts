@@ -15,7 +15,11 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
         <p class="error" role="alert">{{ error() }}</p>
       }
       @if (reauthenticationRequired()) {
-        <a class="ui-button" routerLink="/auth" [queryParams]="{ returnUrl: '/passkey-enrollment' }">
+        <a
+          class="ui-button"
+          routerLink="/auth"
+          [queryParams]="{ returnUrl: '/passkey-enrollment' }"
+        >
           Sign in again
         </a>
       }

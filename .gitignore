@@ -86,6 +86,7 @@ Thumbs.db
 mock-providers/.data/
 HELP.md
 note.md
+/test.md
 
 ### Codegen ###
 client/src/app/core/graphql/schema-types.ts

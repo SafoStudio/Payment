@@ -113,8 +113,14 @@ class MockStoreTest {
     assertEquals(rejected, store.submit(account, command, NOW + 1000).reply());
     var delayed =
         new Request(
-            command.operationId(), "SALE", null, "100", "USD", "CARD",
-            command.metadata(), Scenario.SUCCESS);
+            command.operationId(),
+            "SALE",
+            null,
+            "100",
+            "USD",
+            "CARD",
+            command.metadata(),
+            Scenario.SUCCESS);
     assertEquals(
         "IDEMPOTENCY_CONFLICT",
         assertThrows(Rejected.class, () -> store.submit(account, delayed, NOW + 1000)).code);

@@ -20,8 +20,7 @@ public class AppUserDetailsNormalizingFilter extends OncePerRequestFilter {
   private final Clock clock;
   private final Duration maxAge;
 
-  public AppUserDetailsNormalizingFilter(
-      UserDetailsService users, Clock clock, Duration maxAge) {
+  public AppUserDetailsNormalizingFilter(UserDetailsService users, Clock clock, Duration maxAge) {
     if (maxAge.isZero() || maxAge.isNegative())
       throw new IllegalArgumentException("Session max age must be positive");
     this.users = users;

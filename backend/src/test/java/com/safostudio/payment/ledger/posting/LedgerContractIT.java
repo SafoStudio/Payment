@@ -520,9 +520,9 @@ class LedgerContractIT {
     var actions =
         owner()
             .queryForList(
-                "SELECT action,actor_kind,actor_id FROM audit_log WHERE subject_id=? ORDER BY created_at,id",
+                "SELECT action,actor_kind,actor_id,scope_kind,approval_id FROM audit_log WHERE subject_id=? ORDER BY created_at,id",
                 id);
-    assertEquals(2, actions.size());
+    assertEquals(3, actions.size());
     assertTrue(
         actions.stream()
             .anyMatch(
@@ -534,6 +534,14 @@ class LedgerContractIT {
             .anyMatch(
                 row ->
                     row.get("action").equals("LEDGER_APPROVED")
+                        && row.get("actor_id").equals(bob)));
+    assertTrue(
+        actions.stream()
+            .anyMatch(
+                row ->
+                    row.get("action").equals("LEDGER_APPROVAL_GRANTED")
+                        && row.get("scope_kind").equals("PLATFORM")
+                        && row.get("approval_id").equals(id)
                         && row.get("actor_id").equals(bob)));
     var pending = call(() -> contracts.prepare(request(a, bindingA, "PAYOUT", "10", alice)));
     var hash = approval(pending).payloadHash();
@@ -551,7 +559,7 @@ class LedgerContractIT {
         0L,
         owner()
             .queryForObject(
-                "SELECT count(*) FROM audit_log WHERE subject_id=? AND action='LEDGER_APPROVED'",
+                "SELECT count(*) FROM audit_log WHERE subject_id=? AND action IN ('LEDGER_APPROVED','LEDGER_APPROVAL_GRANTED')",
                 Long.class,
                 pending));
   }

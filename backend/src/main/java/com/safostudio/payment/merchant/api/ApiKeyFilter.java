@@ -41,7 +41,8 @@ final class ApiKeyFilter extends OncePerRequestFilter {
     try {
       requests.check("merchant-api-ip:" + request.getRemoteAddr(), 600, Duration.ofMinutes(1));
     } catch (IdentityRequestLimiter.RateLimited limited) {
-      response.setHeader(HttpHeaders.RETRY_AFTER, limited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+      response.setHeader(
+          HttpHeaders.RETRY_AFTER, limited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
       error(response, 429, "RATE_LIMITED");
       return;
     }

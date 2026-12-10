@@ -21,10 +21,10 @@ class CryptoServiceTest {
         encrypted.ciphertext(),
         crypto.encrypt("secret", "entity/SANDBOX/account/api_key").ciphertext());
     assertThrows(
-        IllegalStateException.class,
+        CryptoService.CryptoOperationException.class,
         () -> crypto.decrypt(encrypted.ciphertext(), 1, "entity/LIVE/account/api_key"));
     assertThrows(
-        IllegalStateException.class,
+        CryptoService.CryptoOperationException.class,
         () -> crypto.decrypt(encrypted.ciphertext(), 1, "entity/SANDBOX/other/api_key"));
     assertFalse(encrypted.toString().contains(encrypted.ciphertext()));
   }
@@ -37,9 +37,10 @@ class CryptoServiceTest {
     assertEquals(2, next.keyVersion());
     assertEquals("secret", new CryptoService(K2, 2, "").decrypt(next.ciphertext(), 2, "scope"));
     assertThrows(
-        IllegalStateException.class,
+        CryptoService.CryptoOperationException.class,
         () -> new CryptoService(K2, 2, "").decrypt(old.ciphertext(), 1, "scope"));
-    assertThrows(IllegalStateException.class, () -> rotated.decrypt("corrupt", 2, "scope"));
+    assertThrows(
+        CryptoService.CryptoOperationException.class, () -> rotated.decrypt("corrupt", 2, "scope"));
     assertThrows(IllegalStateException.class, () -> new CryptoService(K1, 1, "1:" + K2));
   }
 }

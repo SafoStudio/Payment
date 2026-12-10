@@ -20,6 +20,7 @@ import com.safostudio.payment.user.auth.DatabaseUserDetailsService;
 import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import com.safostudio.payment.user.auth.service.IdentityTokenService;
 import com.safostudio.payment.user.auth.service.IdentityTokenService.Purpose;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -231,7 +232,8 @@ class OrganizationAccessIT {
 
     var batch =
         post(
-            aliceSession, "/graphql",
+            aliceSession,
+            "/graphql",
             List.of(Map.of("query", CURRENT), Map.of("query", CURRENT)),
             Map.of("X-Organization-Id", a.toString()));
     assertEquals(400, batch.statusCode(), batch.body());
@@ -243,14 +245,19 @@ class OrganizationAccessIT {
     String organizationName = "GraphQL request limit " + UUID.randomUUID();
     String aliased =
         IntStream.range(0, 17)
-            .mapToObj(i -> "change" + i + ":createOrganization(name:\"" + organizationName + "\"){organization{id}}")
+            .mapToObj(
+                i ->
+                    "change"
+                        + i
+                        + ":createOrganization(name:\""
+                        + organizationName
+                        + "\"){organization{id}}")
             .collect(Collectors.joining(" ", "mutation {", "}"));
     String deep = "{me{" + "nested{".repeat(12) + "id" + "}".repeat(14);
     String fragmentFields =
-        IntStream.range(0, 20)
-            .mapToObj(i -> "field" + i + ":id")
-            .collect(Collectors.joining(" "));
-    String expanded = "{me{" + "...Wide ".repeat(25) + "}} fragment Wide on User {" + fragmentFields + "}";
+        IntStream.range(0, 20).mapToObj(i -> "field" + i + ":id").collect(Collectors.joining(" "));
+    String expanded =
+        "{me{" + "...Wide ".repeat(25) + "}} fragment Wide on User {" + fragmentFields + "}";
 
     for (String document : List.of(aliased, deep, expanded)) {
       var response = gql(aliceSession, document, null);
@@ -263,8 +270,7 @@ class OrganizationAccessIT {
   }
 
   @Test
-  void routingMetricsAndSavedPaymentRouteRequireTheAppropriateOrganizationScope()
-      throws Exception {
+  void routingMetricsAndSavedPaymentRouteRequireTheAppropriateOrganizationScope() throws Exception {
     var metrics = "{routingMetrics{accountId approvals declines submissions technicalErrors}}";
     var paymentRoute =
         "{paymentRouting(paymentId:\"%s\"){paymentId reason}}".formatted(UUID.randomUUID());
@@ -281,7 +287,8 @@ class OrganizationAccessIT {
     var other = loadCsrf(bobSession);
     String name = "CSRF fixture " + UUID.randomUUID();
     var mutation =
-        Map.of("query", "mutation{createOrganization(name:\"%s\"){organization{id}}}".formatted(name));
+        Map.of(
+            "query", "mutation{createOrganization(name:\"%s\"){organization{id}}}".formatted(name));
     var missing = postRaw(csrf.session(), "/graphql", mutation, Map.of());
     var wrongSession =
         postRaw(csrf.session(), "/graphql", mutation, Map.of("X-CSRF-TOKEN", other.token()));
@@ -308,8 +315,7 @@ class OrganizationAccessIT {
     assertEquals(403, postRaw(guest.session(), "/auth/login", credentials, Map.of()).statusCode());
 
     var login =
-        postRaw(
-            guest.session(), "/auth/login", credentials, Map.of("X-CSRF-TOKEN", guest.token()));
+        postRaw(guest.session(), "/auth/login", credentials, Map.of("X-CSRF-TOKEN", guest.token()));
     assertEquals(200, login.statusCode());
     var signedIn = responseSession(login).orElseThrow();
     assertNotEquals(guest.session(), signedIn);
@@ -328,20 +334,24 @@ class OrganizationAccessIT {
     assertEquals(200, logout.statusCode());
     assertTrue(
         logout.headers().allValues("Set-Cookie").stream()
-            .anyMatch(cookie -> cookie.startsWith("JSESSIONID=") && cookie.contains("Max-Age=0")));
+            .flatMap(header -> HttpCookie.parse(header).stream())
+            .anyMatch(cookie -> cookie.getName().equals("JSESSIONID") && cookie.hasExpired()));
     assertDenied(gql(aliceSession, CURRENT, a));
   }
 
   @Test
   void onlyTheOwnerCanRevokeAPasskeyAndItsIdentifierStaysRevoked() throws Exception {
     var credential = addPasskey(alice);
-    assertEquals(404, deletePasskey(bobSession, "/webauthn/credentials/" + credential).statusCode());
+    assertEquals(
+        404, deletePasskey(bobSession, "/webauthn/credentials/" + credential).statusCode());
     assertEquals(403, deletePasskey(aliceSession, "/webauthn/register/" + credential).statusCode());
-    assertEquals(1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+    assertEquals(
+        1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
 
     var removed = deletePasskey(aliceSession, "/webauthn/credentials/" + credential);
     assertEquals(200, removed.statusCode(), removed.body());
-    assertEquals(0, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+    assertEquals(
+        0, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
     assertDenied(gql(aliceSession, CURRENT, a));
     var reinsert = assertThrows(SQLException.class, () -> insertPasskey(alice, credential));
     assertEquals("23514", reinsert.getSQLState());
@@ -355,16 +365,23 @@ class OrganizationAccessIT {
     var blocked = deletePasskey(aliceSession, "/webauthn/credentials/" + credential);
     assertEquals(400, blocked.statusCode(), blocked.body());
     assertTrue(blocked.body().contains("account recovery"));
-    assertEquals(1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+    assertEquals(
+        1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
 
     var recovery = identityTokens.issue(aliceEmail, Purpose.RESET_PASSWORD).orElseThrow();
     var recovered =
-        post(null, "/auth/reset-password", Map.of("token", recovery.token(), "password", PASSWORD), Map.of());
+        post(
+            null,
+            "/auth/reset-password",
+            Map.of("token", recovery.token(), "password", PASSWORD),
+            Map.of());
     assertEquals(200, recovered.statusCode(), recovered.body());
     assertDenied(gql(aliceSession, CURRENT, a));
     var recoveredSession = login(alice);
-    assertEquals(1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
-    assertEquals(200, deletePasskey(recoveredSession, "/webauthn/credentials/" + credential).statusCode());
+    assertEquals(
+        1, count("SELECT count(*) FROM user_credentials WHERE credential_id=?", credential));
+    assertEquals(
+        200, deletePasskey(recoveredSession, "/webauthn/credentials/" + credential).statusCode());
   }
 
   private String addPasskey(UUID user) throws Exception {
@@ -379,14 +396,17 @@ class OrganizationAccessIT {
     ownerUpdate(
         """
         INSERT INTO user_credentials(credential_id,user_entity_user_id,public_key,signature_count,
-          uv_initialized,backup_eligible,authenticator_transports,public_key_credential_type,backup_state,label)
-        VALUES(?,?,?::bytea,0,true,false,'internal','public-key',false,'Test passkey')
+          uv_initialized,backup_eligible,authenticator_transports,public_key_credential_type,backup_state,last_used,label)
+        VALUES(?,?,?::bytea,0,true,false,'internal','public-key',false,clock_timestamp(),'Test passkey')
         """,
-        credential, webAuthnEntity(user), new byte[] {1});
+        credential,
+        webAuthnEntity(user),
+        new byte[] {1});
   }
 
   private static String webAuthnEntity(UUID id) {
-    return Base64.getUrlEncoder().withoutPadding()
+    return Base64.getUrlEncoder()
+        .withoutPadding()
         .encodeToString(id.toString().getBytes(StandardCharsets.UTF_8));
   }
 

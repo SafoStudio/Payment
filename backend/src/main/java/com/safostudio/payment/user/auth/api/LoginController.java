@@ -47,8 +47,7 @@ public class LoginController {
         return ResponseEntity.status(401).body(Map.of("error", "Invalid email or password"));
       var authentication =
           authenticationManager.authenticate(
-              UsernamePasswordAuthenticationToken.unauthenticated(
-                  email, request.getPassword()));
+              UsernamePasswordAuthenticationToken.unauthenticated(email, request.getPassword()));
       sessions.establish(authentication, http, response);
       var execution =
           authorization.resolve(null, Environment.SANDBOX, false, UUID.randomUUID().toString());

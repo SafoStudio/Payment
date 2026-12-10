@@ -417,6 +417,7 @@ class MockProviderHubIT extends RefundFixture {
 
   @Test
   void fencedNonExecutionUsesFrozenFallbackOnceAndReplaysTheOriginalPayment() throws Exception {
+    var fixtureAccount = root;
     var merchant = provisionMerchantRouting();
     configure("atlas-card", "CARD", "11", "FENCED_NON_EXECUTION");
     var primaryAccount = root;
@@ -428,7 +429,8 @@ class MockProviderHubIT extends RefundFixture {
     String snapshot = routingSnapshot();
     assertEquals(primaryRule.toString(), JSON.readTree(snapshot).path("ruleId").asString());
     assertEquals(
-        fallbackRule.toString(), JSON.readTree(snapshot).path("fallback").path("ruleId").asString());
+        fallbackRule.toString(),
+        JSON.readTree(snapshot).path("fallback").path("ruleId").asString());
     assertEquals(
         Reason.PRIORITY_RULE,
         ExecutionContexts.call(tenant, () -> routing.paymentRouting(payment)).reason());
@@ -457,7 +459,9 @@ class MockProviderHubIT extends RefundFixture {
                   AND a.provider_account_id=? AND a.dispatch_action='QUERY'
                   AND a.submission_count=1 AND e.accepted AND e.error_code='MOCK_KEY_FENCED'
                 """,
-                String.class, operation, primaryAccount));
+                String.class,
+                operation,
+                primaryAccount));
 
     finishPayment();
     assertEquals("SUCCEEDED", status());
@@ -480,7 +484,8 @@ class MockProviderHubIT extends RefundFixture {
         ownerJdbc()
             .queryForObject(
                 "SELECT count(*) FROM ledger_journals WHERE payment_id=? AND effect='CAPTURE'",
-                Integer.class, payment));
+                Integer.class,
+                payment));
     assertEquals(payment, submitRoutedPayment(merchant, "first-key"));
     assertEquals(payment, submitRoutedPayment(merchant, "alias-key"));
     assertEquals(snapshot, routingSnapshot());
@@ -512,7 +517,8 @@ class MockProviderHubIT extends RefundFixture {
         ownerJdbc()
             .queryForObject(
                 "SELECT binding_snapshot->>'bindingId' FROM refund_operations WHERE id=?",
-                String.class, refundOperation));
+                String.class,
+                refundOperation));
     new ExecutionRunner(refundStore, tx, provider).run(claim(refundOperation));
     assertEquals(
         "SUCCEEDED",
@@ -522,7 +528,10 @@ class MockProviderHubIT extends RefundFixture {
                 String.class,
                 refundOperation));
 
-    var metrics = ExecutionContexts.call(tenant, routing::metrics);
+    var metrics =
+        ExecutionContexts.call(tenant, routing::metrics).stream()
+            .filter(row -> !row.accountId().equals(fixtureAccount))
+            .toList();
     assertEquals(3, metrics.size());
     var rejected =
         metrics.stream()
@@ -533,7 +542,11 @@ class MockProviderHubIT extends RefundFixture {
     assertEquals(1, rejected.technicalErrors());
     assertEquals(0, rejected.approvals() + rejected.declines());
     assertTrue(rejected.p95Millis() >= 0);
-    for (var row : metrics.stream().filter(m -> m.accountId().equals(fallbackAccount)).toList()) {
+    var fallbackMetrics =
+        metrics.stream().filter(m -> m.accountId().equals(fallbackAccount)).toList();
+    assertEquals(
+        List.of("REFUND", "SALE"), fallbackMetrics.stream().map(m -> m.operationKind()).toList());
+    for (var row : fallbackMetrics) {
       assertEquals(1, row.submissions());
       assertEquals(1, row.approvals());
       assertEquals(0, row.technicalErrors());
@@ -567,7 +580,8 @@ class MockProviderHubIT extends RefundFixture {
         ownerJdbc()
             .queryForObject(
                 "SELECT dispatch_action FROM provider_attempts WHERE operation_id=?",
-                String.class, operation));
+                String.class,
+                operation));
     var metrics = ExecutionContexts.call(tenant, routing::metrics).getFirst();
     assertEquals(1, metrics.approvals());
     assertEquals(0, metrics.submissions());
@@ -620,7 +634,9 @@ class MockProviderHubIT extends RefundFixture {
     startRoutedPayment(merchant);
     runPayment();
     ownerJdbc()
-        .update("UPDATE merchant_provider_accounts SET sales_enabled=false WHERE id=?", fallbackBinding);
+        .update(
+            "UPDATE merchant_provider_accounts SET sales_enabled=false WHERE id=?",
+            fallbackBinding);
     runPayment();
     assertEquals("FAILED", status());
     assertEquals(1, attemptCount());
@@ -637,7 +653,7 @@ class MockProviderHubIT extends RefundFixture {
             () ->
                 keys.issue(
                     "Failover test",
-                    List.of("org:payment:create"),
+                    List.of("org:payment:create", "org:payment:read"),
                     Instant.now().plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS)));
     return keyAuthentication.authenticate(key.secret(), "sandbox-sale-failover");
   }
@@ -650,7 +666,10 @@ class MockProviderHubIT extends RefundFixture {
             INSERT INTO routing_rules(id,organization_id,environment,merchant_provider_account_id,method,currency,priority,enabled)
             VALUES(?,?,'SANDBOX',?,'CARD','USD',?,true)
             """,
-            rule, org, binding, priority);
+            rule,
+            org,
+            binding,
+            priority);
     return rule;
   }
 
@@ -686,20 +705,26 @@ class MockProviderHubIT extends RefundFixture {
   private int attemptCount() {
     return ownerJdbc()
         .queryForObject(
-            "SELECT count(*) FROM provider_attempts WHERE operation_id=?", Integer.class, operation);
+            "SELECT count(*) FROM provider_attempts WHERE operation_id=?",
+            Integer.class,
+            operation);
   }
 
   private UUID attemptKey(int number) {
     return ownerJdbc()
         .queryForObject(
             "SELECT provider_operation_id FROM provider_attempts WHERE operation_id=? AND attempt_number=?",
-            UUID.class, operation, number);
+            UUID.class,
+            operation,
+            number);
   }
 
   private String routingSnapshot() {
     return ownerJdbc()
         .queryForObject(
-            "SELECT routing_snapshot::text FROM payment_operations WHERE id=?", String.class, operation);
+            "SELECT routing_snapshot::text FROM payment_operations WHERE id=?",
+            String.class,
+            operation);
   }
 
   @Test
@@ -707,7 +732,17 @@ class MockProviderHubIT extends RefundFixture {
     for (String scenario : new String[] {"RATE_LIMIT", "DECLINE"}) {
       configure("atlas-card", "CARD", "11", scenario);
       create("CARD", 5000);
-      for (int i = 0; i < 6 && !status().equals("FAILED"); i++) runPayment();
+      runPayment();
+      if (scenario.equals("RATE_LIMIT")) {
+        assertEquals("PENDING", status());
+        for (int i = 0; i < 5 && !status().equals("FAILED"); i++) {
+          ownerJdbc()
+              .update(
+                  "UPDATE provider_execution_circuits SET open_until=clock_timestamp()-interval '1 second' WHERE provider_account_id=? AND open_until IS NOT NULL",
+                  root);
+          runPayment();
+        }
+      }
       assertEquals("FAILED", status());
       assertEquals(
           0L,

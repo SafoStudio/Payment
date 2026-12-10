@@ -111,7 +111,7 @@ class TreasuryIT extends RefundFixture {
   }
 
   void record(TreasuryRepository.Plan plan, String outcome, String reference) {
-    assertTrue(tx.write(executor, () -> treasuryStore.record(plan, outcome, reference)));
+    assertTrue(tx.write(executor, () -> treasuryStore.recordPayout(plan, outcome, reference)));
   }
 
   void finish(UUID payout) {
@@ -165,7 +165,7 @@ class TreasuryIT extends RefundFixture {
     assertEquals("QUERY", second.action());
     assertEquals(first.payoutId(), second.payoutId());
     assertFalse(
-        tx.write(executor, () -> treasuryStore.record(first, "CONFIRMED_SUCCESS", "stale")));
+        tx.write(executor, () -> treasuryStore.recordPayout(first, "CONFIRMED_SUCCESS", "stale")));
     record(second, "UNKNOWN", null);
     assertEquals("UNKNOWN", state(p));
     assertEquals(0, balance("MERCHANT_AVAILABLE").compareTo(new BigDecimal("20")));

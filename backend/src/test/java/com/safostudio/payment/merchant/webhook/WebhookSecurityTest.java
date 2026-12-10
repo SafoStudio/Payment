@@ -177,14 +177,15 @@ class WebhookSecurityTest {
       var result =
           new WebhookTransport(policy)
               .send(
-                  origin + "/events",
-                  Environment.SANDBOX,
-                  event,
-                  delivery,
-                  endpoint,
-                  2,
-                  secret,
-                  "{\"id\":\"" + event + "\"}");
+                  new WebhookTransport.Delivery(
+                      origin + "/events",
+                      Environment.SANDBOX,
+                      event,
+                      delivery,
+                      endpoint,
+                      2,
+                      secret,
+                      "{\"id\":\"" + event + "\"}"));
       assertEquals("REDIRECT_BLOCKED", result.error());
       assertEquals(302, result.status());
       assertEquals(1, received.get());

@@ -137,7 +137,11 @@ public class TreasuryService {
     return write(
         () ->
             repository.recovery(
-                refund, binding, amount == null ? null : CurrencyPolicy.parse(amount), key, reason));
+                refund,
+                binding,
+                amount == null ? null : CurrencyPolicy.parse(amount),
+                key,
+                reason));
   }
 
   public UUID approveRecovery(UUID id) {

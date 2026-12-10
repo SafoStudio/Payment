@@ -437,7 +437,7 @@ class RefundExecutionIT extends RefundFixture {
     assertFalse(
         tx.write(
             lease.execution(),
-            () -> refundExecution.record(lease, stale, ProviderResult.succeeded("late"))));
+            () -> refundExecution.recordResult(lease, stale, ProviderResult.succeeded("late"), 0)));
     ownerJdbc()
         .update("UPDATE service_grants SET revoked_at=now(),version=version+1 WHERE id=?", grant);
     assertThrows(
@@ -445,7 +445,9 @@ class RefundExecutionIT extends RefundFixture {
         () ->
             tx.write(
                 lease.execution(),
-                () -> refundExecution.record(lease, plan, ProviderResult.succeeded("late"))));
+                () ->
+                    refundExecution.recordResult(
+                        lease, plan, ProviderResult.succeeded("late"), 0)));
     assertThrows(
         DataAccessException.class,
         () ->

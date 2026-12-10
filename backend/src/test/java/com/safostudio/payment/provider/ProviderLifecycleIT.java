@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.safostudio.payment.organization.domain.OrganizationRole;
+import com.safostudio.payment.provider.crypto.CryptoService.CryptoOperationException;
 import com.safostudio.payment.provider.domain.ProviderCapability;
+import com.safostudio.payment.provider.repository.ProviderLifecycleRepository.BindingReview;
 import com.safostudio.payment.provider.repository.ProviderSecretRepository;
 import com.safostudio.payment.provider.service.ProviderSecrets;
 import com.safostudio.payment.provider.service.ProviderService;
@@ -177,7 +179,9 @@ class ProviderLifecycleIT {
                 admin,
                 () ->
                     providers.review(
-                        bindingA, 2, "VERIFIED", "merchant", null, null, true, true, true)));
+                        bindingA,
+                        2,
+                        new BindingReview("VERIFIED", "merchant", null, null, true, true, true))));
     assertThrows(
         AccessDeniedException.class,
         () ->
@@ -214,7 +218,10 @@ class ProviderLifecycleIT {
         reviewer,
         () ->
             providers.review(
-                bindingA, 2, "PENDING", "merchant-" + bindingA, null, null, false, true, true));
+                bindingA,
+                2,
+                new BindingReview(
+                    "PENDING", "merchant-" + bindingA, null, null, false, true, true)));
     assertThrows(
         BusinessException.class,
         () -> call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN)));
@@ -368,7 +375,7 @@ class ProviderLifecycleIT {
           "UPDATE provider_credentials SET ciphertext='corrupt' WHERE provider_account_id=? AND credential_key='webhook_secret'",
           root);
     }
-    assertThrows(IllegalStateException.class, () -> call(admin, () -> secrets.reencrypt(root)));
+    assertThrows(CryptoOperationException.class, () -> call(admin, () -> secrets.reencrypt(root)));
     assertEquals(
         List.of(0L, 0L),
         call(admin, () -> secrets.metadata(root)).stream().map(m -> m.version()).toList());
@@ -536,7 +543,10 @@ class ProviderLifecycleIT {
         reviewer,
         () ->
             providers.review(
-                binding, 0, "VERIFIED", "merchant-" + binding, null, null, true, true, true));
+                binding,
+                0,
+                new BindingReview(
+                    "VERIFIED", "merchant-" + binding, null, null, true, true, true)));
     call(reviewer, () -> providers.bindingCapability(binding, 1, "CARD", "USD", true, true, true));
   }
 

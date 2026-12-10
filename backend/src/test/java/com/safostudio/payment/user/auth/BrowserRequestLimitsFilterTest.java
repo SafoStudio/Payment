@@ -28,21 +28,25 @@ class BrowserRequestLimitsFilterTest {
     var userId = UUID.randomUUID();
     for (int i = 0; i < 180; i++)
       limits.check("graphql-user:" + userId, 180, Duration.ofMinutes(1));
-    var user = new AppUserDetails(userId, "member@example.test", null, true, List.of(), 0, Instant.now());
-    SecurityContextHolder.getContext().setAuthentication(
-        UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
+    var user =
+        new AppUserDetails(userId, "member@example.test", null, true, List.of(), 0, Instant.now());
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
     var filter = new BrowserRequestLimitsFilter(limits);
 
     var throttled = new MockHttpServletResponse();
     filter.doFilter(
-        new MockHttpServletRequest("POST", "/graphql"), throttled,
+        new MockHttpServletRequest("POST", "/graphql"),
+        throttled,
         (request, response) -> fail("A throttled request must stop before decoding"));
     assertEquals(429, throttled.getStatus());
 
     clearAuthentication();
     var guest = new MockHttpServletResponse();
     filter.doFilter(
-        new MockHttpServletRequest("POST", "/graphql"), guest,
+        new MockHttpServletRequest("POST", "/graphql"),
+        guest,
         (request, response) -> response.getWriter().write("guest"));
     assertEquals("guest", guest.getContentAsString());
   }

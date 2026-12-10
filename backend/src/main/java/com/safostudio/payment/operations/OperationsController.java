@@ -25,66 +25,95 @@ public class OperationsController {
   public record Observation(String at, String outcome, boolean accepted) {}
 
   public record Attempt(int number, String state, String adapter, List<Observation> observations) {}
+
   public record SupportGrant(UUID id, UUID supportUserId, String expiresAt) {}
 
   public record Timeline(
-      UUID paymentId, String state, String accountingStatus, boolean reviewRequired,
+      UUID paymentId,
+      String state,
+      String accountingStatus,
+      boolean reviewRequired,
       List<Attempt> attempts) {}
 
   @QueryMapping
   public Timeline operationalPaymentTimeline(
-      @Argument UUID paymentId, @Argument UUID supportGrantId, @ContextValue ExecutionContext executionContext) {
+      @Argument UUID paymentId,
+      @Argument UUID supportGrantId,
+      @ContextValue ExecutionContext executionContext) {
     return transactions.write(
         executionContext,
         () -> {
-          var result = jdbc.queryForObject(
-              "SELECT operational_payment_timeline(?,?)::text",
-              String.class, paymentId, supportGrantId);
+          var result =
+              jdbc.queryForObject(
+                  "SELECT operational_payment_timeline(?,?)::text",
+                  String.class,
+                  paymentId,
+                  supportGrantId);
           return result == null ? null : JSON.readValue(result, Timeline.class);
         });
   }
 
   @MutationMapping
   public UUID grantPaymentSupport(
-      @Argument UUID paymentId, @Argument UUID supportUserId, @ContextValue ExecutionContext executionContext) {
+      @Argument UUID paymentId,
+      @Argument UUID supportUserId,
+      @ContextValue ExecutionContext executionContext) {
     return transactions.write(
-        executionContext, () -> jdbc.queryForObject(
-            "SELECT grant_payment_support(?,?)", UUID.class, paymentId, supportUserId));
+        executionContext,
+        () ->
+            jdbc.queryForObject(
+                "SELECT grant_payment_support(?,?)", UUID.class, paymentId, supportUserId));
   }
 
   @QueryMapping
   public List<SupportGrant> paymentSupportGrants(
       @Argument UUID paymentId, @ContextValue ExecutionContext executionContext) {
-    return transactions.read(executionContext, () -> jdbc.query(
-        "SELECT * FROM list_payment_support(?)",
-        (row, index) -> new SupportGrant(
-            row.getObject("id", UUID.class),
-            row.getObject("support_user_id", UUID.class),
-            row.getTimestamp("expires_at").toInstant().toString()),
-        paymentId));
+    return transactions.read(
+        executionContext,
+        () ->
+            jdbc.query(
+                "SELECT * FROM list_payment_support(?)",
+                (row, index) ->
+                    new SupportGrant(
+                        row.getObject("id", UUID.class),
+                        row.getObject("support_user_id", UUID.class),
+                        row.getTimestamp("expires_at").toInstant().toString()),
+                paymentId));
   }
 
   @QueryMapping
   public boolean organizationSalesHold(
       @Argument UUID organizationId, @ContextValue ExecutionContext executionContext) {
-    return Boolean.TRUE.equals(transactions.read(
-        executionContext, () -> jdbc.queryForObject(
-            "SELECT get_organization_sales_hold(?)", Boolean.class, organizationId)));
+    return Boolean.TRUE.equals(
+        transactions.read(
+            executionContext,
+            () ->
+                jdbc.queryForObject(
+                    "SELECT get_organization_sales_hold(?)", Boolean.class, organizationId)));
   }
 
   @MutationMapping
   public boolean revokePaymentSupport(
       @Argument UUID grantId, @ContextValue ExecutionContext executionContext) {
-    return Boolean.TRUE.equals(transactions.write(
-        executionContext, () -> jdbc.queryForObject(
-            "SELECT revoke_payment_support(?)", Boolean.class, grantId)));
+    return Boolean.TRUE.equals(
+        transactions.write(
+            executionContext,
+            () -> jdbc.queryForObject("SELECT revoke_payment_support(?)", Boolean.class, grantId)));
   }
 
   @MutationMapping
   public boolean setOrganizationSalesHold(
-      @Argument UUID organizationId, @Argument boolean held, @ContextValue ExecutionContext executionContext) {
-    return Boolean.TRUE.equals(transactions.write(
-        executionContext, () -> jdbc.queryForObject(
-            "SELECT set_organization_sales_hold(?,?)", Boolean.class, organizationId, held)));
+      @Argument UUID organizationId,
+      @Argument boolean held,
+      @ContextValue ExecutionContext executionContext) {
+    return Boolean.TRUE.equals(
+        transactions.write(
+            executionContext,
+            () ->
+                jdbc.queryForObject(
+                    "SELECT set_organization_sales_hold(?,?)",
+                    Boolean.class,
+                    organizationId,
+                    held)));
   }
 }

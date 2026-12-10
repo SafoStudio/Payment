@@ -40,8 +40,9 @@ public class PasskeyRevocationService {
   private Result revokeLocked(ExecutionContext context, Bytes credentialId) {
     // A password reset and two concurrent removals must see the same serialized user state.
     var user = users.findByIdForUpdate(context.actorId()).orElse(null);
-    if (user == null || !user.isActive() || user.getAuthVersion() != context.authenticationVersion())
-      return Result.SESSION_EXPIRED;
+    if (user == null
+        || !user.isActive()
+        || user.getAuthVersion() != context.authenticationVersion()) return Result.SESSION_EXPIRED;
     var now = Instant.now();
     if (!RecentAuthentication.isRecent(context.authenticatedAt(), now))
       return Result.RECENT_AUTH_REQUIRED;

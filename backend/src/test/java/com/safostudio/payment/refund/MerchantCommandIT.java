@@ -516,7 +516,7 @@ class MerchantCommandIT extends RefundFixture {
         org,
         preferredBinding);
 
-    var key = issue("org:payment:create");
+    var key = issue("org:payment:create", "org:payment:read");
     var small = post("/payments", paymentBody("small-order", "5"), key.secret(), "small-key");
     assertEquals(202, small.statusCode(), small.body());
     var smallDecision = json.readTree(routingSnapshot(id(small)));

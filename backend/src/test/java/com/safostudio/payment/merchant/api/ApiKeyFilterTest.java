@@ -120,7 +120,12 @@ class ApiKeyFilterTest {
     var response = new MockHttpServletResponse();
 
     new ApiKeyFilter(keys, limiter)
-        .doFilter(request, response, (r, s) -> { throw new AssertionError("Request was dispatched"); });
+        .doFilter(
+            request,
+            response,
+            (r, s) -> {
+              throw new AssertionError("Request was dispatched");
+            });
 
     assertEquals(429, response.getStatus());
     assertTrue(response.getContentAsString().contains("RATE_LIMITED"));

@@ -25,10 +25,13 @@ export class PasskeyCredentialsService {
   }
 
   async remove(credentialId: string): Promise<void> {
-    const response = await browserFetch(`/webauthn/credentials/${encodeURIComponent(credentialId)}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    });
+    const response = await browserFetch(
+      `/webauthn/credentials/${encodeURIComponent(credentialId)}`,
+      {
+        method: 'DELETE',
+        credentials: 'include',
+      },
+    );
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       const message = typeof body?.error === 'string' ? body.error : 'Failed to remove passkey';

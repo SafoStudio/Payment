@@ -24,17 +24,25 @@ final class PasskeyCreationOptions implements PublicKeyCredentialCreationOptions
 
   @Override
   public void save(
-      HttpServletRequest request, HttpServletResponse response,
+      HttpServletRequest request,
+      HttpServletResponse response,
       @Nullable PublicKeyCredentialCreationOptions options) {
-    // load claims the challenge once. The framework's subsequent clear must leave newer options alone.
+    // load claims the challenge once. The framework's subsequent clear must leave newer options
+    // alone.
     if (options == null) return;
     var user = currentUser();
     if (user == null) return;
-    request.getSession().setAttribute(
-        ATTRIBUTE,
-        new Challenge(
-            options, user.getUserId(), user.getAuthVersion(), user.getAuthenticatedAt(),
-            clock.instant().plus(CHALLENGE_AGE), new AtomicBoolean()));
+    request
+        .getSession()
+        .setAttribute(
+            ATTRIBUTE,
+            new Challenge(
+                options,
+                user.getUserId(),
+                user.getAuthVersion(),
+                user.getAuthenticatedAt(),
+                clock.instant().plus(CHALLENGE_AGE),
+                new AtomicBoolean()));
   }
 
   @Override

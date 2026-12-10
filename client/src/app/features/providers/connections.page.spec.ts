@@ -183,21 +183,19 @@ describe('Connection form scope lifecycle', () => {
     const fixture = TestBed.createComponent(ConnectionsPage);
     const view: HTMLElement = fixture.nativeElement;
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const form = view.querySelector('form')!;
-    const input = form.querySelector('input')!;
+    const input = await vi.waitFor(() => {
+      fixture.detectChanges();
+      const field = view.querySelector<HTMLInputElement>('input[name="paymentId"]');
+      expect(field).not.toBeNull();
+      return field!;
+    });
+    const form = input.form!;
     input.value = '31699f4d-ef28-43e3-a1be-8cbe9439db02';
     input.dispatchEvent(new Event('input'));
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(query).toHaveBeenCalledWith(
-      PaymentRoutingDocument,
-      { paymentId: input.value },
-      scope(),
-    );
+    expect(query).toHaveBeenCalledWith(PaymentRoutingDocument, { paymentId: input.value }, scope());
     expect(view.querySelector('dl')?.textContent).toContain('could never execute');
     expect(view.querySelector('dl')?.textContent).toContain('fallback-rule');
 

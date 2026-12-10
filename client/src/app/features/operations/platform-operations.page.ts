@@ -70,7 +70,9 @@ import { toErrorMessage } from '@shared/utils/error';
           </button>
         </form>
         @if (hold() !== null) {
-          <p role="status">{{ hold() ? 'New sales paused' : 'Organization sales hold inactive' }}</p>
+          <p role="status">
+            {{ hold() ? 'New sales paused' : 'Organization sales hold inactive' }}
+          </p>
           <button
             type="button"
             class="ui-button ui-button--secondary"
@@ -119,8 +121,10 @@ export class PlatformOperationsPage {
   protected async loadHold(): Promise<void> {
     const organizationId = this.organizationId.trim();
     await this.run(async () => {
+      this.hold.set(null);
       const result = await this.api.query(OrganizationSalesHoldDocument, { organizationId });
-      if (organizationId === this.organizationId.trim()) this.hold.set(result.organizationSalesHold);
+      if (organizationId === this.organizationId.trim())
+        this.hold.set(result.organizationSalesHold);
     });
   }
 
@@ -129,15 +133,19 @@ export class PlatformOperationsPage {
     const previous = this.hold();
     if (
       previous === null ||
-      !window.confirm(previous ? 'Release this sales hold?' : 'Pause new sales for this organization?')
+      !window.confirm(
+        previous ? 'Release this sales hold?' : 'Pause new sales for this organization?',
+      )
     )
       return;
     await this.run(async () => {
+      this.hold.set(null);
       const result = await this.api.mutate(SetOrganizationSalesHoldDocument, {
         organizationId,
         held: !previous,
       });
-      if (organizationId === this.organizationId.trim()) this.hold.set(result.setOrganizationSalesHold);
+      if (organizationId === this.organizationId.trim())
+        this.hold.set(result.setOrganizationSalesHold);
     });
   }
 

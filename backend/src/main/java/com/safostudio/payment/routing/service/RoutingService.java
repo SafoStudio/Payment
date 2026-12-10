@@ -78,9 +78,7 @@ public class RoutingService {
 
   public RoutingReadRepository.Explanation paymentRouting(UUID paymentId) {
     return tenant(
-        Permissions.Organization.PAYMENT_READ,
-        false,
-        () -> reads.payment(paymentId).orElse(null));
+        Permissions.Organization.PAYMENT_READ, false, () -> reads.payment(paymentId).orElse(null));
   }
 
   public List<RoutingReadRepository.Metrics> metrics() {

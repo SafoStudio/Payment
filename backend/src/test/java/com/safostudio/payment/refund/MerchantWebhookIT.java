@@ -382,7 +382,7 @@ class MerchantWebhookIT extends RefundFixture {
                 "SELECT ciphertext,master_version FROM merchant_webhook_keys WHERE endpoint_id=? AND signing_version=2",
                 original.endpoint().id());
     assertThrows(
-        IllegalStateException.class,
+        CryptoService.CryptoOperationException.class,
         () ->
             crypto.decrypt(
                 encrypted.get("ciphertext").toString(),
@@ -447,14 +447,15 @@ class MerchantWebhookIT extends RefundFixture {
         200,
         transport
             .send(
-                first.url(),
-                Environment.SANDBOX,
-                first.eventId(),
-                first.deliveryId(),
-                first.endpointId(),
-                first.signingVersion(),
-                secret,
-                first.body())
+                new WebhookTransport.Delivery(
+                    first.url(),
+                    Environment.SANDBOX,
+                    first.eventId(),
+                    first.deliveryId(),
+                    first.endpointId(),
+                    first.signingVersion(),
+                    secret,
+                    first.body()))
             .status());
     // Simulated process death after receiver commit: the successful response was never ACKed in
     // SQL.

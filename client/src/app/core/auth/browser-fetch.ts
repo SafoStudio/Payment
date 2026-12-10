@@ -41,7 +41,8 @@ export async function browserFetch(
 
   const origin = window.location.origin;
   const target = new URL(request?.url ?? String(input), origin);
-  if (target.origin !== origin) throw new Error('Browser commands must use the application origin.');
+  if (target.origin !== origin)
+    throw new Error('Browser commands must use the application origin.');
 
   const identity = identityRequests.capture();
   const caller = options?.signal ?? request?.signal;

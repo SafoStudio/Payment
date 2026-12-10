@@ -92,7 +92,8 @@ public class TenantAccountQuery {
   private AccountRepository.StatementCursor decodeCursor(String currency, String after) {
     if (after == null) return null;
     int split = after.lastIndexOf('.');
-    if (split < 1 || after.length() > 1100)\r\n      throw BusinessException.validationError("Invalid statement cursor");
+    if (split < 1 || after.length() > 1100)
+      throw BusinessException.validationError("Invalid statement cursor");
     try {
       int line = Integer.parseInt(after.substring(split + 1));
       if (line < 1 || line > 100) throw new IllegalArgumentException();
@@ -102,7 +103,6 @@ public class TenantAccountQuery {
       throw BusinessException.validationError("Invalid statement cursor");
     }
   }
-
 
   private String nextCursor(
       String currency, List<AccountRepository.StatementEntry> shown, boolean more) {

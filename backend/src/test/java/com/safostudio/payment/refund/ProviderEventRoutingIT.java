@@ -140,7 +140,8 @@ class ProviderEventRoutingIT extends RefundFixture {
     var plan = tx.write(lease.execution(), () -> executions.prepare(lease));
     tx.write(
         lease.execution(),
-        () -> executions.record(lease, plan, ProviderResult.notSubmitted("BEFORE_ACCEPT")));
+        () ->
+            executions.recordResult(lease, plan, ProviderResult.notSubmitted("BEFORE_ACCEPT"), 0));
     var started = started(pending, plan, lease);
     var receipt = receive(started, ProviderResult.succeeded(started.reference()));
     assertEquals("ROUTED", route(receipt));
@@ -161,7 +162,7 @@ class ProviderEventRoutingIT extends RefundFixture {
     var plan = tx.write(lease.execution(), () -> executions.prepare(lease));
     tx.write(
         lease.execution(),
-        () -> executions.record(lease, plan, ProviderResult.unknown("LOST_RESPONSE")));
+        () -> executions.recordResult(lease, plan, ProviderResult.unknown("LOST_RESPONSE"), 0));
     var started = started(pending, plan, lease);
     assertEquals("ROUTED", route(receive(started, ProviderResult.succeeded(started.reference()))));
     remote.queryResult = ProviderResult.succeeded(started.reference());
@@ -646,7 +647,7 @@ class ProviderEventRoutingIT extends RefundFixture {
     var lease = claim();
     var plan = tx.write(lease.execution(), () -> executions.prepare(lease));
     var result = remote.execute(root, "mock", plan.request(Environment.SANDBOX), false);
-    tx.write(lease.execution(), () -> executions.record(lease, plan, result));
+    tx.write(lease.execution(), () -> executions.recordResult(lease, plan, result, 0));
     return started(pending, plan, lease);
   }
 
@@ -663,7 +664,7 @@ class ProviderEventRoutingIT extends RefundFixture {
     var lease = claim();
     var plan = tx.write(lease.execution(), () -> refundStore.prepare(lease));
     var result = remote.execute(root, "mock", plan.request(Environment.SANDBOX), false);
-    tx.write(lease.execution(), () -> refundStore.record(lease, plan, result));
+    tx.write(lease.execution(), () -> refundStore.recordResult(lease, plan, result, 0));
     return started(payment, plan, lease);
   }
 

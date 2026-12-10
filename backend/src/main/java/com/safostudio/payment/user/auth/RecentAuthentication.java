@@ -12,9 +12,7 @@ public final class RecentAuthentication {
   private RecentAuthentication() {}
 
   public static boolean isRecent(Instant signedInAt, Instant now) {
-    return signedInAt != null
-        && !signedInAt.isAfter(now)
-        && now.isBefore(signedInAt.plus(WINDOW));
+    return signedInAt != null && !signedInAt.isAfter(now) && now.isBefore(signedInAt.plus(WINDOW));
   }
 
   static void reject(HttpServletResponse response) {

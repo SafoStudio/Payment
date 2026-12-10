@@ -38,7 +38,9 @@ public class RequestCorrelation extends OncePerRequestFilter {
       chain.doFilter(request, response);
     } finally {
       if (response.getStatus() >= 500)
-        LOG.warn("HTTP operation failed status={} durationMs={}", response.getStatus(),
+        LOG.warn(
+            "HTTP operation failed status={} durationMs={}",
+            response.getStatus(),
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
       if (previous == null) MDC.remove(KEY);
       else MDC.put(KEY, previous);

@@ -39,7 +39,9 @@ import { toErrorMessage } from '@shared/utils/error';
             Support operator ID
             <input class="ui-control" name="operator" [(ngModel)]="supportUserId" />
           </label>
-          <button class="ui-button" [disabled]="busy() || !supportUserId.trim()">Grant access</button>
+          <button class="ui-button" [disabled]="busy() || !supportUserId.trim()">
+            Grant access
+          </button>
         </form>
         @for (entry of entries; track entry.id) {
           <p>
@@ -68,7 +70,9 @@ export class TenantPaymentSupportPage {
   private readonly api = inject(OrganizationApi);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly grants = signal<PaymentSupportGrantsQuery['paymentSupportGrants'] | null>(null);
+  protected readonly grants = signal<PaymentSupportGrantsQuery['paymentSupportGrants'] | null>(
+    null,
+  );
   protected paymentId = '';
   protected supportUserId = '';
 

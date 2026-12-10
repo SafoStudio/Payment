@@ -24,8 +24,7 @@ final class WebAuthnCredentialChangeFilter extends OncePerRequestFilter {
           PATHS.matcher(HttpMethod.POST, "/webauthn/register"));
   private static final RequestMatcher CHANGES =
       new OrRequestMatcher(
-          ENROLLMENT,
-          PATHS.matcher(HttpMethod.DELETE, "/webauthn/credentials/{credentialId}"));
+          ENROLLMENT, PATHS.matcher(HttpMethod.DELETE, "/webauthn/credentials/{credentialId}"));
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {

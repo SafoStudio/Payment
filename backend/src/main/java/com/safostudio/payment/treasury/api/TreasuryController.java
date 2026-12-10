@@ -32,7 +32,8 @@ public class TreasuryController {
       @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(
         executionContext,
-        () -> treasury.requestImport(accountId, parseInstant(from), parseInstant(until), reference));
+        () ->
+            treasury.requestImport(accountId, parseInstant(from), parseInstant(until), reference));
   }
 
   private static Instant parseInstant(String timestamp) {

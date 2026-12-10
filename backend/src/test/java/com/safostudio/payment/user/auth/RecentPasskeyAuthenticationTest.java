@@ -86,7 +86,8 @@ class RecentPasskeyAuthenticationTest {
   private static void authenticate(UUID id, long version, Instant signedInAt) {
     var principal =
         new AppUserDetails(id, id + "@example.test", null, true, List.of(), version, signedInAt);
-    SecurityContextHolder.getContext().setAuthentication(
-        UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
   }
 }

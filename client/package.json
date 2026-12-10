@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "codegen": "graphql-codegen --config codegen.ts",
+    "pretest": "npm run codegen",
     "prestart": "npm run codegen",
     "prebuild": "npm run codegen && npm run lint && npm run format:check",
     "lint": "eslint . --max-warnings 0",

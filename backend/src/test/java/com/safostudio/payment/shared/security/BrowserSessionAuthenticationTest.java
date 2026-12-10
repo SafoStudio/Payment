@@ -52,7 +52,9 @@ class BrowserSessionAuthenticationTest {
     assertNull(csrf.loadToken(request));
     var stamp =
         (AppUserDetails)
-            request.getSession(false).getAttribute(BrowserSessionAuthenticationStrategy.SESSION_IDENTITY);
+            request
+                .getSession(false)
+                .getAttribute(BrowserSessionAuthenticationStrategy.SESSION_IDENTITY);
     assertEquals(user, stamp.getUserId());
     assertEquals(5, stamp.getAuthVersion());
     assertEquals(SIGN_IN, stamp.getAuthenticatedAt());
@@ -62,14 +64,18 @@ class BrowserSessionAuthenticationTest {
   @Test
   void disabledIdentityCannotEstablishAPasskeySession() {
     var preLogin = request.getSession().getId();
-    var strategy = new BrowserSessionAuthenticationStrategy(email -> identity(user, false, 5), csrf);
+    var strategy =
+        new BrowserSessionAuthenticationStrategy(email -> identity(user, false, 5), csrf);
 
     assertThrows(
         SessionAuthenticationException.class,
         () -> strategy.onAuthentication(passkeyIdentity(), request, response));
 
     assertEquals(preLogin, request.getSession(false).getId());
-    assertNull(request.getSession(false).getAttribute(BrowserSessionAuthenticationStrategy.SESSION_IDENTITY));
+    assertNull(
+        request
+            .getSession(false)
+            .getAttribute(BrowserSessionAuthenticationStrategy.SESSION_IDENTITY));
   }
 
   @Test
@@ -81,14 +87,18 @@ class BrowserSessionAuthenticationTest {
             response,
             (req, res) -> {
               var principal =
-                  (AppUserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+                  (AppUserDetails)
+                      SecurityContextHolder.getContext().getAuthentication().getPrincipal();
               assertEquals(SIGN_IN, principal.getAuthenticatedAt());
               assertNull(principal.getPassword());
             });
     var session = (MockHttpSession) request.getSession(false);
 
     filter(identity(user, true, 5), SIGN_IN.plus(MAX_AGE))
-        .doFilter(request, response, (req, res) -> assertNull(SecurityContextHolder.getContext().getAuthentication()));
+        .doFilter(
+            request,
+            response,
+            (req, res) -> assertNull(SecurityContextHolder.getContext().getAuthentication()));
 
     assertTrue(session.isInvalid());
   }
@@ -99,13 +109,17 @@ class BrowserSessionAuthenticationTest {
     var session = (MockHttpSession) request.getSession(false);
 
     filter(identity(user, true, 6), SIGN_IN.plusSeconds(5))
-        .doFilter(request, response, (req, res) -> assertNull(SecurityContextHolder.getContext().getAuthentication()));
+        .doFilter(
+            request,
+            response,
+            (req, res) -> assertNull(SecurityContextHolder.getContext().getAuthentication()));
 
     assertTrue(session.isInvalid());
   }
 
   private AppUserDetailsNormalizingFilter filter(AppUserDetails fresh, Instant now) {
-    return new AppUserDetailsNormalizingFilter(email -> fresh, Clock.fixed(now, ZoneOffset.UTC), MAX_AGE);
+    return new AppUserDetailsNormalizingFilter(
+        email -> fresh, Clock.fixed(now, ZoneOffset.UTC), MAX_AGE);
   }
 
   private void establish() {

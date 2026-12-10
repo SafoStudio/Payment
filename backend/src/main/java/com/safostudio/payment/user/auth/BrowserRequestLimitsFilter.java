@@ -59,7 +59,8 @@ final class BrowserRequestLimitsFilter extends OncePerRequestFilter {
         limiter.check("passkey-login:" + request.getRemoteAddr(), 60);
       }
     } catch (IdentityRequestLimiter.RateLimited limited) {
-      response.setHeader(HttpHeaders.RETRY_AFTER, limited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+      response.setHeader(
+          HttpHeaders.RETRY_AFTER, limited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
       reject(response, 429, "RATE_LIMITED");
       return;
     }

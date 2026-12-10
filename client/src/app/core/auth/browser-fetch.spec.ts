@@ -35,7 +35,9 @@ describe('browser requests with a session CSRF token', () => {
     const network = vi
       .fn()
       .mockResolvedValueOnce(token('old-token'))
-      .mockResolvedValueOnce(new Response(null, { status: 403, headers: { 'X-CSRF-Rejected': '1' } }))
+      .mockResolvedValueOnce(
+        new Response(null, { status: 403, headers: { 'X-CSRF-Rejected': '1' } }),
+      )
       .mockResolvedValueOnce(token('new-token'))
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', network);
@@ -65,7 +67,11 @@ describe('browser requests with a session CSRF token', () => {
     complete(token('old-session'));
     await rejected;
 
-    expect(network.mock.calls.map(([url]) => url)).toEqual(['/auth/csrf', '/auth/csrf', '/graphql']);
+    expect(network.mock.calls.map(([url]) => url)).toEqual([
+      '/auth/csrf',
+      '/auth/csrf',
+      '/graphql',
+    ]);
     expect(network.mock.calls[2][1].headers.get('X-CSRF-TOKEN')).toBe('new-session');
   });
 
@@ -74,9 +80,9 @@ describe('browser requests with a session CSRF token', () => {
     vi.stubGlobal('fetch', network);
 
     await browserFetch('/webauthn/credentials');
-    await expect(browserFetch('https://outside.example.test/graphql', { method: 'POST' })).rejects.toThrow(
-      'application origin',
-    );
+    await expect(
+      browserFetch('https://outside.example.test/graphql', { method: 'POST' }),
+    ).rejects.toThrow('application origin');
 
     expect(network.mock.calls.map(([url]) => url)).toEqual(['/webauthn/credentials']);
   });
@@ -91,7 +97,9 @@ describe('browser requests with a session CSRF token', () => {
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', network);
 
-    await expect(browserFetch('/webauthn/register/options', { method: 'POST' })).rejects.toMatchObject({
+    await expect(
+      browserFetch('/webauthn/register/options', { method: 'POST' }),
+    ).rejects.toMatchObject({
       code: 'RECENT_AUTH_REQUIRED',
     });
     await browserFetch('/graphql', { method: 'POST' });

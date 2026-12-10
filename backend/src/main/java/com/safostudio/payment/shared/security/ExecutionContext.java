@@ -46,13 +46,40 @@ public record ExecutionContext(
   }
 
   public ExecutionContext(
-      Scope scope, Actor actor, UUID actorId, String actorEmail, long authenticationVersion,
-      UUID organizationId, UUID platformEntityId, Environment environment, Set<String> permissions,
-      long authorizationVersion, String correlationId, String causationId, UUID serviceGrantId,
-      UUID automationRunId, UUID initiatedBy, Instant authenticatedAt) {
-    this(scope, actor, actorId, actorEmail, authenticationVersion, organizationId, platformEntityId,
-        environment, permissions, authorizationVersion, correlationId, causationId, serviceGrantId,
-        automationRunId, initiatedBy, authenticatedAt, null);
+      Scope scope,
+      Actor actor,
+      UUID actorId,
+      String actorEmail,
+      long authenticationVersion,
+      UUID organizationId,
+      UUID platformEntityId,
+      Environment environment,
+      Set<String> permissions,
+      long authorizationVersion,
+      String correlationId,
+      String causationId,
+      UUID serviceGrantId,
+      UUID automationRunId,
+      UUID initiatedBy,
+      Instant authenticatedAt) {
+    this(
+        scope,
+        actor,
+        actorId,
+        actorEmail,
+        authenticationVersion,
+        organizationId,
+        platformEntityId,
+        environment,
+        permissions,
+        authorizationVersion,
+        correlationId,
+        causationId,
+        serviceGrantId,
+        automationRunId,
+        initiatedBy,
+        authenticatedAt,
+        null);
   }
 
   public ExecutionContext {
@@ -82,7 +109,9 @@ public record ExecutionContext(
     if (actor == Actor.SERVICE && (serviceGrantId == null || scope == Scope.IDENTITY))
       throw new IllegalArgumentException("Service execution requires an explicit scoped grant");
     if (automationSource != null
-        && (actor != Actor.SERVICE || automationRunId == null || environment == null
+        && (actor != Actor.SERVICE
+            || automationRunId == null
+            || environment == null
             || (scope == Scope.PLATFORM && platformEntityId == null)))
       throw new IllegalArgumentException("Automation requires a scoped service grant and a run ID");
     if (scope != Scope.ORGANIZATION && permissions.stream().anyMatch(p -> p.startsWith("org:")))
