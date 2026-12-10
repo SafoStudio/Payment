@@ -9,6 +9,7 @@ The database has a new incompatible baseline for empty databases, with organizat
 | Path | Purpose |
 | --- | --- |
 | [backend/](backend/README.md) | Java 21, Spring Boot 4.0.6, Spring GraphQL, Spring Data JDBC, and Flyway. The backend guide covers architecture, database relationships, and data flows. |
+| [ops/](ops/README.md) | Staging deployment, operations, query measurements, and backup and recovery. |
 | [client/](client/README.md) | Angular 22, TypeScript, urql, and GraphQL Code Generator. The frontend guide covers routes, sessions, generated types, and builds. |
 | [mock-providers/](mock-providers/README.md) | Separate local HTTP simulator with four fictitious PSPs, persistent operations, partial refunds, hosted checkout and signed callbacks. No external PSP account or PostgreSQL is needed for this module. |
 | [docker-compose.yml](docker-compose.yml) | PostgreSQL 17 and pgAdmin 8 for local development. |

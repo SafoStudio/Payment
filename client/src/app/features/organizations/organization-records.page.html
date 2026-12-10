@@ -102,6 +102,27 @@
           <p>{{ entry.result }}</p>
           <p>{{ entry.createdAt }} · {{ entry.actorKind }} {{ entry.actorId }}</p>
           <p>Subject {{ entry.subjectId }} · Request {{ entry.correlationId }}</p>
+          @if (entry.reasonCode) {
+            <p>Reason {{ entry.reasonCode }}</p>
+          }
+          @if (entry.source) {
+            <p>Source {{ entry.source }}</p>
+          }
+          @if (entry.serviceGrantId) {
+            <p>Service grant {{ entry.serviceGrantId }}</p>
+          }
+          @if (entry.automationRunId) {
+            <p>Automation run {{ entry.automationRunId }}</p>
+          }
+          @if (entry.initiatedBy) {
+            <p>Initiator {{ entry.initiatedBy }}</p>
+          }
+          @if (entry.approvalId) {
+            <p>Approval {{ entry.approvalId }}</p>
+          }
+          @if (entry.causationId) {
+            <p>Related record {{ entry.causationId }}</p>
+          }
         </article>
       } @empty {
         @if (!busy()) {

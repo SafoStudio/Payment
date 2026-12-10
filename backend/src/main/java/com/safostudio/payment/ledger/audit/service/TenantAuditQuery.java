@@ -26,6 +26,13 @@ public class TenantAuditQuery {
       String actorKind,
       UUID actorId,
       String correlationId,
+      String source,
+      UUID serviceGrantId,
+      UUID automationRunId,
+      UUID initiatedBy,
+      UUID approvalId,
+      String reasonCode,
+      String causationId,
       String createdAt) {}
 
   public record Page(List<Entry> items, boolean hasMore, String nextCursor) {}
@@ -50,6 +57,13 @@ public class TenantAuditQuery {
                               r.actorKind(),
                               r.actorId(),
                               r.correlationId(),
+                              r.source(),
+                              r.serviceGrantId(),
+                              r.automationRunId(),
+                              r.initiatedBy(),
+                              r.approvalId(),
+                              r.reasonCode(),
+                              r.causationId(),
                               r.createdAt().toString()))
                   .toList();
           boolean more = rows.size() > 50;

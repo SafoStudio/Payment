@@ -2,6 +2,7 @@ package com.safostudio.payment.treasury.service;
 
 import com.safostudio.payment.provider.service.TreasuryGateway;
 import com.safostudio.payment.shared.cursor.ScopedCursorCodec;
+import com.safostudio.payment.shared.money.CurrencyPolicy;
 import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
@@ -86,7 +87,7 @@ public class TreasuryService {
 
   public UUID request(
       UUID binding, UUID destination, String amount, String currency, String key, String reason) {
-    var money = new Money(new BigDecimal(amount), currency).positive();
+    var money = Money.parse(amount, currency).positive();
     return write(
         () -> repository.request(binding, destination, money.amount(), currency, key, reason));
   }
@@ -124,7 +125,7 @@ public class TreasuryService {
   }
 
   public UUID hold(UUID org, UUID binding, String amount, String currency, String reason) {
-    var money = new Money(new BigDecimal(amount), currency).positive();
+    var money = Money.parse(amount, currency).positive();
     return write(() -> repository.hold(org, binding, money.amount(), currency, reason));
   }
 
@@ -136,7 +137,7 @@ public class TreasuryService {
     return write(
         () ->
             repository.recovery(
-                refund, binding, amount == null ? null : new BigDecimal(amount), key, reason));
+                refund, binding, amount == null ? null : CurrencyPolicy.parse(amount), key, reason));
   }
 
   public UUID approveRecovery(UUID id) {

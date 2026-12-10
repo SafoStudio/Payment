@@ -21,6 +21,17 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   {
+    id: 'payment-operations',
+    label: 'Payment operations',
+    icon: '≡',
+    permissions: [
+      'platform:case:read',
+      'platform:reconciliation:read',
+      'platform:provider_account:manage',
+    ],
+    link: '/platform/operations',
+  },
+  {
     id: 'treasury',
     label: 'Treasury & reconciliation',
     icon: '¤',

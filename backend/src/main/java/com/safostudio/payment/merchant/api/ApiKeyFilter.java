@@ -1,6 +1,7 @@
 package com.safostudio.payment.merchant.api;
 
 import com.safostudio.payment.merchant.service.ApiKeyAuthentication;
+import com.safostudio.payment.shared.security.RequestCorrelation;
 import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -35,7 +36,7 @@ final class ApiKeyFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    response.setHeader(REQUEST_ID_HEADER, UUID.randomUUID().toString());
+    response.setHeader(REQUEST_ID_HEADER, RequestCorrelation.id());
     response.setHeader("Cache-Control", "no-store");
     try {
       requests.check("merchant-api-ip:" + request.getRemoteAddr(), 600, Duration.ofMinutes(1));

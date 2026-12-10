@@ -87,6 +87,14 @@ export const routes: Routes = [
             loadComponent: () =>
               import('@features/integrations/webhooks.page').then((m) => m.WebhooksPage),
           },
+          {
+            path: 'payment-support',
+            data: { permission: 'org:support_access:grant' },
+            loadComponent: () =>
+              import('@features/operations/tenant-payment-support.page').then(
+                (m) => m.TenantPaymentSupportPage,
+              ),
+          },
           ...[
             { path: 'accounts', permission: 'org:ledger:read' },
             { path: 'fees', permission: 'org:fee:read' },
@@ -109,6 +117,20 @@ export const routes: Routes = [
         loadComponent: () =>
           import('@features/providers/platform-providers.page').then(
             (m) => m.PlatformProvidersPage,
+          ),
+      },
+      {
+        path: 'platform/operations',
+        canActivate: [
+          permissionGuard([
+            'platform:case:read',
+            'platform:reconciliation:read',
+            'platform:provider_account:manage',
+          ]),
+        ],
+        loadComponent: () =>
+          import('@features/operations/platform-operations.page').then(
+            (m) => m.PlatformOperationsPage,
           ),
       },
       {

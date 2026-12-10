@@ -10,8 +10,6 @@ spring:
     scheduling:
       pool:
         size: 2
-  config:
-    import: optional:file:../.env[.properties]
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT}/${POSTGRES_DB}
     username: ${POSTGRES_APP_USER}
@@ -74,6 +72,26 @@ server:
     mime-types: application/json,application/graphql+json
     min-response-size: 2048
 
+management:
+  server:
+    port: 8081
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+        add-additional-paths: true
+      group:
+        readiness:
+          include: readinessState,db
+
 logging:
   level:
     com.safostudio: INFO
@@ -99,6 +117,8 @@ logging:
       file-name-pattern: '${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz'
 
 payment:
+  operations:
+    metrics-enabled: ${PAYMENT_OPERATIONS_METRICS_ENABLED:false}
   security:
     rp-id: ${PAYMENT_WEBAUTHN_RP_ID:localhost}
     browser-origins: ${PAYMENT_BROWSER_ORIGINS:http://localhost:4200,http://localhost:8080}
@@ -123,3 +143,10 @@ payment:
     previous-keys: ${PROVIDER_PREVIOUS_KEYS:}
   platform:
     entity-id: ${PLATFORM_ENTITY_ID:10000000-0000-0000-0000-000000000001}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: '!prod'
+    import: optional:file:../.env[.properties]

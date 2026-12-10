@@ -1,0 +1,33 @@
+type OperationalProviderObservation {
+  at: String!
+  outcome: String!
+  accepted: Boolean!
+}
+type OperationalPaymentAttempt {
+  number: Int!
+  state: String!
+  adapter: String!
+  observations: [OperationalProviderObservation!]!
+}
+type OperationalPaymentTimeline {
+  paymentId: ID!
+  state: String!
+  accountingStatus: String!
+  reviewRequired: Boolean!
+  attempts: [OperationalPaymentAttempt!]!
+}
+type PaymentSupportGrant {
+  id: ID!
+  supportUserId: ID!
+  expiresAt: String!
+}
+extend type Query {
+  operationalPaymentTimeline(paymentId: ID!, supportGrantId: ID): OperationalPaymentTimeline
+  paymentSupportGrants(paymentId: ID!): [PaymentSupportGrant!]!
+  organizationSalesHold(organizationId: ID!): Boolean!
+}
+extend type Mutation {
+  grantPaymentSupport(paymentId: ID!, supportUserId: ID!): ID!
+  revokePaymentSupport(grantId: ID!): Boolean!
+  setOrganizationSalesHold(organizationId: ID!, held: Boolean!): Boolean!
+}

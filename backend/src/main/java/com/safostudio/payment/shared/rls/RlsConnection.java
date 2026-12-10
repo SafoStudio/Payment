@@ -40,7 +40,8 @@ final class RlsConnection implements Connection {
           + "set_config('app.platform_entity_id', ?, true), set_config('app.actor_id', ?, true), "
           + "set_config('app.permissions', ?, true), set_config('app.authentication_version', ?, true), "
           + "set_config('app.authorization_version', ?, true), set_config('app.service_grant_id', ?, true), "
-          + "set_config('app.authenticated_at', ?, true)";
+          + "set_config('app.authenticated_at', ?, true), set_config('app.automation_run_id', ?, true), "
+          + "set_config('app.initiated_by', ?, true), set_config('app.automation_source', ?, true)";
 
   private final Connection delegate;
   private ExecutionContext cachedContext;
@@ -92,10 +93,13 @@ final class RlsConnection implements Connection {
     ps.setString(12, Long.toString(context.authorizationVersion()));
     ps.setString(13, uuidOrEmpty(context.serviceGrantId()));
     ps.setString(14, instantOrEmpty(context.authenticatedAt()));
+    ps.setString(15, uuidOrEmpty(context.automationRunId()));
+    ps.setString(16, uuidOrEmpty(context.initiatedBy()));
+    ps.setString(17, context.automationSource() == null ? "" : context.automationSource().name());
   }
 
   private static void bindEmpty(PreparedStatement ps) throws SQLException {
-    for (int i = 1; i <= 14; i++) {
+    for (int i = 1; i <= 17; i++) {
       ps.setString(i, "");
     }
   }

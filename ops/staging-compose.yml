@@ -1,0 +1,132 @@
+name: payment-staging
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: payment_staging
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./bootstrap-postgres.sh:/docker-entrypoint-initdb.d/10-payment.sh:ro
+    secrets: [postgres_password, POSTGRES_APP_PASSWORD, app_worker_password, migrator_password]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, payment_staging]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    profiles: [migration]
+    image: ${FLYWAY_IMAGE:-flyway/flyway:11}
+    entrypoint: [/bin/sh, /release/flyway-staging.sh]
+    command: [migrate]
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/payment_staging
+      FLYWAY_USER: payment_migrator
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_CLEAN_DISABLED: 'true'
+      FLYWAY_VALIDATE_ON_MIGRATE: 'true'
+    volumes:
+      - ./flyway-staging.sh:/release/flyway-staging.sh:ro
+      - ../backend/src/main/resources/db/migration:/flyway/sql:ro
+    secrets: [migrator_password]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: payment-api:${RELEASE_TAG:-local}
+    build:
+      context: ..
+      target: api
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_staging
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      POSTGRES_APP_USER: app_user
+      PAYMENT_WEBAUTHN_RP_ID: ${STAGING_RP_ID:?Set the staging WebAuthn RP ID}
+      PAYMENT_BROWSER_ORIGINS: ${STAGING_ORIGIN:?Set the staging HTTPS origin}
+      PAYMENT_OPERATIONS_METRICS_ENABLED: 'true'
+      PROVIDER_ACTIVE_KEY_VERSION: ${PROVIDER_ACTIVE_KEY_VERSION:-1}
+      MERCHANT_EXECUTION_ENABLED: ${MERCHANT_EXECUTION_ENABLED:-false}
+      MERCHANT_EXECUTION_SERVICE_ID: ${MERCHANT_EXECUTION_SERVICE_ID:-}
+      MERCHANT_WEBHOOKS_ENABLED: ${MERCHANT_WEBHOOKS_ENABLED:-false}
+      MERCHANT_WEBHOOK_SERVICE_ID: ${MERCHANT_WEBHOOK_SERVICE_ID:-}
+      TREASURY_WORKER_ENABLED: ${TREASURY_WORKER_ENABLED:-false}
+      TREASURY_SERVICE_ID: ${TREASURY_SERVICE_ID:-}
+      TREASURY_GRANT_ID: ${TREASURY_GRANT_ID:-}
+      PAYMENT_MOCK_WEBHOOKS_ENABLED: ${PAYMENT_MOCK_WEBHOOKS_ENABLED:-false}
+    secrets:
+      - POSTGRES_APP_PASSWORD
+      - PROVIDER_CREDENTIALS_KEY
+      - PROVIDER_PREVIOUS_KEYS
+      - source: app_worker_password
+        target: MERCHANT_WORKER_PASSWORD
+      - source: app_worker_password
+        target: TREASURY_WORKER_PASSWORD
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: payment-web:${RELEASE_TAG:-local}
+    build:
+      context: ..
+      target: web
+    ports:
+      - '${STAGING_BIND_ADDRESS:-127.0.0.1}:${STAGING_PORT:-8443}:443'
+    volumes:
+      - ${STAGING_TLS_DIRECTORY:?Set the staging TLS directory}:/run/tls:ro
+    depends_on: [api]
+
+  simulator:
+    profiles: [simulator]
+    image: payment-simulator:${RELEASE_TAG:-local}
+    build:
+      context: ..
+      target: simulator
+    network_mode: service:api
+    environment:
+      SERVER_ADDRESS: 127.0.0.1
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      MOCK_PSP_DATA_FILE: /app/state/provider.json
+    volumes:
+      - simulator-data:/app/state
+    secrets: [MOCK_PSP_ADMIN_KEY]
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    network_mode: service:api
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.listen-address=127.0.0.1:9090
+      - --storage.tsdb.path=/prometheus
+
+secrets:
+  postgres_password:
+    file: ${STAGING_SECRETS_DIRECTORY:?Set the staging secret directory}/postgres_password
+  POSTGRES_APP_PASSWORD:
+    file: ${STAGING_SECRETS_DIRECTORY}/app_password
+  app_worker_password:
+    file: ${STAGING_SECRETS_DIRECTORY}/app_worker_password
+  migrator_password:
+    file: ${STAGING_SECRETS_DIRECTORY}/migrator_password
+  PROVIDER_CREDENTIALS_KEY:
+    file: ${STAGING_SECRETS_DIRECTORY}/provider_credentials_key
+  PROVIDER_PREVIOUS_KEYS:
+    file: ${STAGING_SECRETS_DIRECTORY}/provider_previous_keys
+  MOCK_PSP_ADMIN_KEY:
+    file: ${STAGING_SECRETS_DIRECTORY}/mock_psp_admin_key
+
+volumes:
+  postgres-data:
+  simulator-data:
+  prometheus-data:

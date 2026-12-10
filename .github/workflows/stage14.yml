@@ -1,0 +1,104 @@
+name: Stage 14 release checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPASSWORD: ci-postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ci-postgres
+      POSTGRES_APP_PASSWORD: ci-runtime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: chmod +x backend/mvnw
+      - run: npm ci --prefix client
+      - run: npm run check
+      - run: sh docker/init-test-db.sh
+      - run: npm run test:tenancy
+      - run: npm --prefix client test -- --watch=false
+
+  staging-package:
+    runs-on: ubuntu-latest
+    env:
+      STAGING_RP_ID: localhost
+      STAGING_ORIGIN: https://localhost:8443
+      STAGING_SECRETS_DIRECTORY: ${{ runner.temp }}/payment-stage-secrets
+      STAGING_TLS_DIRECTORY: ${{ runner.temp }}/payment-stage-tls
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare disposable credentials and certificate
+        run: |
+          mkdir -p "$STAGING_SECRETS_DIRECTORY" "$STAGING_TLS_DIRECTORY"
+          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/postgres_password"
+          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/app_password"
+          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/app_worker_password"
+          openssl rand -hex 24 > "$STAGING_SECRETS_DIRECTORY/migrator_password"
+          openssl rand -base64 32 | tr -d '\n' > "$STAGING_SECRETS_DIRECTORY/provider_credentials_key"
+          : > "$STAGING_SECRETS_DIRECTORY/provider_previous_keys"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost -keyout "$STAGING_TLS_DIRECTORY/tls.key" \
+            -out "$STAGING_TLS_DIRECTORY/tls.crt"
+      - name: Apply and validate migrations under the isolated migrator
+        run: |
+          docker compose -f ops/staging-compose.yml run --rm migrate migrate
+          docker compose -f ops/staging-compose.yml run --rm migrate validate
+          docker compose -f ops/staging-compose.yml run --rm migrate migrate
+      - name: Build and start the production profile
+        run: docker compose -f ops/staging-compose.yml --profile monitoring up -d --build
+      - name: Check published readiness and private metrics
+        run: |
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 \
+            --cacert "$STAGING_TLS_DIRECTORY/tls.crt" https://localhost:8443/readyz
+          docker compose -f ops/staging-compose.yml exec -T prometheus \
+            wget -qO- http://127.0.0.1:8081/actuator/prometheus | grep -Fx 'payment_operations_snapshot_up 1.0'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --cacert "$STAGING_TLS_DIRECTORY/tls.crt" https://localhost:8443/actuator/prometheus)" = 404
+      - name: Restore staging schema into a separate disposable database
+        run: |
+          docker compose -f ops/staging-compose.yml exec -T postgres \
+            pg_dump -U postgres -d payment_staging --format=custom > "$RUNNER_TEMP/payment-stage.dump"
+          docker compose -f ops/staging-compose.yml exec -T postgres \
+            createdb -U postgres -O payment_migrator payment_restore
+          docker compose -f ops/staging-compose.yml exec -T postgres \
+            pg_restore -U postgres -d payment_restore --exit-on-error --single-transaction \
+            < "$RUNNER_TEMP/payment-stage.dump"
+          for database in payment_staging payment_restore; do
+            docker compose -f ops/staging-compose.yml exec -T postgres \
+              psql -X -v ON_ERROR_STOP=1 -U postgres -d "$database" -Atc \
+              'SELECT version, checksum FROM flyway_schema_history WHERE success ORDER BY installed_rank' \
+              > "$RUNNER_TEMP/$database.history"
+          done
+          test -s "$RUNNER_TEMP/payment_restore.history"
+          cmp "$RUNNER_TEMP/payment_staging.history" "$RUNNER_TEMP/payment_restore.history"
+      - name: Recheck readiness after an API restart
+        run: |
+          docker compose -f ops/staging-compose.yml restart api
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 \
+            --cacert "$STAGING_TLS_DIRECTORY/tls.crt" "$STAGING_ORIGIN/readyz"
+      - name: Remove disposable containers and volumes
+        if: always()
+        run: docker compose -f ops/staging-compose.yml --profile monitoring down --volumes

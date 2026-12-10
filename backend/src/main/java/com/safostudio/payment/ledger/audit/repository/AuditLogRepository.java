@@ -25,6 +25,13 @@ public class AuditLogRepository {
       String actorKind,
       UUID actorId,
       String correlationId,
+      String source,
+      UUID serviceGrantId,
+      UUID automationRunId,
+      UUID initiatedBy,
+      UUID approvalId,
+      String reasonCode,
+      String causationId,
       Instant createdAt) {}
 
   public List<Entry> page(int limit, DataScope.Cursor after) {
@@ -42,6 +49,13 @@ public class AuditLogRepository {
                 r.getString("actor_kind"),
                 r.getObject("actor_id", UUID.class),
                 r.getString("correlation_id"),
+                r.getString("source"),
+                r.getObject("service_grant_id", UUID.class),
+                r.getObject("automation_run_id", UUID.class),
+                r.getObject("initiated_by", UUID.class),
+                r.getObject("approval_id", UUID.class),
+                r.getString("reason_code"),
+                r.getString("causation_id"),
                 r.getTimestamp("created_at").toInstant()),
         s.kind().name(),
         s.id(),

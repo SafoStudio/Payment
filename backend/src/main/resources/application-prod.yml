@@ -1,4 +1,8 @@
 spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  flyway:
+    enabled: false
   devtools:
     restart:
       enabled: false
@@ -16,6 +20,12 @@ server:
     session:
       cookie:
         secure: true
+
+logging:
+  structured:
+    format:
+      console: logstash
+      file: logstash
 
 payment:
   security:

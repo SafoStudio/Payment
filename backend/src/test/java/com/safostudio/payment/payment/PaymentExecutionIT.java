@@ -193,6 +193,68 @@ class PaymentExecutionIT {
   }
 
   @Test
+  void salesHoldStopsNewAndUnsentSalesButPreservesQueriesAndOtherTenants() throws Exception {
+    var remotePayment = create(command("prepared-before-hold", "100"));
+    var first = claimPayment(remotePayment);
+    var original = tx.write(first.execution(), () -> repository.prepare(first));
+    assertEquals(ExecutionPlan.Action.SUBMIT, original.action());
+    assertTrue(tx.write(first.execution(), () -> repository.record(first, original, ProviderResult.unknown("LOST"))));
+    var unsent = create(command("unsent-before-hold", "100"));
+
+    var operator = platformUser(user, "PLATFORM_ADMIN", "platform:provider_account:manage");
+    assertTrue(tx.write(operator, () -> runtime.queryForObject(
+        "SELECT set_organization_sales_hold(?,true)", Boolean.class, org)));
+    assertThrows(DataAccessException.class, () -> create(command("blocked-by-hold", "100")));
+    assertEquals(remotePayment, create(command("prepared-before-hold", "100")));
+
+    var unsentLease = claimPayment(unsent);
+    assertEquals(ExecutionPlan.Action.ACK,
+        tx.write(unsentLease.execution(), () -> repository.prepare(unsentLease)).action());
+    var recovery = claimPayment(remotePayment);
+    var query = tx.write(recovery.execution(), () -> repository.prepare(recovery));
+    assertEquals(ExecutionPlan.Action.QUERY, query.action());
+    assertEquals(original.providerOperationId(), query.providerOperationId());
+
+    var other = new PaymentCommand(otherBinding, Money.parse("100", "USD"), "CARD",
+        "other-tenant", "other-tenant", deadline, 5000);
+    assertTrue(ExecutionContexts.call(otherTenant, () -> commands.create(other, grant)) != null);
+    assertFalse(tx.write(operator, () -> runtime.queryForObject(
+        "SELECT set_organization_sales_hold(?,false)", Boolean.class, org)));
+    assertTrue(create(command("after-hold", "100")) != null);
+  }
+
+  @Test
+  void supportRequiresAnOwnerGrantForThisPaymentAndLogsAccessForTheTenant() {
+    var supportUser = UUID.randomUUID();
+    ownerJdbc().update(
+        "INSERT INTO users(id,email,first_name,last_name,status,email_verified_at) VALUES(?,?,'Support','Fixture','ACTIVE',now())",
+        supportUser, supportUser + "@execution.example");
+    var support = platformUser(supportUser, "PLATFORM_SUPPORT", "platform:case:read");
+    var payment = create(command("support-timeline", "100"));
+    var secondPayment = create(command("other-support-timeline", "100"));
+    assertThrows(DataAccessException.class, () -> tx.write(support, () -> runtime.queryForObject(
+        "SELECT operational_payment_timeline(?,NULL)::text", String.class, payment)));
+    assertThrows(DataAccessException.class, () -> tx.write(otherTenant, () -> runtime.queryForObject(
+        "SELECT grant_payment_support(?,?)", UUID.class, payment, supportUser)));
+
+    var supportGrant = tx.write(tenant, () -> runtime.queryForObject(
+        "SELECT grant_payment_support(?,?)", UUID.class, payment, supportUser));
+    assertThrows(DataAccessException.class, () -> tx.write(support, () -> runtime.queryForObject(
+        "SELECT operational_payment_timeline(?,?)::text", String.class, secondPayment, supportGrant)));
+    var timeline = tx.write(support, () -> runtime.queryForObject(
+        "SELECT operational_payment_timeline(?,?)::text", String.class, payment, supportGrant));
+    assertTrue(timeline.contains(payment.toString()));
+    assertEquals(1L, ownerJdbc().queryForObject(
+        "SELECT count(*) FROM audit_log WHERE organization_id=? AND subject_id=? AND action='PAYMENT_SUPPORT_VIEWED'",
+        Long.class, org, payment));
+
+    assertTrue(tx.write(tenant, () -> runtime.queryForObject(
+        "SELECT revoke_payment_support(?)", Boolean.class, supportGrant)));
+    assertThrows(DataAccessException.class, () -> tx.write(support, () -> runtime.queryForObject(
+        "SELECT operational_payment_timeline(?,?)::text", String.class, payment, supportGrant)));
+  }
+
+  @Test
   void acceptedCommandIsAtomicAndReplayNeverChangesRoutingOrCreatesAnotherOperation() {
     var command = command("same-key", "100");
     var payment = create(command);
@@ -1380,6 +1442,14 @@ class PaymentExecutionIT {
 
   private JdbcTemplate ownerJdbc() {
     return new JdbcTemplate(new DriverManagerDataSource(database, ownerUser, ownerPassword));
+  }
+
+  private ExecutionContext platformUser(UUID actor, String role, String permission) {
+    ownerJdbc().update("INSERT INTO platform_user_roles(user_id,role) VALUES(?,?)", actor, role);
+    return new ExecutionContext(
+        Scope.PLATFORM, Actor.USER, actor, actor + "@execution.example", 0, null, entity,
+        Environment.SANDBOX, Set.of(permission), 0, UUID.randomUUID().toString(), null,
+        null, null, null, Instant.now());
   }
 
   private Connection owner() throws SQLException {

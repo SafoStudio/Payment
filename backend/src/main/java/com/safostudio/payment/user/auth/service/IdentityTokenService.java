@@ -6,7 +6,7 @@ import com.safostudio.payment.shared.security.SecureTokens;
 import com.safostudio.payment.user.service.UserService;
 import java.sql.Timestamp;
 import java.sql.Types;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
@@ -34,6 +34,7 @@ public class IdentityTokenService {
 
   private final JdbcTemplate jdbc;
   private final PasswordEncoder passwords;
+  private final Clock clock;
 
   @Transactional
   public Optional<Dispatch> issue(String email, Purpose purpose) {
@@ -48,7 +49,7 @@ public class IdentityTokenService {
                 purpose.name(),
                 SecureTokens.hash(token),
                 Timestamp.from(
-                    Instant.now().plusSeconds(purpose == Purpose.VERIFY_EMAIL ? 1800 : 900))));
+                    clock.instant().plusSeconds(purpose == Purpose.VERIFY_EMAIL ? 1800 : 900))));
     return issued ? Optional.of(new Dispatch(canonical, purpose, token)) : Optional.empty();
   }
 

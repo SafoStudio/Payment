@@ -43,6 +43,13 @@ type OrganizationAuditEntry {
   actorKind: String!
   actorId: ID!
   correlationId: String!
+  source: String
+  serviceGrantId: ID
+  automationRunId: ID
+  initiatedBy: ID
+  approvalId: ID
+  reasonCode: String
+  causationId: String
   createdAt: String!
 }
 type OrganizationAuditPage {

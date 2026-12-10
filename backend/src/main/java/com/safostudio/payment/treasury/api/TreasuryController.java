@@ -1,9 +1,12 @@
 package com.safostudio.payment.treasury.api;
 
+import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.treasury.repository.TreasuryRepository;
 import com.safostudio.payment.treasury.service.TreasuryService;
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,12 +32,19 @@ public class TreasuryController {
       @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(
         executionContext,
-        () ->
-            treasury.requestImport(
-                accountId,
-                java.time.Instant.parse(from),
-                java.time.Instant.parse(until),
-                reference));
+        () -> treasury.requestImport(accountId, parseInstant(from), parseInstant(until), reference));
+  }
+
+  private static Instant parseInstant(String timestamp) {
+    try {
+      var instant = Instant.parse(timestamp);
+      // The import protocol uses epoch milliseconds.
+      instant.toEpochMilli();
+      return instant;
+    } catch (DateTimeException | ArithmeticException invalid) {
+      throw BusinessException.validationError(
+          "Expected an ISO-8601 instant within epoch millisecond range");
+    }
   }
 
   @QueryMapping

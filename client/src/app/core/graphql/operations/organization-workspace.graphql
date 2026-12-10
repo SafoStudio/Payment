@@ -52,6 +52,13 @@ query OrganizationAudit($after: String) {
       actorKind
       actorId
       correlationId
+      source
+      serviceGrantId
+      automationRunId
+      initiatedBy
+      approvalId
+      reasonCode
+      causationId
       createdAt
     }
     hasMore

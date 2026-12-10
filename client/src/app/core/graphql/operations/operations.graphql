@@ -1,0 +1,37 @@
+query OperationalPaymentTimeline($paymentId: ID!, $supportGrantId: ID) {
+  operationalPaymentTimeline(paymentId: $paymentId, supportGrantId: $supportGrantId) {
+    paymentId
+    state
+    accountingStatus
+    reviewRequired
+    attempts {
+      number
+      state
+      adapter
+      observations {
+        at
+        outcome
+        accepted
+      }
+    }
+  }
+}
+query OrganizationSalesHold($organizationId: ID!) {
+  organizationSalesHold(organizationId: $organizationId)
+}
+mutation SetOrganizationSalesHold($organizationId: ID!, $held: Boolean!) {
+  setOrganizationSalesHold(organizationId: $organizationId, held: $held)
+}
+query PaymentSupportGrants($paymentId: ID!) {
+  paymentSupportGrants(paymentId: $paymentId) {
+    id
+    supportUserId
+    expiresAt
+  }
+}
+mutation GrantPaymentSupport($paymentId: ID!, $supportUserId: ID!) {
+  grantPaymentSupport(paymentId: $paymentId, supportUserId: $supportUserId)
+}
+mutation RevokePaymentSupport($grantId: ID!) {
+  revokePaymentSupport(grantId: $grantId)
+}

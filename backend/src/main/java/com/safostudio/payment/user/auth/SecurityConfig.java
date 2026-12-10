@@ -7,11 +7,14 @@ import com.safostudio.payment.shared.security.BrowserSessionAuthenticationStrate
 import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import com.safostudio.payment.user.repository.UserRepository;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -65,12 +68,16 @@ public class SecurityConfig {
       ExecutionTransactions transactions,
       UserRepository users,
       IdentityRequestLimiter limits,
+      Clock clock,
+      Environment environment,
       @Value("${payment.security.session-max-age:PT12H}") Duration sessionMaxAge,
       @Value("${payment.security.rp-id:localhost}") String relyingParty,
       @Value("${payment.security.browser-origins:http://localhost:4200,http://localhost:8080}")
           String[] browserOrigins) {
+    boolean prod = environment.acceptsProfiles(Profiles.of("prod"));
+    validateBrowserOrigins(relyingParty, browserOrigins, prod);
     AppUserDetailsNormalizingFilter normalizerFilter =
-        new AppUserDetailsNormalizingFilter(uds, Clock.systemUTC(), sessionMaxAge);
+        new AppUserDetailsNormalizingFilter(uds, clock, sessionMaxAge);
 
     WebAuthnTransactionFilter webauthnTxFilter =
         new WebAuthnTransactionFilter(
@@ -114,7 +121,7 @@ public class SecurityConfig {
                     .rpName("Payment Platform")
                     .allowedOrigins(browserOrigins)
                     .disableDefaultRegistrationPage(true)
-                    .creationOptionsRepository(new PasskeyCreationOptions(Clock.systemUTC()))
+                    .creationOptionsRepository(new PasskeyCreationOptions(clock))
                     .withObjectPostProcessor(
                         new ObjectPostProcessor<WebAuthnAuthenticationFilter>() {
                           @Override
@@ -138,6 +145,23 @@ public class SecurityConfig {
         .addFilterAfter(new WebAuthnCredentialChangeFilter(), LogoutFilter.class)
         .addFilterBefore(webauthnTxFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
+  }
+
+  private static void validateBrowserOrigins(String rpId, String[] origins, boolean prod) {
+    if (origins.length == 0) throw new IllegalStateException("Browser origins must be configured");
+    for (String entry : origins) {
+      var origin = URI.create(entry);
+      var host = origin.getHost();
+      boolean https = "https".equals(origin.getScheme());
+      if (host == null
+          || !(host.equals(rpId) || host.endsWith("." + rpId))
+          || origin.getRawUserInfo() != null
+          || origin.getRawQuery() != null
+          || origin.getRawFragment() != null
+          || !origin.getRawPath().isEmpty()
+          || (!https && (prod || !"http".equals(origin.getScheme()) || !"localhost".equals(host))))
+        throw new IllegalStateException("Invalid configured browser origin for the WebAuthn RP");
+    }
   }
 
   @Bean

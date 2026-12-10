@@ -3,6 +3,7 @@ package com.safostudio.payment.organization.api;
 import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
+import com.safostudio.payment.shared.security.RequestCorrelation;
 import graphql.ExecutionResult;
 import graphql.GraphqlErrorBuilder;
 import graphql.language.Field;
@@ -71,6 +72,9 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
           "organizationStatement",
           "organizationFeeAgreements",
           "organizationAudit",
+          "grantPaymentSupport",
+          "revokePaymentSupport",
+          "paymentSupportGrants",
           "organizationNotifications",
           "markOrganizationNotificationRead");
   private static final Set<String> PROVIDER_TENANT =
@@ -90,6 +94,9 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
   private static final Set<String> PROVIDER_PLATFORM =
       Set.of(
           "platformProviderCatalog",
+          "operationalPaymentTimeline",
+          "setOrganizationSalesHold",
+          "organizationSalesHold",
           "settlementBatches",
           "treasuryPosition",
           "requestSettlementImport",
@@ -178,12 +185,12 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
       ExecutionContext context =
           scope.providerPlatform()
               ? authorization.resolvePlatformData(
-                  selection.environment(), UUID.randomUUID().toString())
+                  selection.environment(), RequestCorrelation.id())
               : authorization.resolve(
                   selection.organizationId(),
                   selection.environment(),
                   scope.platform(),
-                  UUID.randomUUID().toString());
+                  RequestCorrelation.id());
       request.configureExecutionInput(
           (input, builder) ->
               builder.graphQLContext(c -> c.put("executionContext", context)).build());

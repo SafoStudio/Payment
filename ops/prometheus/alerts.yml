@@ -1,0 +1,24 @@
+groups:
+  - name: payment
+    rules:
+      - alert: PaymentMetricsUnavailable
+        expr: up{job="payment"} == 0 or payment_operations_snapshot_up{job="payment"} == 0 or absent(payment_operations_snapshot_up{job="payment"})
+        for: 2m
+      - alert: PaymentWorkerQueueLag
+        expr: payment_operations_queue_lag_seconds > 120
+        for: 5m
+      - alert: PaymentProviderOutcomesUnknown
+        expr: payment_operations_unknown_payments + payment_operations_unknown_refunds > 0
+        for: 10m
+      - alert: PaymentAccountingException
+        expr: payment_operations_accounting_exceptions > 0
+        for: 1m
+      - alert: PaymentWebhookDeadLetter
+        expr: payment_operations_dead_webhook_deliveries > 0
+        for: 5m
+      - alert: PaymentReconciliationGap
+        expr: payment_operations_open_reconciliation_cases > 0
+        for: 15m
+      - alert: PaymentProviderSaturation
+        expr: payment_operations_saturated_provider_accounts > 0
+        for: 5m

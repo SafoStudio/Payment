@@ -76,6 +76,7 @@ class RlsConnectionTest {
   void clearsPlatformActorPermissionsVersionsAndServiceGrantOnConnectionReuse() throws Exception {
     var source = tenant();
     var grant = UUID.randomUUID();
+    var run = UUID.randomUUID();
     var service =
         new ExecutionContext(
             ExecutionContext.Scope.ORGANIZATION,
@@ -91,9 +92,10 @@ class RlsConnectionTest {
             "worker-correlation",
             null,
             grant,
-            null,
-            null,
-            Instant.now());
+            run,
+            source.actorId(),
+            Instant.now(),
+            ExecutionContext.AutomationSource.SYSTEM_RULE);
     ExecutionContexts.callChecked(service, () -> connection.prepareStatement("SELECT 1"));
     connection.rollback();
     connection.prepareStatement("SELECT 1");
@@ -101,12 +103,18 @@ class RlsConnectionTest {
     verify(statement).setString(12, "7");
     verify(statement).setString(13, grant.toString());
     verify(statement).setString(14, service.authenticatedAt().toString());
+    verify(statement).setString(15, run.toString());
+    verify(statement).setString(16, source.actorId().toString());
+    verify(statement).setString(17, "SYSTEM_RULE");
     verify(statement).setString(9, "");
     verify(statement).setString(10, "[]");
     verify(statement).setString(11, "");
     verify(statement).setString(12, "");
     verify(statement).setString(13, "");
     verify(statement).setString(14, "");
+    verify(statement).setString(15, "");
+    verify(statement).setString(16, "");
+    verify(statement).setString(17, "");
   }
 
   private static ExecutionContext tenant() {
