@@ -19,6 +19,11 @@ export class AppError extends Error {
 
 export function toAppError(error: unknown): AppError {
   if (error instanceof CombinedError) {
+    const status = error.response instanceof Response ? error.response.status : undefined;
+    if (status === 429)
+      return new AppError('BAD_REQUEST', 'Too many requests. Try again shortly.', 'RATE_LIMITED');
+    if (status === 413)
+      return new AppError('BAD_REQUEST', 'This request is too large.', 'PAYLOAD_TOO_LARGE');
     if (error.networkError) {
       return new AppError('NETWORK', 'Network error. Check your connection and try again.');
     }

@@ -35,6 +35,11 @@ import reactor.core.publisher.Mono;
 @Component
 @RequiredArgsConstructor
 public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
+  private static final int MAX_ROOT_FIELDS = 16;
+  private static final int MAX_EXPANDED_SELECTIONS = 500;
+  private static final int MAX_FIELD_DEPTH = 12;
+  private static final int MAX_SELECTION_NESTING = 48;
+
   private static final Set<String> TENANT =
       Set.of(
           "currentOrganization",
@@ -144,6 +149,8 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     Set<String> fields;
     try {
       fields = rootFields(request);
+    } catch (QueryLimitExceeded limit) {
+      return failure(request, limit.getMessage(), "QUERY_LIMIT_EXCEEDED", ErrorType.BAD_REQUEST);
     } catch (InvalidSyntaxException invalid) {
       return chain.next(request);
     }
@@ -261,24 +268,54 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
     var fragments =
         document.getDefinitionsOfType(FragmentDefinition.class).stream()
             .collect(Collectors.toMap(FragmentDefinition::getName, f -> f, (a, b) -> a));
-    var fields = new HashSet<String>();
-    collect(selected.get().getSelectionSet(), fragments, new HashSet<>(), fields);
-    return fields;
+    var shape = new QueryShape(fragments);
+    shape.visit(selected.get().getSelectionSet(), 1, 1);
+    return shape.roots;
   }
 
-  private static void collect(
-      SelectionSet selection,
-      Map<String, FragmentDefinition> fragments,
-      Set<String> visited,
-      Set<String> fields) {
-    for (var item : selection.getSelections()) {
-      if (item instanceof Field field) fields.add(field.getName());
-      else if (item instanceof InlineFragment inline)
-        collect(inline.getSelectionSet(), fragments, visited, fields);
-      else if (item instanceof FragmentSpread spread && visited.add(spread.getName())) {
-        var fragment = fragments.get(spread.getName());
-        if (fragment != null) collect(fragment.getSelectionSet(), fragments, visited, fields);
+  /** Traverses the selected operation once for scope and work limits, including expanded aliases. */
+  private static final class QueryShape {
+    private final Map<String, FragmentDefinition> fragments;
+    private final Set<String> roots = new HashSet<>();
+    private final Set<String> activeFragments = new HashSet<>();
+    private int selections;
+    private int rootFields;
+
+    QueryShape(Map<String, FragmentDefinition> fragments) {
+      this.fragments = fragments;
+    }
+
+    void visit(SelectionSet selection, int depth, int nesting) {
+      if (depth > MAX_FIELD_DEPTH || nesting > MAX_SELECTION_NESTING)
+        throw new QueryLimitExceeded("GraphQL selection is too deep");
+      for (var item : selection.getSelections()) {
+        if (++selections > MAX_EXPANDED_SELECTIONS)
+          throw new QueryLimitExceeded("GraphQL selection contains too many fields");
+        if (item instanceof Field field) {
+          if (depth == 1) {
+            if (++rootFields > MAX_ROOT_FIELDS)
+              throw new QueryLimitExceeded("GraphQL operation contains too many root fields");
+            roots.add(field.getName());
+          }
+          if (field.getSelectionSet() != null)
+            visit(field.getSelectionSet(), depth + 1, nesting + 1);
+        } else if (item instanceof InlineFragment inline) {
+          visit(inline.getSelectionSet(), depth, nesting + 1);
+        } else if (item instanceof FragmentSpread spread) {
+          var name = spread.getName();
+          var fragment = fragments.get(name);
+          if (fragment != null && activeFragments.add(name)) {
+            visit(fragment.getSelectionSet(), depth, nesting + 1);
+            activeFragments.remove(name);
+          }
+        }
       }
+    }
+  }
+
+  private static final class QueryLimitExceeded extends RuntimeException {
+    QueryLimitExceeded(String message) {
+      super(message);
     }
   }
 }

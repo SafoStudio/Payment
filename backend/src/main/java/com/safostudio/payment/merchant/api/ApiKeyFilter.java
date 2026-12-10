@@ -1,15 +1,18 @@
 package com.safostudio.payment.merchant.api;
 
 import com.safostudio.payment.merchant.service.ApiKeyAuthentication;
+import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.UUID;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -20,9 +23,11 @@ final class ApiKeyFilter extends OncePerRequestFilter {
   private static final String REQUEST_ID_HEADER = "X-Request-Id";
   static final String UNAUTHENTICATED = "UNAUTHENTICATED";
   private final ApiKeyAuthentication keys;
+  private final IdentityRequestLimiter requests;
 
-  ApiKeyFilter(ApiKeyAuthentication keys) {
+  ApiKeyFilter(ApiKeyAuthentication keys, IdentityRequestLimiter requests) {
     this.keys = keys;
+    this.requests = requests;
   }
 
   @Override
@@ -32,6 +37,13 @@ final class ApiKeyFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     response.setHeader(REQUEST_ID_HEADER, UUID.randomUUID().toString());
     response.setHeader("Cache-Control", "no-store");
+    try {
+      requests.check("merchant-api-ip:" + request.getRemoteAddr(), 600, Duration.ofMinutes(1));
+    } catch (IdentityRequestLimiter.RateLimited limited) {
+      response.setHeader(HttpHeaders.RETRY_AFTER, limited.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+      error(response, 429, "RATE_LIMITED");
+      return;
+    }
     if (hasScopeOverride(request)) {
       error(response, 400, "API_KEY_SCOPE_IS_FIXED");
       return;

@@ -29,17 +29,6 @@ public interface UserRepository extends CrudRepository<User, UUID> {
       @Param("lastName") String lastName,
       @Param("passwordHash") String passwordHash);
 
-  @Query("SELECT * FROM users WHERE status = 'ACTIVE'")
-  List<User> findAllActive();
-
-  @Query(
-      """
-          SELECT u.* FROM users u
-          JOIN platform_user_roles r ON r.user_id = u.id
-          WHERE r.role = :roleCode
-          """)
-  List<User> findAllByRoleCode(@Param("roleCode") String roleCode);
-
   @Query(
       """
       SELECT u.* FROM users u

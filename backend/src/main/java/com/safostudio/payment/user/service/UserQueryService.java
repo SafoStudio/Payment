@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserQueryService {
 
-  private static final int MAX_LIMIT = 100;
+  static final int MAX_LIMIT = 100;
   private static final int DEFAULT_LIMIT = 20;
 
   private final UserRepository userRepository;

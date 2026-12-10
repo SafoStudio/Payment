@@ -3,12 +3,14 @@ package com.safostudio.payment.user.auth.api;
 import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.shared.security.SecureTokens;
 import com.safostudio.payment.user.auth.dto.LoginRequest;
 import com.safostudio.payment.user.auth.service.SessionAuthenticationService;
 import com.safostudio.payment.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -38,11 +40,15 @@ public class LoginController {
       HttpServletRequest http,
       HttpServletResponse response) {
     limiter.check("login:" + http.getRemoteAddr(), 30);
+    String email = UserService.canonicalEmail(request.getEmail());
+    limiter.check("login-identity:" + SecureTokens.hash(email), 20);
     try {
+      if (request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72)
+        return ResponseEntity.status(401).body(Map.of("error", "Invalid email or password"));
       var authentication =
           authenticationManager.authenticate(
               UsernamePasswordAuthenticationToken.unauthenticated(
-                  request.getEmail(), request.getPassword()));
+                  email, request.getPassword()));
       sessions.establish(authentication, http, response);
       var execution =
           authorization.resolve(null, Environment.SANDBOX, false, UUID.randomUUID().toString());

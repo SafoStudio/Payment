@@ -5,6 +5,7 @@ import com.safostudio.payment.shared.security.AppUserDetails;
 import com.safostudio.payment.shared.security.ExecutionContext.Scope;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.Permissions;
+import com.safostudio.payment.user.domain.PlatformRole;
 import com.safostudio.payment.user.domain.User;
 import com.safostudio.payment.user.dto.CreateUserRequest;
 import com.safostudio.payment.user.dto.UpdateMeRequest;
@@ -72,13 +73,23 @@ public class UserService {
   @Transactional(readOnly = true)
   public List<UserResponse> getActiveUsers() {
     platform(Permissions.Platform.USER_READ);
-    return users.findAllActive().stream().map(u -> response(u, false)).toList();
+    return boundedUserList("ACTIVE", null);
   }
 
   @Transactional(readOnly = true)
   public List<UserResponse> getUsersByRoleCode(String role) {
     platform(Permissions.Platform.USER_READ);
-    return users.findAllByRoleCode(role).stream().map(u -> response(u, false)).toList();
+    return boundedUserList(null, role);
+  }
+
+  private List<UserResponse> boundedUserList(String status, String role) {
+    var page = users.findPage(status, role, null, null, UserQueryService.MAX_LIMIT + 1);
+    if (page.size() > UserQueryService.MAX_LIMIT)
+      throw BusinessException.validationError("Use the paginated users query for this result");
+    var rolesByUser = roles.findByUserIds(page.stream().map(User::getId).toList());
+    return page.stream()
+        .map(u -> toResponse(u, rolesByUser.getOrDefault(u.getId(), List.of()), null))
+        .toList();
   }
 
   @Transactional
@@ -202,6 +213,11 @@ public class UserService {
     var entity = self ? userEntities.findByUsername(user.getEmail()) : null;
     Boolean hasPasskey =
         self ? entity != null && !userCredentials.findByUserId(entity.getId()).isEmpty() : null;
+    return toResponse(user, platformRoles, hasPasskey);
+  }
+
+  private static UserResponse toResponse(
+      User user, List<PlatformRole> platformRoles, Boolean hasPasskey) {
     return UserResponse.fromDomain(
         user,
         platformRoles,

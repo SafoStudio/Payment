@@ -37,6 +37,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -214,6 +216,50 @@ class OrganizationAccessIT {
                 Map.of("X-Organization-Id", a.toString(), "X-Environment", "LIVE"))
             .statusCode());
     assertTrue(gql(aliceSession, "{wallets{id}}", null).has("errors"));
+  }
+
+  @Test
+  void oversizedGraphQlBodiesAndHttpBatchesNeverReachResolvers() throws Exception {
+    var oversized =
+        post(
+            aliceSession,
+            "/graphql",
+            Map.of("query", CURRENT, "variables", Map.of("padding", "x".repeat(65_536))),
+            Map.of("X-Organization-Id", a.toString()));
+    assertEquals(413, oversized.statusCode(), oversized.body());
+    assertEquals("PAYLOAD_TOO_LARGE", JSON.readTree(oversized.body()).path("code").asText());
+
+    var batch =
+        post(
+            aliceSession, "/graphql",
+            List.of(Map.of("query", CURRENT), Map.of("query", CURRENT)),
+            Map.of("X-Organization-Id", a.toString()));
+    assertEquals(400, batch.statusCode(), batch.body());
+    successful(gql(aliceSession, CURRENT, a));
+  }
+
+  @Test
+  void graphQlLimitsRejectDeepExpandedAndAliasedOperationsBeforeSideEffects() throws Exception {
+    String organizationName = "GraphQL request limit " + UUID.randomUUID();
+    String aliased =
+        IntStream.range(0, 17)
+            .mapToObj(i -> "change" + i + ":createOrganization(name:\"" + organizationName + "\"){organization{id}}")
+            .collect(Collectors.joining(" ", "mutation {", "}"));
+    String deep = "{me{" + "nested{".repeat(12) + "id" + "}".repeat(14);
+    String fragmentFields =
+        IntStream.range(0, 20)
+            .mapToObj(i -> "field" + i + ":id")
+            .collect(Collectors.joining(" "));
+    String expanded = "{me{" + "...Wide ".repeat(25) + "}} fragment Wide on User {" + fragmentFields + "}";
+
+    for (String document : List.of(aliased, deep, expanded)) {
+      var response = gql(aliceSession, document, null);
+      assertEquals(
+          "QUERY_LIMIT_EXCEEDED",
+          response.at("/errors/0/extensions/code").asText(),
+          response.toString());
+    }
+    assertEquals(0, count("SELECT count(*) FROM organizations WHERE name=?", organizationName));
   }
 
   @Test

@@ -2,8 +2,10 @@ package com.safostudio.payment.user.auth;
 
 import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.shared.security.AppUserDetailsNormalizingFilter;
+import com.safostudio.payment.shared.security.BoundedRequestBodyFilter;
 import com.safostudio.payment.shared.security.BrowserSessionAuthenticationStrategy;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
+import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import com.safostudio.payment.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -62,6 +64,7 @@ public class SecurityConfig {
       OrganizationAuthorization authorization,
       ExecutionTransactions transactions,
       UserRepository users,
+      IdentityRequestLimiter limits,
       @Value("${payment.security.session-max-age:PT12H}") Duration sessionMaxAge,
       @Value("${payment.security.rp-id:localhost}") String relyingParty,
       @Value("${payment.security.browser-origins:http://localhost:4200,http://localhost:8080}")
@@ -126,6 +129,12 @@ public class SecurityConfig {
                 csrf.csrfTokenRepository(csrfTokens)
                     .csrfTokenRequestHandler(new BrowserCsrfTokenHandler()))
         .addFilterBefore(normalizerFilter, LogoutFilter.class)
+        .addFilterAfter(new BrowserRequestLimitsFilter(limits), AppUserDetailsNormalizingFilter.class)
+        .addFilterAfter(
+            new BoundedRequestBodyFilter(
+                BrowserRequestLimitsFilter::maxBody,
+                response -> BrowserRequestLimitsFilter.reject(response, 413, "PAYLOAD_TOO_LARGE")),
+            BrowserRequestLimitsFilter.class)
         .addFilterAfter(new WebAuthnCredentialChangeFilter(), LogoutFilter.class)
         .addFilterBefore(webauthnTxFilter, UsernamePasswordAuthenticationFilter.class)
         .build();

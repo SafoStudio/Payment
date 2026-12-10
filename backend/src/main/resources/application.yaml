@@ -33,6 +33,8 @@ spring:
     user: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
   graphql:
+    http:
+      methods: POST
     graphiql:
       enabled: false
       path: /graphiql

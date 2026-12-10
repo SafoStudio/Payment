@@ -9,12 +9,15 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.safostudio.payment.merchant.domain.ApiKeyToken;
 import com.safostudio.payment.merchant.service.ApiKeyAuthentication;
 import com.safostudio.payment.shared.security.ExecutionContext;
+import com.safostudio.payment.user.auth.api.IdentityRequestLimiter;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -36,7 +39,7 @@ class ApiKeyFilterTest {
           throws Exception {
     var keys = mock(ApiKeyAuthentication.class);
     var token = ApiKeyToken.generate();
-    var filter = new ApiKeyFilter(keys);
+    var filter = new ApiKeyFilter(keys, new IdentityRequestLimiter());
     when(keys.authenticate(eq(token.secret()), anyString()))
         .thenThrow(new CannotCreateTransactionException("Database unavailable"));
     var request = request(token.secret());
@@ -94,7 +97,7 @@ class ApiKeyFilterTest {
     assertThrows(
         IOException.class,
         () ->
-            new ApiKeyFilter(keys)
+            new ApiKeyFilter(keys, new IdentityRequestLimiter())
                 .doFilter(
                     request(token.secret()),
                     new MockHttpServletResponse(),
@@ -105,6 +108,23 @@ class ApiKeyFilterTest {
                       throw new IOException("Client disconnected");
                     }));
     assertNull(SecurityContextHolder.getContext().getAuthentication());
+  }
+
+  @Test
+  void exhaustedAddressDoesNotReachApiKeyAuthentication() throws Exception {
+    var keys = mock(ApiKeyAuthentication.class);
+    var limiter = new IdentityRequestLimiter();
+    var request = request(ApiKeyToken.generate().secret());
+    for (int i = 0; i < 600; i++)
+      limiter.check("merchant-api-ip:" + request.getRemoteAddr(), 600, Duration.ofMinutes(1));
+    var response = new MockHttpServletResponse();
+
+    new ApiKeyFilter(keys, limiter)
+        .doFilter(request, response, (r, s) -> { throw new AssertionError("Request was dispatched"); });
+
+    assertEquals(429, response.getStatus());
+    assertTrue(response.getContentAsString().contains("RATE_LIMITED"));
+    verifyNoInteractions(keys);
   }
 
   private MockHttpServletRequest request(String secret) {

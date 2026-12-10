@@ -56,8 +56,9 @@ extend type Query {
   user(id: ID!): User!
   userByEmail(email: String!): User!
   users(filter: UserFilterInput, limit: Int = 20, after: String): UserPage!
-  activeUsers: [User!]!
+  activeUsers: [User!]! @deprecated(reason: "Use the paginated users query with a status filter")
   usersByPlatformRole(platformRole: PlatformRole!): [User!]!
+    @deprecated(reason: "Use the paginated users query with a platform role filter")
 }
 
 extend type Mutation {
