@@ -38,6 +38,8 @@ import tools.jackson.databind.ObjectMapper;
 /** A separate simulated PSP book. Atomic snapshots and one process lock survive hub restarts. */
 @Component
 public class MockStore implements AutoCloseable {
+  private static final String NOT_EXECUTED = "NOT_EXECUTED";
+
   public record State(
       Map<UUID, Account> accounts,
       Map<String, Operation> operations,
@@ -157,6 +159,18 @@ public class MockStore implements AutoCloseable {
     }
     if (request.scenario() == Scenario.TRANSIENT_BEFORE_ACCEPT
         || request.scenario() == Scenario.RATE_LIMIT) return new Submission(null, false, true);
+    if (request.scenario() == Scenario.FENCED_NON_EXECUTION) {
+      if (!request.kind().equals("SALE") || request.originalReference() != null)
+        throw new Rejected(400, "FENCED_NON_EXECUTION_REQUIRES_SALE");
+      // Reserve this account/key permanently before returning. Even a delayed submit cannot charge it.
+      var rejected =
+          new Operation(
+              account.id(), request, null, NOT_EXECUTED, "MOCK_KEY_FENCED", null, now, 0, 0);
+      var operations = new HashMap<>(state.operations());
+      operations.put(key, rejected);
+      save(new State(state.accounts(), operations, state.deliveries()));
+      return new Submission(reply(rejected), false, false);
+    }
     if (request.kind().equals("REFUND")) requireRefundCapacity(account, request);
     else if (request.originalReference() != null)
       throw new Rejected(400, "UNEXPECTED_ORIGINAL_REFERENCE");
@@ -256,6 +270,7 @@ public class MockStore implements AutoCloseable {
               .filter(
                   o ->
                       o.accountId().equals(account.id())
+                          && !o.outcome().equals(NOT_EXECUTED)
                           && o.createdAt() >= from
                           && o.createdAt() < until)
               .sorted(java.util.Comparator.comparing(o -> o.request().operationId()))
@@ -311,6 +326,7 @@ public class MockStore implements AutoCloseable {
   }
 
   private Reply completeOperation(Account account, Operation old, boolean success, long now) {
+    if (old.outcome().equals(NOT_EXECUTED)) throw new Rejected(409, "FINAL_OUTCOME_IMMUTABLE");
     String outcome = success ? "CONFIRMED_SUCCESS" : "FINAL_DECLINE";
     if (Set.of("CONFIRMED_SUCCESS", "FINAL_DECLINE").contains(old.outcome())) {
       if (!old.outcome().equals(outcome)) throw new Rejected(409, "FINAL_OUTCOME_IMMUTABLE");
@@ -446,7 +462,8 @@ public class MockStore implements AutoCloseable {
             .filter(o -> o.accountId().equals(account.id()))
             .filter(
                 o ->
-                    o.reference().equals(request.originalReference())
+                    o.reference() != null
+                        && o.reference().equals(request.originalReference())
                         && o.request().kind().equals("SALE"))
             .findFirst()
             .orElseThrow(() -> new Rejected(409, "ORIGINAL_CHARGE_UNAVAILABLE"));

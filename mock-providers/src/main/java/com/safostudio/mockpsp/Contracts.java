@@ -43,7 +43,8 @@ public final class Contracts {
     TRANSIENT_BEFORE_ACCEPT,
     RATE_LIMIT,
     PENDING_MANUAL,
-    STATUS_LAG
+    STATUS_LAG,
+    FENCED_NON_EXECUTION
   }
 
   public record Provision(UUID accountId, String apiKey, String webhookSecret, String webhookUrl) {

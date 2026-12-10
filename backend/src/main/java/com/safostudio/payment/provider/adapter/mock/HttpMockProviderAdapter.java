@@ -24,6 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class HttpMockProviderAdapter implements ProviderAdapter {
   private static final String FIELD_ACCEPTED = "accepted";
   private static final String MOCK_CHECKOUT_ORIGIN_MISMATCH = "MOCK_CHECKOUT_ORIGIN_MISMATCH";
+  private static final String MOCK_KEY_FENCED = "MOCK_KEY_FENCED";
   private static final Set<String> ALLOWED_SCENARIOS =
       Set.of(
           "SUCCESS",
@@ -37,6 +38,7 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
           "RATE_LIMIT",
           "PENDING_MANUAL",
           "STATUS_LAG",
+          "FENCED_NON_EXECUTION",
           "TRANSIENT_BEFORE_ACCEPT");
 
   private static final Set<ProviderResult.Outcome> TERMINAL_OUTCOMES =
@@ -239,12 +241,22 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     var outcome = ProviderResult.Outcome.valueOf(node.path("outcome").asString());
     if (outcome == ProviderResult.Outcome.UNKNOWN)
       return ProviderResult.unknown("MOCK_OPERATION_NOT_FOUND");
-    if (!TERMINAL_OUTCOMES.contains(outcome)) return ProviderResult.unknown("MOCK_INVALID_OUTCOME");
+    if (outcome != ProviderResult.Outcome.NOT_EXECUTED && !TERMINAL_OUTCOMES.contains(outcome))
+      return ProviderResult.unknown("MOCK_INVALID_OUTCOME");
 
     var moneyCheck = verifyMoney(request, node, expected);
     if (moneyCheck != null) return moneyCheck;
 
     String reference = node.path("reference").asString(null);
+    if (outcome == ProviderResult.Outcome.NOT_EXECUTED) {
+      if (query
+          && expected == ProviderRequest.Operation.SALE
+          && request.operationReference() == null
+          && reference == null
+          && MOCK_KEY_FENCED.equals(node.path("code").asString()))
+        return ProviderResult.notExecuted(MOCK_KEY_FENCED);
+      return ProviderResult.unknown("MOCK_NON_EXECUTION_UNCONFIRMED");
+    }
     if (request.operationReference() != null && !request.operationReference().equals(reference))
       return ProviderResult.unknown("MOCK_REFERENCE_MISMATCH");
 

@@ -1,8 +1,13 @@
 package com.safostudio.payment.refund;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.safostudio.payment.merchant.service.ApiKeyAuthentication;
+import com.safostudio.payment.merchant.service.ApiKeys;
+import com.safostudio.payment.merchant.service.MerchantCommands;
 import com.safostudio.payment.payment.domain.PaymentCommand;
 import com.safostudio.payment.provider.crypto.CryptoService;
 import com.safostudio.payment.provider.service.MockWebhookGateway;
@@ -25,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,6 +66,9 @@ class MockProviderHubIT extends RefundFixture {
   @Autowired MockWebhookGateway gateway;
   @Autowired RefundExecutionService refundService;
   @Autowired RefundExecutionRepository refundStore;
+  @Autowired ApiKeys keys;
+  @Autowired ApiKeyAuthentication keyAuthentication;
+  @Autowired MerchantCommands merchantCommands;
   HttpServer receiver;
   ExecutorService callbackThreads;
   WorkerClaims queue;
@@ -402,6 +411,259 @@ class MockProviderHubIT extends RefundFixture {
   }
 
   @Test
+  void fencedNonExecutionUsesFrozenFallbackOnceAndReplaysTheOriginalPayment() throws Exception {
+    var merchant = provisionMerchantRouting();
+    configure("atlas-card", "CARD", "11", "FENCED_NON_EXECUTION");
+    var primaryAccount = root;
+    var primaryRule = route(10);
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    var fallbackAccount = root;
+    var fallbackRule = route(20);
+    startRoutedPayment(merchant);
+    String snapshot = routingSnapshot();
+    assertEquals(primaryRule.toString(), JSON.readTree(snapshot).path("ruleId").asString());
+    assertEquals(
+        fallbackRule.toString(), JSON.readTree(snapshot).path("fallback").path("ruleId").asString());
+
+    runPayment();
+    assertEquals("UNKNOWN", status());
+    assertEquals(1, attemptCount());
+    var firstKey = attemptKey(1);
+    assertEquals(0, remote("GET", "/operations", null).size());
+
+    // A newer, higher priority alternative cannot replace the original fallback.
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    route(15);
+    runPayment();
+    assertEquals(2, attemptCount());
+    assertEquals(firstKey, attemptKey(1));
+    assertNotEquals(firstKey, attemptKey(2));
+    assertEquals(
+        "NOT_EXECUTED",
+        ownerJdbc()
+            .queryForObject(
+                """
+                SELECT e.outcome FROM provider_attempt_observations e
+                JOIN provider_attempts a ON a.id=e.attempt_id
+                WHERE a.operation_id=? AND a.attempt_number=1
+                  AND a.provider_account_id=? AND a.dispatch_action='QUERY'
+                  AND a.submission_count=1 AND e.accepted AND e.error_code='MOCK_KEY_FENCED'
+                """,
+                String.class, operation, primaryAccount));
+
+    finishPayment();
+    assertEquals("SUCCEEDED", status());
+    assertEquals(0, remote("GET", "/operations", null).size());
+    assertEquals(
+        "NOT_EXECUTED",
+        remote("GET", "/operations/" + firstKey, null, "atlas-card", primaryAccount)
+            .path("outcome")
+            .asString());
+    var fallbackOperations = remote("GET", "/operations", null, "summit-pay", fallbackAccount);
+    assertEquals(1, fallbackOperations.size());
+    assertEquals("CONFIRMED_SUCCESS", fallbackOperations.get(0).path("outcome").asString());
+    assertEquals(
+        fallbackAccount,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT provider_account_id FROM payments WHERE id=?", UUID.class, payment));
+    assertEquals(
+        1,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT count(*) FROM ledger_journals WHERE payment_id=? AND effect='CAPTURE'",
+                Integer.class, payment));
+    assertEquals(payment, submitRoutedPayment(merchant, "first-key"));
+    assertEquals(payment, submitRoutedPayment(merchant, "alias-key"));
+    assertEquals(snapshot, routingSnapshot());
+    assertEquals(2, attemptCount());
+
+    // Refund preparation must inherit the winning SALE binding and account.
+    var funding = event(payment, "PAYMENT_FUNDING_CONFIRMED", "PAYMENT", 100);
+    ExecutionContexts.call(executor, () -> postings.funding(funding, usd("0")));
+    var refund = request("failover-refund", "10");
+    approve(refund);
+    UUID refundOperation =
+        ExecutionContexts.call(
+            executor,
+            () ->
+                refundService.execute(
+                    refund,
+                    Instant.now().plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS),
+                    5000));
+    assertEquals(
+        JSON.readTree(snapshot).path("fallback").path("bindingId").asString(),
+        ownerJdbc()
+            .queryForObject(
+                "SELECT binding_snapshot->>'bindingId' FROM refund_operations WHERE id=?",
+                String.class, refundOperation));
+    new ExecutionRunner(refundStore, tx, provider).run(claim(refundOperation));
+    assertEquals(
+        "SUCCEEDED",
+        ownerJdbc()
+            .queryForObject(
+                "SELECT final_outcome FROM refund_operations WHERE id=?",
+                String.class,
+                refundOperation));
+  }
+
+  @Test
+  void recoveryAfterAcceptanceQueriesThePrimaryKeyAndNeverUsesFallback() throws Exception {
+    var merchant = provisionMerchantRouting();
+    configure("atlas-card", "CARD", "11", "LOST_CALLBACK");
+    var primaryAccount = root;
+    route(10);
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    route(20);
+    startRoutedPayment(merchant);
+    var firstKey = attemptKey(1);
+    interruptRunnerAt(ExecutionRunner.Boundary.AFTER_PROVIDER);
+    assertEquals(1, attemptCount());
+    assertEquals(0, remote("GET", "/operations", null).size());
+    finishPayment();
+    assertEquals(firstKey, attemptKey(1));
+    assertEquals(1, attemptCount());
+    assertEquals(
+        primaryAccount,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT provider_account_id FROM payments WHERE id=?", UUID.class, payment));
+    assertEquals(
+        "QUERY",
+        ownerJdbc()
+            .queryForObject(
+                "SELECT dispatch_action FROM provider_attempts WHERE operation_id=?",
+                String.class, operation));
+  }
+
+  @Test
+  void missingRemoteKeyRemainsUnknownAndCannotUseFallback() throws Exception {
+    var merchant = provisionMerchantRouting();
+    configure("atlas-card", "CARD", "11", "SUCCESS");
+    route(10);
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    route(20);
+    startRoutedPayment(merchant);
+    var firstKey = attemptKey(1);
+    interruptRunnerAt(ExecutionRunner.Boundary.AFTER_PREPARE);
+    runPayment();
+    runPayment();
+    assertEquals("UNKNOWN", status());
+    assertEquals(firstKey, attemptKey(1));
+    assertEquals(1, attemptCount());
+    assertEquals(0, remote("GET", "/operations", null).size());
+  }
+
+  @Test
+  void businessDeclineCannotUseAnAvailableFallback() throws Exception {
+    var merchant = provisionMerchantRouting();
+    configure("atlas-card", "CARD", "11", "DECLINE");
+    route(10);
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    route(20);
+    startRoutedPayment(merchant);
+    runPayment();
+    assertEquals("FAILED", status());
+    assertEquals(1, attemptCount());
+    assertEquals(0, remote("GET", "/operations", null).size());
+  }
+
+  @Test
+  void disabledFallbackDoesNotMoveToTheNextRule() throws Exception {
+    var merchant = provisionMerchantRouting();
+    configure("atlas-card", "CARD", "11", "FENCED_NON_EXECUTION");
+    route(10);
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    route(20);
+    var fallbackBinding = binding;
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    route(30);
+    startRoutedPayment(merchant);
+    runPayment();
+    ownerJdbc()
+        .update("UPDATE merchant_provider_accounts SET sales_enabled=false WHERE id=?", fallbackBinding);
+    runPayment();
+    assertEquals("FAILED", status());
+    assertEquals(1, attemptCount());
+    assertEquals(0, remote("GET", "/operations", null).size());
+  }
+
+  private ExecutionContext provisionMerchantRouting() {
+    ownerJdbc()
+        .update(
+            "INSERT INTO merchant_execution_policies VALUES(?,'SANDBOX',?,?)", org, entity, grant);
+    var key =
+        ExecutionContexts.call(
+            tenant,
+            () ->
+                keys.issue(
+                    "Failover test",
+                    List.of("org:payment:create"),
+                    Instant.now().plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS)));
+    return keyAuthentication.authenticate(key.secret(), "sandbox-sale-failover");
+  }
+
+  private UUID route(int priority) {
+    var rule = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            """
+            INSERT INTO routing_rules(id,organization_id,environment,merchant_provider_account_id,method,currency,priority,enabled)
+            VALUES(?,?,'SANDBOX',?,'CARD','USD',?,true)
+            """,
+            rule, org, binding, priority);
+    return rule;
+  }
+
+  private void startRoutedPayment(ExecutionContext merchant) {
+    payment = submitRoutedPayment(merchant, "first-key");
+    operation =
+        ExecutionContexts.call(tenant, () -> payments.status(payment).orElseThrow().operationId());
+  }
+
+  private void interruptRunnerAt(ExecutionRunner.Boundary stopAt) throws Exception {
+    var lease = claim(operation);
+    var interrupted = new IllegalStateException("Simulated worker interruption");
+    var runner =
+        new ExecutionRunner(
+            executions,
+            tx,
+            provider,
+            boundary -> {
+              if (boundary == stopAt) throw interrupted;
+            });
+    assertEquals(interrupted, assertThrows(IllegalStateException.class, () -> runner.run(lease)));
+    ownerJdbc()
+        .update(
+            "UPDATE worker_tasks SET lease_until=clock_timestamp()-interval '1 second' WHERE id=?",
+            lease.taskId());
+  }
+
+  private UUID submitRoutedPayment(ExecutionContext merchant, String key) {
+    return ExecutionContexts.call(
+        merchant, () -> merchantCommands.create(usd("100"), "CARD", "routed-sale", key, null));
+  }
+
+  private int attemptCount() {
+    return ownerJdbc()
+        .queryForObject(
+            "SELECT count(*) FROM provider_attempts WHERE operation_id=?", Integer.class, operation);
+  }
+
+  private UUID attemptKey(int number) {
+    return ownerJdbc()
+        .queryForObject(
+            "SELECT provider_operation_id FROM provider_attempts WHERE operation_id=? AND attempt_number=?",
+            UUID.class, operation, number);
+  }
+
+  private String routingSnapshot() {
+    return ownerJdbc()
+        .queryForObject(
+            "SELECT routing_snapshot::text FROM payment_operations WHERE id=?", String.class, operation);
+  }
+
+  @Test
   void rateLimitAndFinalDeclineDoNotCreateCapturesOrPretendSuccess() throws Exception {
     for (String scenario : new String[] {"RATE_LIMIT", "DECLINE"}) {
       configure("atlas-card", "CARD", "11", scenario);
@@ -547,10 +809,15 @@ class MockProviderHubIT extends RefundFixture {
   }
 
   private JsonNode remote(String method, String path, Object body) throws Exception {
+    return remote(method, path, body, currentProvider, root);
+  }
+
+  private JsonNode remote(String method, String path, Object body, String profile, UUID account)
+      throws Exception {
     var request =
-        HttpRequest.newBuilder(URI.create(origin + "/v1/" + currentProvider + path))
+        HttpRequest.newBuilder(URI.create(origin + "/v1/" + profile + path))
             .timeout(Duration.ofSeconds(5))
-            .header("X-Mock-Account", root.toString())
+            .header("X-Mock-Account", account.toString())
             .header("X-Mock-Key", API_KEY)
             .header("Content-Type", "application/json");
     if (method.equals("GET")) request.GET();

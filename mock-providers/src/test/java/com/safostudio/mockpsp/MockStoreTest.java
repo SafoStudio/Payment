@@ -99,6 +99,35 @@ class MockStoreTest {
   }
 
   @Test
+  void statusDistinguishesAnAbsentKeyFromPermanentNonExecutionAcrossRestart() throws Exception {
+    var account = accounts.get("atlas-card");
+    var command = request("SALE", null, "100", "CARD", Scenario.FENCED_NON_EXECUTION);
+    assertEquals("UNKNOWN", store.status(account, command.operationId()).outcome());
+    var rejected = store.submit(account, command, NOW).reply();
+    assertEquals("NOT_EXECUTED", rejected.outcome());
+    assertNull(rejected.reference());
+
+    store.close();
+    store = new MockStore(directory.resolve("state.json"), "http://127.0.0.1:18090");
+    assertEquals(rejected, store.status(account, command.operationId()));
+    assertEquals(rejected, store.submit(account, command, NOW + 1000).reply());
+    var delayed =
+        new Request(
+            command.operationId(), "SALE", null, "100", "USD", "CARD",
+            command.metadata(), Scenario.SUCCESS);
+    assertEquals(
+        "IDEMPOTENCY_CONFLICT",
+        assertThrows(Rejected.class, () -> store.submit(account, delayed, NOW + 1000)).code);
+    assertEquals(
+        "FINAL_OUTCOME_IMMUTABLE",
+        assertThrows(
+                Rejected.class,
+                () -> store.complete(account, command.operationId(), true, NOW + 1000))
+            .code);
+    assertEquals(0, store.report(account, NOW - 1, NOW + 1, UUID.randomUUID(), 0, 10).total());
+  }
+
+  @Test
   void partialRefundsTenTwentySeventyConsumeExactlyTheOriginalCharge() {
     assertThrows(Rejected.class, () -> request("SALE", null, "0.001", "CARD", Scenario.SUCCESS));
     assertThrows(
