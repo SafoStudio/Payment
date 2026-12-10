@@ -10,10 +10,45 @@ type RoutingRule {
 type RoutingDecision {
   ruleId: ID!
   bindingId: ID!
+  priority: Int!
+  ruleVersion: String!
+}
+enum PaymentRoutingReason {
+  EXPLICIT_BINDING
+  PRIORITY_RULE
+  PRIMARY_NOT_EXECUTED
+}
+type PaymentRoute {
+  bindingId: ID!
+  adapter: String!
+  ruleId: ID
+  ruleVersion: String
+  priority: Int
+}
+type PaymentRouting {
+  paymentId: ID!
+  snapshotVersion: Int!
+  reason: PaymentRoutingReason!
+  primary: PaymentRoute!
+  fallback: PaymentRoute
+  activeBindingId: ID!
+}
+type RoutingMetrics {
+  accountId: ID!
+  adapter: String!
+  operationKind: String!
+  approvals: Int!
+  declines: Int!
+  submissions: Int!
+  technicalErrors: Int!
+  p50Millis: Float
+  p95Millis: Float
 }
 extend type Query {
   routingRules(method: String!, currency: String!): [RoutingRule!]!
   previewRouting(method: String!, currency: String!, amount: String!): RoutingDecision!
+  paymentRouting(paymentId: ID!): PaymentRouting
+  routingMetrics: [RoutingMetrics!]!
 }
 extend type Mutation {
   createRoutingRule(bindingId: ID!, method: String!, currency: String!, priority: Int!): ID!

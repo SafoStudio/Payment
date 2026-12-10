@@ -148,6 +148,42 @@ query PreviewRouting($method: String!, $currency: String!, $amount: String!) {
   previewRouting(method: $method, currency: $currency, amount: $amount) {
     ruleId
     bindingId
+    priority
+    ruleVersion
+  }
+}
+query PaymentRouting($paymentId: ID!) {
+  paymentRouting(paymentId: $paymentId) {
+    paymentId
+    snapshotVersion
+    reason
+    activeBindingId
+    primary {
+      ...PaymentRouteDetails
+    }
+    fallback {
+      ...PaymentRouteDetails
+    }
+  }
+}
+fragment PaymentRouteDetails on PaymentRoute {
+  bindingId
+  adapter
+  ruleId
+  ruleVersion
+  priority
+}
+query RoutingMetrics {
+  routingMetrics {
+    accountId
+    adapter
+    operationKind
+    approvals
+    declines
+    submissions
+    technicalErrors
+    p50Millis
+    p95Millis
   }
 }
 mutation CreateRoutingRule($bindingId: ID!, $method: String!, $currency: String!, $priority: Int!) {

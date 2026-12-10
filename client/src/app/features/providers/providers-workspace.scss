@@ -20,3 +20,20 @@
 .ui-section-title {
   margin-block-start: var(--space-md);
 }
+
+.routing-metrics {
+  overflow-x: auto;
+}
+
+.routing-metrics table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.routing-metrics caption,
+.routing-metrics th,
+.routing-metrics td {
+  padding: var(--space-sm);
+  text-align: start;
+}

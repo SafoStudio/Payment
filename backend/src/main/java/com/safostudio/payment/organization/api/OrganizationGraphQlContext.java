@@ -76,6 +76,8 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
           "providerConnectionRequests",
           "requestProviderConnection",
           "routingRules",
+          "paymentRouting",
+          "routingMetrics",
           "createRoutingRule",
           "updateRoutingRule",
           "deleteRoutingRule",

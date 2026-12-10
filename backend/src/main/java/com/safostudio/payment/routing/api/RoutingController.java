@@ -1,5 +1,6 @@
 package com.safostudio.payment.routing.api;
 
+import com.safostudio.payment.routing.repository.RoutingReadRepository;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.routing.service.RoutingService;
 import com.safostudio.payment.shared.money.Money;
@@ -38,6 +39,18 @@ public class RoutingController {
     return ExecutionContexts.call(
         executionContext,
         () -> routing.preview(method, currency, Money.parse(amount, currency).positive().amount()));
+  }
+
+  @QueryMapping
+  public RoutingReadRepository.Explanation paymentRouting(
+      @Argument UUID paymentId, @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> routing.paymentRouting(paymentId));
+  }
+
+  @QueryMapping
+  public List<RoutingReadRepository.Metrics> routingMetrics(
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, routing::metrics);
   }
 
   @MutationMapping

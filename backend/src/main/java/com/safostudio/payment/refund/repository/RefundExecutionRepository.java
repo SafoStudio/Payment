@@ -45,10 +45,11 @@ public class RefundExecutionRepository implements ExecutionStore {
   }
 
   @Override
-  public boolean recordResult(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
+  public boolean recordResult(
+      WorkerLease lease, ExecutionPlan plan, ProviderResult result, long elapsedMillis) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT refund_record_result(?,?,?,?,?,?,?)",
+            "SELECT refund_record_result(?,?,?,?,?,?,?,?,?)",
             Boolean.class,
             lease.taskId(),
             lease.token(),
@@ -56,7 +57,9 @@ public class RefundExecutionRepository implements ExecutionStore {
             plan.attemptVersion(),
             result.outcome().name(),
             result.providerReference(),
-            result.code()));
+            result.code(),
+            plan.attemptId(),
+            elapsedMillis));
   }
 
   @Override

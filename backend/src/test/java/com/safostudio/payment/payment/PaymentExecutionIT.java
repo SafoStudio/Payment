@@ -551,27 +551,8 @@ class PaymentExecutionIT {
   @ValueSource(booleans = {false, true})
   void saturatedProviderAccountDoesNotBlockAnotherAccount(boolean exhaustRateQuota) throws Exception {
     for (int i = 0; i < 5; i++) create(command("busy-account-" + i, "100"));
-    var account = UUID.randomUUID();
-    var connection = UUID.randomUUID();
+    var connection = additionalCardBinding(org);
     var jdbc = ownerJdbc();
-    jdbc.update(
-        "INSERT INTO provider_accounts(id,platform_entity_id,environment,provider_id,sandbox_only,region,status,sales_enabled) SELECT ?,platform_entity_id,environment,provider_id,sandbox_only,region,'ACTIVE',true FROM provider_accounts WHERE id=?",
-        account,
-        root);
-    jdbc.update(
-        "INSERT INTO provider_account_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true,0.01,1000000)",
-        entity,
-        account);
-    jdbc.update(
-        "INSERT INTO merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id,verification_status,sales_enabled) VALUES(?,?,'SANDBOX',?,?,'VERIFIED',true)",
-        connection,
-        org,
-        entity,
-        account);
-    jdbc.update(
-        "INSERT INTO merchant_provider_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true)",
-        org,
-        connection);
     var availablePayment =
         create(
             new PaymentCommand(
@@ -591,6 +572,74 @@ class PaymentExecutionIT {
     for (int i = 0; i < expectedClaims; i++) assertNotEquals(availableOperation, claim().aggregateId());
     assertEquals(availableOperation, queue.claimMerchant(service, 60).orElseThrow().aggregateId());
     assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
+  }
+
+  @Test
+  void tenantWithSeveralProviderAccountsLeavesCapacityForAnotherOrganization() throws Exception {
+    var secondBinding = additionalCardBinding(org);
+    for (int i = 0; i < 4; i++) {
+      create(command("first-account-" + i, "100"));
+      create(
+          new PaymentCommand(
+              secondBinding,
+              Money.parse("100", "USD"),
+              "CARD",
+              null,
+              "second-account-" + i,
+              deadline,
+              5000));
+    }
+    var nextTenantBinding = additionalCardBinding(otherOrg);
+    var otherPayment =
+        ExecutionContexts.call(
+            otherTenant,
+            () ->
+                commands.create(
+                    new PaymentCommand(
+                        nextTenantBinding,
+                        Money.parse("100", "USD"),
+                        "CARD",
+                        null,
+                        "free-tenant",
+                        deadline,
+                        5000),
+                    grant));
+    var otherOperation =
+        ExecutionContexts.call(otherTenant, () -> commands.status(otherPayment).orElseThrow())
+            .operationId();
+    ownerJdbc()
+        .update(
+            "UPDATE worker_tasks SET next_attempt_at=clock_timestamp()-interval '1 day' WHERE service_id=? AND aggregate_id<>?",
+            service,
+            otherOperation);
+    for (int i = 0; i < 6; i++) assertNotEquals(otherOperation, claim().aggregateId());
+    assertEquals(otherOperation, queue.claimMerchant(service, 60).orElseThrow().aggregateId());
+    assertTrue(queue.claim(service, "SAGA", 60).isEmpty());
+  }
+
+  private UUID additionalCardBinding(UUID organization) {
+    var account = UUID.randomUUID();
+    var connection = UUID.randomUUID();
+    var jdbc = ownerJdbc();
+    jdbc.update(
+        "INSERT INTO provider_accounts(id,platform_entity_id,environment,provider_id,sandbox_only,region,status,sales_enabled) SELECT ?,platform_entity_id,environment,provider_id,sandbox_only,region,'ACTIVE',true FROM provider_accounts WHERE id=?",
+        account,
+        root);
+    jdbc.update(
+        "INSERT INTO provider_account_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true,0.01,1000000)",
+        entity,
+        account);
+    jdbc.update(
+        "INSERT INTO merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id,verification_status,sales_enabled) VALUES(?,?,'SANDBOX',?,?,'VERIFIED',true)",
+        connection,
+        organization,
+        entity,
+        account);
+    jdbc.update(
+        "INSERT INTO merchant_provider_capabilities VALUES(?,'SANDBOX',?,'CARD','USD',true,true,true)",
+        organization,
+        connection);
+    return connection;
   }
 
   @Test

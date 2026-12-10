@@ -250,8 +250,11 @@ class ProviderLifecycleIT {
     verify(preferred);
     assertEquals(
         preferred, call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN)).bindingId());
-    assertEquals(
-        preferred, call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN)).bindingId());
+    var preview = call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN));
+    assertEquals(preferred, preview.bindingId());
+    assertEquals(rule, preview.ruleId());
+    assertEquals(1, preview.priority());
+    assertEquals("1", preview.ruleVersion());
     call(ca, () -> routing.update(rule, 1, 1, false));
     assertEquals(
         bindingA, call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN)).bindingId());

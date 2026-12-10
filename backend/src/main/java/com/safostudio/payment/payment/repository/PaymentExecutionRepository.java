@@ -85,10 +85,11 @@ public class PaymentExecutionRepository implements ExecutionStore {
             lease.fence()));
   }
 
-  public boolean recordResult(WorkerLease lease, ExecutionPlan plan, ProviderResult result) {
+  public boolean recordResult(
+      WorkerLease lease, ExecutionPlan plan, ProviderResult result, long elapsedMillis) {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "SELECT payment_record_result(?,?,?,?,?,?,?,?)",
+            "SELECT payment_record_result(?,?,?,?,?,?,?,?,?,?)",
             Boolean.class,
             lease.taskId(),
             lease.token(),
@@ -97,7 +98,9 @@ public class PaymentExecutionRepository implements ExecutionStore {
             result.outcome().name(),
             result.providerReference(),
             result.code(),
-            result.customerActionUrl()));
+            result.customerActionUrl(),
+            plan.attemptId(),
+            elapsedMillis));
   }
 
   public UUID post(WorkerLease lease) {

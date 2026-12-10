@@ -18,8 +18,12 @@ import {
   UpdateRoutingRuleDocument,
   DeleteRoutingRuleDocument,
   PreviewRoutingDocument,
+  PaymentRoutingDocument,
+  RoutingMetricsDocument,
   ProviderConnectionCapabilitiesDocument,
+  type PaymentRoutingQuery,
   type ProviderConnectionCapabilitiesQuery,
+  type RoutingMetricsQuery,
   type TenantProviderConnectionsQuery,
   type RoutingRulesQuery,
 } from '@core/graphql/graphql';
@@ -45,6 +49,8 @@ export class ConnectionsPage {
   protected readonly permissions = signal<string[]>([]);
   protected readonly error = signal('');
   protected readonly decision = signal('');
+  protected readonly paymentRouting = signal<PaymentRoutingQuery['paymentRouting']>(null);
+  protected readonly metrics = signal<RoutingMetricsQuery['routingMetrics'] | null>(null);
   protected readonly busy = signal(false);
   protected readonly organizationName = signal('');
   protected providerId = '';
@@ -53,6 +59,7 @@ export class ConnectionsPage {
   protected currency = 'USD';
   protected amount = '10.00';
   protected priority = 10;
+  protected paymentId = '';
   protected org = '';
   private generation = 0;
 
@@ -76,6 +83,9 @@ export class ConnectionsPage {
       this.error.set('');
       this.busy.set(false);
       this.decision.set('');
+      this.paymentId = '';
+      this.paymentRouting.set(null);
+      this.metrics.set(null);
       if (scope && view) void this.load();
     });
     this.destroy.onDestroy(() => {
@@ -222,8 +232,12 @@ export class ConnectionsPage {
         generation === this.generation &&
         !this.destroy.destroyed &&
         this.context.isCurrent(scope)
-      )
-        this.decision.set(`Selected connection: ${result.previewRouting.bindingId}`);
+      ) {
+        const route = result.previewRouting;
+        this.decision.set(
+          `Connection ${route.bindingId} · Rule ${route.ruleId} · Priority ${route.priority} · Version ${route.ruleVersion}`,
+        );
+      }
     } catch (e) {
       if (this.context.handleFailure(scope, e)) return;
       if (generation === this.generation && this.context.isCurrent(scope))
@@ -237,6 +251,50 @@ export class ConnectionsPage {
         this.busy.set(false);
     }
   }
+
+  protected async lookupPayment(): Promise<void> {
+    const paymentId = this.paymentId.trim();
+    this.paymentRouting.set(null);
+    await this.readRouting('Unable to load the saved route', async (scope, isCurrent) => {
+      const result = await this.api.query(PaymentRoutingDocument, { paymentId }, scope);
+      if (!isCurrent() || this.paymentId.trim() !== paymentId) return;
+      this.paymentRouting.set(result.paymentRouting ?? null);
+      if (!result.paymentRouting) this.error.set('Payment route unavailable.');
+    });
+  }
+
+  protected async loadMetrics(): Promise<void> {
+    await this.readRouting('Unable to load routing metrics', async (scope, isCurrent) => {
+      const result = await this.api.query(RoutingMetricsDocument, {}, scope);
+      if (isCurrent()) this.metrics.set(result.routingMetrics);
+    });
+  }
+
+  protected rate(count: number, total: number): string {
+    return total ? `${((100 * count) / total).toFixed(1)}% (${count}/${total})` : '—';
+  }
+
+  private async readRouting(
+    errorMessage: string,
+    read: (scope: OrganizationScope, isCurrent: () => boolean) => Promise<void>,
+  ): Promise<void> {
+    if (this.busy()) return;
+    const scope = this.scope();
+    const generation = this.generation;
+    const isCurrent = () =>
+      generation === this.generation && !this.destroy.destroyed && this.context.isCurrent(scope);
+    this.error.set('');
+    this.busy.set(true);
+    try {
+      await read(scope, isCurrent);
+    } catch (e) {
+      if (this.context.handleFailure(scope, e)) return;
+      if (isCurrent()) this.error.set(toErrorMessage(e, errorMessage));
+    } finally {
+      if (isCurrent()) this.busy.set(false);
+    }
+  }
+
   private async change(action: (scope: OrganizationScope) => Promise<unknown>): Promise<void> {
     if (this.busy()) return;
     const scope = this.scope();

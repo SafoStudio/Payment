@@ -3,6 +3,7 @@ package com.safostudio.payment.routing.service;
 import com.safostudio.payment.ledger.audit.service.AuditLogService;
 import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.provider.service.ProviderService;
+import com.safostudio.payment.routing.repository.RoutingReadRepository;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.money.Money;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RoutingService {
   private final RoutingRuleRepository repository;
+  private final RoutingReadRepository reads;
   private final ProviderService providers;
   private final AuditLogService audit;
   private final OrganizationAuthorization authorization;
@@ -72,7 +74,18 @@ public class RoutingService {
         });
   }
 
-  public record Decision(UUID ruleId, UUID bindingId) {}
+  public record Decision(UUID ruleId, UUID bindingId, int priority, String ruleVersion) {}
+
+  public RoutingReadRepository.Explanation paymentRouting(UUID paymentId) {
+    return tenant(
+        Permissions.Organization.PAYMENT_READ,
+        false,
+        () -> reads.payment(paymentId).orElse(null));
+  }
+
+  public List<RoutingReadRepository.Metrics> metrics() {
+    return tenant(Permissions.Organization.ROUTING_READ, false, reads::metrics);
+  }
 
   /** Preview only. No provider invocation and no financial API is reopened. */
   public Decision preview(String method, String currency, BigDecimal amount) {
@@ -87,7 +100,11 @@ public class RoutingService {
             var selection =
                 providers.findEligible(rule.bindingId(), "SALE", method, currency, amount);
             if (selection.isPresent())
-              return new Decision(rule.id(), selection.orElseThrow().bindingId());
+              return new Decision(
+                  rule.id(),
+                  selection.orElseThrow().bindingId(),
+                  rule.priority(),
+                  Long.toString(rule.version()));
           }
           throw BusinessException.validationError("No eligible organization binding");
         });

@@ -2,17 +2,21 @@ package com.safostudio.payment.refund;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.safostudio.payment.merchant.service.ApiKeyAuthentication;
 import com.safostudio.payment.merchant.service.ApiKeys;
 import com.safostudio.payment.merchant.service.MerchantCommands;
+import com.safostudio.payment.organization.domain.OrganizationRole;
 import com.safostudio.payment.payment.domain.PaymentCommand;
 import com.safostudio.payment.provider.crypto.CryptoService;
 import com.safostudio.payment.provider.service.MockWebhookGateway;
 import com.safostudio.payment.refund.repository.RefundExecutionRepository;
 import com.safostudio.payment.refund.service.RefundExecutionService;
+import com.safostudio.payment.routing.repository.RoutingReadRepository.Reason;
+import com.safostudio.payment.routing.service.RoutingService;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.worker.repository.WorkerClaims;
@@ -69,6 +73,7 @@ class MockProviderHubIT extends RefundFixture {
   @Autowired ApiKeys keys;
   @Autowired ApiKeyAuthentication keyAuthentication;
   @Autowired MerchantCommands merchantCommands;
+  @Autowired RoutingService routing;
   HttpServer receiver;
   ExecutorService callbackThreads;
   WorkerClaims queue;
@@ -424,6 +429,9 @@ class MockProviderHubIT extends RefundFixture {
     assertEquals(primaryRule.toString(), JSON.readTree(snapshot).path("ruleId").asString());
     assertEquals(
         fallbackRule.toString(), JSON.readTree(snapshot).path("fallback").path("ruleId").asString());
+    assertEquals(
+        Reason.PRIORITY_RULE,
+        ExecutionContexts.call(tenant, () -> routing.paymentRouting(payment)).reason());
 
     runPayment();
     assertEquals("UNKNOWN", status());
@@ -477,6 +485,14 @@ class MockProviderHubIT extends RefundFixture {
     assertEquals(payment, submitRoutedPayment(merchant, "alias-key"));
     assertEquals(snapshot, routingSnapshot());
     assertEquals(2, attemptCount());
+    var explanation = ExecutionContexts.call(tenant, () -> routing.paymentRouting(payment));
+    assertEquals(Reason.PRIMARY_NOT_EXECUTED, explanation.reason());
+    assertEquals(primaryRule, explanation.primary().ruleId());
+    assertEquals(fallbackRule, explanation.fallback().ruleId());
+    assertEquals(explanation.fallback().bindingId(), explanation.activeBindingId());
+    var otherTenant =
+        tenant(alice, otherOrg, OrganizationRole.OWNER, ExecutionContext.Environment.SANDBOX);
+    assertNull(ExecutionContexts.call(otherTenant, () -> routing.paymentRouting(payment)));
 
     // Refund preparation must inherit the winning SALE binding and account.
     var funding = event(payment, "PAYMENT_FUNDING_CONFIRMED", "PAYMENT", 100);
@@ -505,6 +521,24 @@ class MockProviderHubIT extends RefundFixture {
                 "SELECT final_outcome FROM refund_operations WHERE id=?",
                 String.class,
                 refundOperation));
+
+    var metrics = ExecutionContexts.call(tenant, routing::metrics);
+    assertEquals(3, metrics.size());
+    var rejected =
+        metrics.stream()
+            .filter(row -> row.accountId().equals(primaryAccount))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(1, rejected.submissions());
+    assertEquals(1, rejected.technicalErrors());
+    assertEquals(0, rejected.approvals() + rejected.declines());
+    assertTrue(rejected.p95Millis() >= 0);
+    for (var row : metrics.stream().filter(m -> m.accountId().equals(fallbackAccount)).toList()) {
+      assertEquals(1, row.submissions());
+      assertEquals(1, row.approvals());
+      assertEquals(0, row.technicalErrors());
+    }
+    assertTrue(ExecutionContexts.call(otherTenant, routing::metrics).isEmpty());
   }
 
   @Test
@@ -534,6 +568,11 @@ class MockProviderHubIT extends RefundFixture {
             .queryForObject(
                 "SELECT dispatch_action FROM provider_attempts WHERE operation_id=?",
                 String.class, operation));
+    var metrics = ExecutionContexts.call(tenant, routing::metrics).getFirst();
+    assertEquals(1, metrics.approvals());
+    assertEquals(0, metrics.submissions());
+    assertNull(metrics.p50Millis());
+    assertNull(metrics.p95Millis());
   }
 
   @Test

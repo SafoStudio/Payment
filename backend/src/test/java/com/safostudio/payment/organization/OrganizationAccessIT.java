@@ -208,6 +208,19 @@ class OrganizationAccessIT {
   }
 
   @Test
+  void routingMetricsAndSavedPaymentRouteRequireTheAppropriateOrganizationScope()
+      throws Exception {
+    var metrics = "{routingMetrics{accountId approvals declines submissions technicalErrors}}";
+    var paymentRoute =
+        "{paymentRouting(paymentId:\"%s\"){paymentId reason}}".formatted(UUID.randomUUID());
+    assertTrue(successful(gql(aliceSession, metrics, a)).path("routingMetrics").isEmpty());
+    assertTrue(successful(gql(aliceSession, paymentRoute, a)).path("paymentRouting").isNull());
+    assertDenied(gql(aliceSession, metrics, b));
+    assertDenied(gql(aliceSession, metrics, null));
+    assertDenied(gql(aliceSession, paymentRoute, null));
+  }
+
+  @Test
   void rejectsMixedMutationsIncludingAliasesAndFragmentsBeforeAnySideEffect() throws Exception {
     String name = "Must not exist " + UUID.randomUUID();
     String mixed =

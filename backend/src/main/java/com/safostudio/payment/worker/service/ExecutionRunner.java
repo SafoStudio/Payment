@@ -57,10 +57,14 @@ public final class ExecutionRunner {
     boundary.accept(Boundary.AFTER_PREPARE);
     switch (plan.action()) {
       case SUBMIT, QUERY -> {
+        heartbeat(context, lease);
+        long started = System.nanoTime();
         var result = call(context, lease, plan);
+        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
         boundary.accept(Boundary.AFTER_PROVIDER);
         if (Boolean.FALSE.equals(
-            transactions.write(context, () -> store.recordResult(lease, plan, result))))
+            transactions.write(
+                context, () -> store.recordResult(lease, plan, result, elapsedMillis))))
           throw new IllegalStateException("Stale provider result");
         boundary.accept(Boundary.AFTER_RESULT);
       }
@@ -93,7 +97,6 @@ public final class ExecutionRunner {
   }
 
   private ProviderResult call(ExecutionContext context, WorkerLease lease, ExecutionPlan plan) {
-    heartbeat(context, lease);
     var request = plan.request(context.environment());
     var future =
         new FutureTask<>(

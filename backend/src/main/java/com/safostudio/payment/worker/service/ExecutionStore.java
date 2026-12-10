@@ -11,7 +11,8 @@ public interface ExecutionStore {
 
   ExecutionPlan prepare(WorkerLease lease);
 
-  boolean recordResult(WorkerLease lease, ExecutionPlan plan, ProviderResult result);
+  boolean recordResult(
+      WorkerLease lease, ExecutionPlan plan, ProviderResult result, long elapsedMillis);
 
   UUID post(WorkerLease lease);
 

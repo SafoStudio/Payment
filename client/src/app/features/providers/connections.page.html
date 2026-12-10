@@ -132,7 +132,117 @@
       >
         Preview SANDBOX routing
       </button>
-      <p>{{ decision() }}</p>
+      @if (decision()) {
+        <p role="status">{{ decision() }}</p>
+        <p>Eligible rules are ordered by ascending priority, then by rule ID.</p>
+      }
+      <h3 class="ui-section-title">Provider metrics · Last 24 hours</h3>
+      <button
+        class="ui-button ui-button--secondary"
+        type="button"
+        [disabled]="busy()"
+        (click)="loadMetrics()"
+      >
+        Load provider metrics
+      </button>
+      @if (metrics(); as rows) {
+        @if (rows.length) {
+          <p>
+            Approval rate counts unique attempts with a final approval or decline. The technical
+            error rate counts unknown outcomes, transient failures and configuration errors among
+            recorded submissions. Latency measures those submissions from dispatch to result or
+            timeout, including credential lookup.
+          </p>
+          <div class="routing-metrics">
+            <table>
+              <caption>Recorded SANDBOX results by provider account and operation</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Provider account</th>
+                  <th scope="col">Operation</th>
+                  <th scope="col">Approvals</th>
+                  <th scope="col">Technical errors</th>
+                  <th scope="col">p50 / p95 (ms)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows; track row.accountId + row.operationKind) {
+                  <tr>
+                    <th scope="row">{{ row.adapter }} · {{ row.accountId }}</th>
+                    <td>{{ row.operationKind }}</td>
+                    <td>{{ rate(row.approvals, row.approvals + row.declines) }}</td>
+                    <td>{{ rate(row.technicalErrors, row.submissions) }}</td>
+                    <td>{{ row.p50Millis ?? '—' }} / {{ row.p95Millis ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p role="status">No measured provider results in the last 24 hours.</p>
+        }
+      }
+    }
+    @if (can('org:payment:read')) {
+      <h2 class="ui-section-title">Saved payment route</h2>
+      <form (ngSubmit)="lookupPayment()">
+        <label class="ui-field">
+          Payment ID
+          <input
+            class="ui-control"
+            name="paymentId"
+            [(ngModel)]="paymentId"
+            (ngModelChange)="paymentRouting.set(null)"
+            autocomplete="off"
+          />
+        </label>
+        <button
+          class="ui-button ui-button--secondary"
+          type="submit"
+          [disabled]="busy() || !paymentId.trim()"
+        >
+          Look up payment route
+        </button>
+      </form>
+      @if (paymentRouting(); as route) {
+        <dl>
+          <dt>Routing reason</dt>
+          <dd>
+            @switch (route.reason) {
+              @case ('EXPLICIT_BINDING') {
+                The payment request specified a connection.
+              }
+              @case ('PRIORITY_RULE') {
+                The eligible rule with the lowest priority number was selected. Rule ID breaks ties.
+              }
+              @case ('PRIMARY_NOT_EXECUTED') {
+                The original provider confirmed through a status query that its operation key could
+                never execute. The payment switched to the saved fallback.
+              }
+            }
+          </dd>
+          <dt>Current connection</dt>
+          <dd>{{ route.activeBindingId }}</dd>
+          <dt>Original connection</dt>
+          <dd>{{ route.primary.adapter }} · {{ route.primary.bindingId }}</dd>
+          @if (route.primary.ruleId) {
+            <dt>Original rule</dt>
+            <dd>
+              {{ route.primary.ruleId }} · Priority {{ route.primary.priority }} · Version
+              {{ route.primary.ruleVersion }}
+            </dd>
+          }
+          @if (route.fallback; as fallback) {
+            <dt>Saved fallback</dt>
+            <dd>{{ fallback.adapter }} · {{ fallback.bindingId }}</dd>
+            <dt>Fallback rule</dt>
+            <dd>
+              {{ fallback.ruleId }} · Priority {{ fallback.priority }} · Version
+              {{ fallback.ruleVersion }}
+            </dd>
+          }
+        </dl>
+      }
     }
   }
 </section>

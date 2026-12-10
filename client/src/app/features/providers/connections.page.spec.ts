@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrganizationApi } from '@core/graphql/organization-api';
 import {
+  PaymentRoutingDocument,
   PreviewRoutingDocument,
+  RoutingMetricsDocument,
   RoutingRulesDocument,
   TenantProviderConnectionsDocument,
 } from '@core/graphql/graphql';
@@ -113,5 +115,103 @@ describe('Connection form scope lifecycle', () => {
     await pending;
     expect(connections.state().decision).toBe('');
     expect(connections.state().canWrite).toBe(false);
+  });
+
+  it('shows the saved failover reason and the measured approval and error denominators', async () => {
+    permissions.set([...permissions(), 'org:payment:read']);
+    const primary = {
+      bindingId: 'primary-connection',
+      adapter: 'atlas-card-mock',
+      ruleId: 'primary-rule',
+      ruleVersion: '2',
+      priority: 10,
+    };
+    query.mockImplementation((document) => {
+      if (document === RoutingRulesDocument) return Promise.resolve({ routingRules: [] });
+      if (document === TenantProviderConnectionsDocument)
+        return Promise.resolve({
+          providerCatalog: [],
+          providerConnections: [],
+          providerConnectionRequests: [],
+        });
+      if (document === PaymentRoutingDocument)
+        return Promise.resolve({
+          paymentRouting: {
+            paymentId: '31699f4d-ef28-43e3-a1be-8cbe9439db02',
+            snapshotVersion: 2,
+            reason: 'PRIMARY_NOT_EXECUTED',
+            activeBindingId: 'fallback-connection',
+            primary,
+            fallback: {
+              ...primary,
+              bindingId: 'fallback-connection',
+              adapter: 'summit-pay-mock',
+              ruleId: 'fallback-rule',
+              priority: 20,
+            },
+          },
+        });
+      if (document === RoutingMetricsDocument)
+        return Promise.resolve({
+          routingMetrics: [
+            {
+              accountId: 'atlas-account',
+              adapter: 'atlas-card-mock',
+              operationKind: 'SALE',
+              approvals: 3,
+              declines: 1,
+              submissions: 5,
+              technicalErrors: 1,
+              p50Millis: 15,
+              p95Millis: 40,
+            },
+            {
+              accountId: 'summit-account',
+              adapter: 'summit-pay-mock',
+              operationKind: 'REFUND',
+              approvals: 1,
+              declines: 0,
+              submissions: 0,
+              technicalErrors: 0,
+              p50Millis: null,
+              p95Millis: null,
+            },
+          ],
+        });
+      return Promise.reject(new Error('Unexpected request'));
+    });
+    const fixture = TestBed.createComponent(ConnectionsPage);
+    const view: HTMLElement = fixture.nativeElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const form = view.querySelector('form')!;
+    const input = form.querySelector('input')!;
+    input.value = '31699f4d-ef28-43e3-a1be-8cbe9439db02';
+    input.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(query).toHaveBeenCalledWith(
+      PaymentRoutingDocument,
+      { paymentId: input.value },
+      scope(),
+    );
+    expect(view.querySelector('dl')?.textContent).toContain('could never execute');
+    expect(view.querySelector('dl')?.textContent).toContain('fallback-rule');
+
+    const metricsButton = [...view.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Load provider metrics',
+    )!;
+    metricsButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(query).toHaveBeenCalledWith(RoutingMetricsDocument, {}, scope());
+    const rows = view.querySelectorAll('tbody tr');
+    expect(rows[0].textContent).toContain('75.0% (3/4)');
+    expect(rows[0].textContent).toContain('20.0% (1/5)');
+    expect(rows[0].textContent).toContain('15 / 40');
+    expect(rows[1].textContent).toContain('— / —');
   });
 });

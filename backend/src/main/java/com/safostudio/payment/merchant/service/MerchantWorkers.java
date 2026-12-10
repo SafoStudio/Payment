@@ -28,6 +28,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
  */
 @Configuration
 public class MerchantWorkers {
+  private static final int EXECUTION_LANES = 8;
+
   @Bean(initMethod = "start", destroyMethod = "close")
   @ConditionalOnProperty(name = "payment.merchant.execution.enabled", havingValue = "true")
   Poller merchantExecutionWorker(
@@ -48,6 +50,7 @@ public class MerchantWorkers {
                     s -> new ExecutionRunner(s, transactions, providers)));
     return new Poller(
         "merchant-execution",
+        EXECUTION_LANES,
         () -> {
           var next = queue.claim(service, 60);
           if (next.isPresent()) {
@@ -86,34 +89,43 @@ public class MerchantWorkers {
   public static final class Poller implements AutoCloseable {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Poller.class);
     private final ScheduledExecutorService executor;
+    private final int lanes;
     private final Work work;
-    private int failures;
-    private long retryAt;
 
     Poller(String name, Work work) {
+      this(name, 1, work);
+    }
+
+    Poller(String name, int lanes, Work work) {
+      this.lanes = lanes;
       this.work = work;
       executor =
-          Executors.newSingleThreadScheduledExecutor(
-              Thread.ofPlatform().daemon().name(name).factory());
+          Executors.newScheduledThreadPool(
+              lanes, Thread.ofPlatform().daemon().name(name + "-", 1).factory());
     }
 
     public void start() {
-      executor.scheduleWithFixedDelay(
-          () -> {
-            if (failures > 0 && System.nanoTime() - retryAt < 0) return;
-            try {
-              work.run();
-              failures = 0;
-            } catch (SQLException | RuntimeException failure) {
-              failures = Math.clamp(failures + 1, 0, 6);
-              retryAt =
-                  System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.clamp(1L << failures, 0L, 60L));
-              LOG.warn("Merchant worker cycle failed; durable claim will be retried");
-            }
-          },
-          0,
-          250,
-          TimeUnit.MILLISECONDS);
+      for (int lane = 0; lane < lanes; lane++)
+        executor.scheduleWithFixedDelay(new Cycle(), 0, 250, TimeUnit.MILLISECONDS);
+    }
+
+    private final class Cycle implements Runnable {
+      private int failures;
+      private long retryAt;
+
+      @Override
+      public void run() {
+        if (failures > 0 && System.nanoTime() - retryAt < 0) return;
+        try {
+          work.run();
+          failures = 0;
+        } catch (SQLException | RuntimeException failure) {
+          failures = Math.clamp(failures + 1, 0, 6);
+          retryAt =
+              System.nanoTime() + TimeUnit.SECONDS.toNanos(Math.clamp(1L << failures, 0L, 60L));
+          LOG.warn("Merchant worker cycle failed; durable claim will be retried");
+        }
+      }
     }
 
     @Override
