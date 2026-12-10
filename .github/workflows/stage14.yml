@@ -46,10 +46,12 @@ jobs:
     env:
       STAGING_RP_ID: localhost
       STAGING_ORIGIN: https://localhost:8443
-      STAGING_SECRETS_DIRECTORY: ${{ runner.temp }}/payment-stage-secrets
-      STAGING_TLS_DIRECTORY: ${{ runner.temp }}/payment-stage-tls
     steps:
       - uses: actions/checkout@v4
+      - name: Set disposable staging paths
+        run: |
+          printf 'STAGING_SECRETS_DIRECTORY=%s/payment-stage-secrets\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'STAGING_TLS_DIRECTORY=%s/payment-stage-tls\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Prepare disposable credentials and certificate
         run: |
           mkdir -p "$STAGING_SECRETS_DIRECTORY" "$STAGING_TLS_DIRECTORY"
