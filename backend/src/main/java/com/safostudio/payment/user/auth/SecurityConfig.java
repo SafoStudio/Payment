@@ -1,14 +1,18 @@
 package com.safostudio.payment.user.auth;
 
-import static org.springframework.security.config.Customizer.withDefaults;
-
 import com.safostudio.payment.shared.security.AppUserDetailsNormalizingFilter;
+import com.safostudio.payment.shared.security.BrowserSessionAuthenticationStrategy;
+import java.time.Clock;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -16,8 +20,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
 import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -40,37 +47,52 @@ public class SecurityConfig {
   SecurityFilterChain filterChain(
       HttpSecurity http,
       DatabaseUserDetailsService uds,
+      BrowserSessionAuthenticationStrategy sessions,
       SecurityContextRepository securityContextRepository,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      @Value("${payment.security.session-max-age:PT12H}") Duration sessionMaxAge,
+      @Value("${payment.security.rp-id:localhost}") String relyingParty,
+      @Value("${payment.security.browser-origins:http://localhost:4200,http://localhost:8080}")
+          String[] browserOrigins) {
     AppUserDetailsNormalizingFilter normalizerFilter =
-        new AppUserDetailsNormalizingFilter(uds, securityContextRepository);
+        new AppUserDetailsNormalizingFilter(uds, Clock.systemUTC(), sessionMaxAge);
 
     WebAuthnTransactionFilter webauthnTxFilter =
         new WebAuthnTransactionFilter(new TransactionTemplate(transactionManager));
 
     return http.securityContext(sc -> sc.securityContextRepository(securityContextRepository))
+        .exceptionHandling(
+            exceptions ->
+                exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers("/auth/**")
                     .permitAll()
                     .requestMatchers("/graphql", "/graphiql/**")
                     .permitAll()
-                    .requestMatchers("/webauthn/register/**", "/webauthn/authenticate/**")
+                    .requestMatchers("/webauthn/authenticate/**", "/login/webauthn")
                     .permitAll()
-                    .requestMatchers("/login/**")
-                    .permitAll()
-                    .requestMatchers("/webauthn/credentials/**")
+                    .requestMatchers("/webauthn/register/**", "/webauthn/credentials/**")
                     .authenticated()
                     .anyRequest()
                     .authenticated())
-        .httpBasic(withDefaults())
-        .formLogin(withDefaults())
+        .logout(logout -> logout.disable())
         .webAuthn(
             webAuthn ->
                 webAuthn
-                    .rpId("localhost")
+                    .rpId(relyingParty)
                     .rpName("Payment Platform")
-                    .allowedOrigins("http://localhost:4200", "http://localhost:8080"))
+                    .allowedOrigins(browserOrigins)
+                    .disableDefaultRegistrationPage(true)
+                    .withObjectPostProcessor(
+                        new ObjectPostProcessor<WebAuthnAuthenticationFilter>() {
+                          @Override
+                          public <T extends WebAuthnAuthenticationFilter> T postProcess(T filter) {
+                            filter.setSessionAuthenticationStrategy(sessions);
+                            filter.setSecurityContextRepository(securityContextRepository);
+                            return filter;
+                          }
+                        }))
         .csrf(
             csrf ->
                 csrf.ignoringRequestMatchers(
@@ -80,7 +102,7 @@ public class SecurityConfig {
                     "/webauthn/credentials/**",
                     "/login/webauthn"))
         .addFilterBefore(webauthnTxFilter, AuthorizationFilter.class)
-        .addFilterBefore(normalizerFilter, AuthorizationFilter.class)
+        .addFilterBefore(normalizerFilter, LogoutFilter.class)
         .build();
   }
 

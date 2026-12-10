@@ -221,6 +221,18 @@ class OrganizationAccessIT {
   }
 
   @Test
+  void browserLogoutClearsTheCookieAndRevokesTheServerSession() throws Exception {
+    successful(gql(aliceSession, CURRENT, a));
+
+    var logout = post(aliceSession, "/auth/logout", Map.of(), Map.of());
+    assertEquals(200, logout.statusCode());
+    assertTrue(
+        logout.headers().allValues("Set-Cookie").stream()
+            .anyMatch(cookie -> cookie.startsWith("JSESSIONID=") && cookie.contains("Max-Age=0")));
+    assertDenied(gql(aliceSession, CURRENT, a));
+  }
+
+  @Test
   void rejectsMixedMutationsIncludingAliasesAndFragmentsBeforeAnySideEffect() throws Exception {
     String name = "Must not exist " + UUID.randomUUID();
     String mixed =

@@ -6,6 +6,7 @@ import java.util.UUID;
 import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
@@ -14,11 +15,11 @@ import org.springframework.security.core.userdetails.UserDetails;
  * SecurityContext without a DB lookup (avoids the UserDetailsService -> DataSource cycle).
  */
 @NullMarked
-public class AppUserDetails implements UserDetails {
+public class AppUserDetails implements UserDetails, CredentialsContainer {
 
   @Getter private final UUID userId;
   private final String email;
-  private final @Nullable String passwordHash;
+  private @Nullable String passwordHash;
   private final boolean enabled;
   private final Collection<? extends GrantedAuthority> authorities;
   @Getter private final long authVersion;
@@ -41,8 +42,13 @@ public class AppUserDetails implements UserDetails {
     this.authenticatedAt = authenticatedAt;
   }
 
-  public AppUserDetails keepAuthenticationTime(Instant time) {
-    return new AppUserDetails(userId, email, passwordHash, enabled, authorities, authVersion, time);
+  public AppUserDetails forSession(Instant time) {
+    return new AppUserDetails(userId, email, null, enabled, authorities, authVersion, time);
+  }
+
+  @Override
+  public void eraseCredentials() {
+    passwordHash = null;
   }
 
   @Override

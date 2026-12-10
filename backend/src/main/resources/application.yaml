@@ -34,13 +34,15 @@ spring:
     password: ${POSTGRES_PASSWORD}
   graphql:
     graphiql:
-      enabled: true
+      enabled: false
       path: /graphiql
     schema:
       locations: classpath:graphql/
     cors:
-      allowed-origins: '*'
-      allowed-methods: GET, POST, OPTIONS
+      allowed-origins: ${payment.security.browser-origins}
+      allowed-methods: POST, OPTIONS
+      allowed-headers: Content-Type, X-Organization-Id, X-Environment
+      allow-credentials: true
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: UTC
@@ -51,6 +53,14 @@ spring:
 
 server:
   port: 8080
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: JSESSIONID
+        http-only: true
+        same-site: lax
   error:
     include:
       message: never
@@ -64,19 +74,15 @@ server:
 
 logging:
   level:
-    com.safostudio: DEBUG
+    com.safostudio: INFO
     org.springframework.jdbc.core: WARN
     org.springframework.jdbc.core.JdbcTemplate: WARN
     org.springframework.jdbc.core.StatementCreatorUtils: WARN
-    org.springframework.security.web.webauthn: DEBUG
-    org.springframework.security.config.annotation.web.configurers.webauthn: DEBUG
-    org.springframework.security.web.webauthn.authentication: TRACE
-    com.webauthn4j: TRACE
+    org.springframework.security.web.webauthn: WARN
+    com.webauthn4j: WARN
     org.flywaydb: INFO
     org.springframework.graphql: WARN
-    org.springframework.transaction: TRACE
-    org.springframework.transaction.interceptor: TRACE
-    org.springframework.transaction.support: TRACE
+    org.springframework.transaction: WARN
   pattern:
     console: '%d{yyyy-MM-dd HH:mm:ss} - %msg%n'
     file: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n'
@@ -91,6 +97,10 @@ logging:
       file-name-pattern: '${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz'
 
 payment:
+  security:
+    rp-id: ${PAYMENT_WEBAUTHN_RP_ID:localhost}
+    browser-origins: ${PAYMENT_BROWSER_ORIGINS:http://localhost:4200,http://localhost:8080}
+    session-max-age: ${PAYMENT_SESSION_MAX_AGE:12h}
   treasury:
     enabled: ${TREASURY_WORKER_ENABLED:false}
     worker-password: ${TREASURY_WORKER_PASSWORD:}

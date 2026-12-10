@@ -1,0 +1,23 @@
+spring:
+  devtools:
+    restart:
+      enabled: false
+    livereload:
+      enabled: false
+  graphql:
+    graphiql:
+      enabled: false
+    schema:
+      introspection:
+        enabled: false
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+payment:
+  security:
+    rp-id: ${PAYMENT_WEBAUTHN_RP_ID}
+    browser-origins: ${PAYMENT_BROWSER_ORIGINS}
