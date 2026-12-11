@@ -38,6 +38,7 @@ describe('SANDBOX diagnosis', () => {
     }
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
 
