@@ -7,6 +7,34 @@ mutation DiagnoseSandboxOperation($subject: SandboxDiagnosticSubject!, $subjectI
     runId
     outcome
     proposal
-    evidenceCode
+    source
+    finding
+    evidence {
+      state
+      accountingStatus
+      reviewRequired
+      capturePosted
+      errorCode
+      category
+      code
+      severity
+      settlement {
+        reportState
+        localAmount
+        localCurrency
+        reportedAmount
+        reportedCurrency
+      }
+      attempts {
+        number
+        state
+        action
+        observations {
+          outcome
+          at
+          errorCode
+        }
+      }
+    }
   }
 }

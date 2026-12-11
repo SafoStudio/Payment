@@ -33,11 +33,12 @@ import {
   type SettlementBatchesQuery,
 } from '@core/graphql/graphql';
 import { toErrorMessage } from '@shared/utils/error';
+import { SandboxDiagnosticsComponent } from '../operations/sandbox-diagnostics.component';
 
 type Entry = TreasuryEntriesQuery['treasuryEntries']['items'][number];
 @Component({
   selector: 'app-treasury',
-  imports: [UiTextPipe, FormsModule],
+  imports: [UiTextPipe, FormsModule, SandboxDiagnosticsComponent],
   templateUrl: './treasury.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `

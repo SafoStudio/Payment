@@ -30,8 +30,12 @@ describe('SANDBOX diagnosis', () => {
     TestBed.resetTestingModule();
   });
 
-  async function render() {
+  async function render(selectedId?: string) {
     const fixture = TestBed.createComponent(SandboxDiagnosticsComponent);
+    if (selectedId) {
+      fixture.componentRef.setInput('recordId', selectedId);
+      fixture.componentRef.setInput('recordSubject', 'RECONCILIATION_CASE');
+    }
     fixture.detectChanges();
     await fixture.whenStable();
     return { fixture, root: fixture.nativeElement as HTMLElement };
@@ -48,8 +52,10 @@ describe('SANDBOX diagnosis', () => {
       diagnoseSandboxOperation: {
         outcome: 'MODEL_UNAVAILABLE',
         runId: 'diagnostic-run',
-        proposal: null,
-        evidenceCode: null,
+        proposal: 'CHECK_EXISTING_ATTEMPT',
+        source: 'RULES',
+        finding: 'UNCONFIRMED_TIMEOUT',
+        evidence: null,
       },
     });
     const { fixture, root } = await render();
@@ -63,6 +69,7 @@ describe('SANDBOX diagnosis', () => {
     });
     expect(root.querySelector('[role=status]')?.textContent).toBe('Локальна модель недоступна.');
     expect(root.textContent).toContain('diagnostic-run');
+    expect(root.textContent).toContain('Рекомендація на основі перевірених даних і правил.');
   });
 
   it('discards a recommendation when the operator changes the record during diagnosis', async () => {
@@ -81,11 +88,35 @@ describe('SANDBOX diagnosis', () => {
         outcome: 'PROPOSED',
         proposal: 'CHECK_EXISTING_ATTEMPT',
         runId: 'old-diagnostic-run',
-        evidenceCode: 'UNKNOWN',
+        source: 'MODEL',
+        finding: 'REVIEW_REQUIRED',
+        evidence: null,
       },
     });
     await fixture.whenStable();
     expect(root.textContent).not.toContain('old-diagnostic-run');
     expect(root.textContent).not.toContain('awaiting a provider outcome');
+  });
+
+  it('uses the selected case and renders its evidence without a second ID entry', async () => {
+    mutate.mockResolvedValue({
+      diagnoseSandboxOperation: {
+        runId: 'case-run',
+        outcome: 'PROPOSED',
+        proposal: 'REVIEW_ACCOUNTING',
+        source: 'MODEL',
+        finding: 'RECONCILIATION_GAP',
+        evidence: { state: 'OPEN', code: 'FUNDING_MISSING', attempts: [] },
+      },
+    });
+    const { fixture, root } = await render(subjectId);
+    expect(root.querySelector('input')).toBeNull();
+    root.querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(mutate).toHaveBeenCalledWith(DiagnoseSandboxOperationDocument, {
+      subject: 'RECONCILIATION_CASE',
+      subjectId,
+    });
+    expect(root.querySelector('details')?.textContent).toContain('FUNDING_MISSING');
   });
 });

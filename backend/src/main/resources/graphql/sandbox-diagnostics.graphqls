@@ -19,11 +19,60 @@ enum SandboxDiagnosticProposal {
   REVIEW_EVIDENCE
 }
 
+enum SandboxDiagnosticFinding {
+  UNCONFIRMED_TIMEOUT
+  EXPIRED_CHECKOUT
+  CAPTURE_NOT_POSTED
+  RECONCILIATION_GAP
+  REVIEW_REQUIRED
+}
+
+enum SandboxDiagnosticSource {
+  MODEL
+  RULES
+}
+
+type SandboxDiagnosticObservation {
+  outcome: String!
+  at: String!
+  errorCode: String
+}
+
+type SandboxDiagnosticAttempt {
+  number: Int!
+  state: String!
+  action: String
+  observations: [SandboxDiagnosticObservation!]!
+}
+
+type SandboxDiagnosticSettlement {
+  reportState: String!
+  localAmount: String
+  localCurrency: String
+  reportedAmount: String
+  reportedCurrency: String
+}
+
+type SandboxDiagnosticEvidence {
+  state: String!
+  accountingStatus: String
+  reviewRequired: Boolean
+  capturePosted: Boolean
+  errorCode: String
+  category: String
+  code: String
+  severity: String
+  settlement: SandboxDiagnosticSettlement
+  attempts: [SandboxDiagnosticAttempt!]!
+}
+
 type SandboxDiagnosticResult {
   runId: ID
   outcome: SandboxDiagnosticOutcome!
   proposal: SandboxDiagnosticProposal
-  evidenceCode: String
+  source: SandboxDiagnosticSource
+  finding: SandboxDiagnosticFinding
+  evidence: SandboxDiagnosticEvidence
 }
 
 extend type Query {

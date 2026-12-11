@@ -39,6 +39,8 @@ docker compose --env-file .env.app -f docker-compose.app.yml ps
 
 Set `APP_WEB_PORT`, `APP_PGADMIN_PORT` and `APP_SIMULATOR_PORT` in `.env.app` to change these ports. Ollama uses the private diagnostics network. Workers start disabled and require API-side configuration, scoped grants and queue assignments. The SANDBOX seed contains a disabled mock account and empty USD/EUR books. Register and verify users, assign the required roles, and configure the mock connection before exercising financial flows.
 
+The optional [centralized logging overlay](ops/README.md#centralized-support-logs) collects the API, web proxy and simulator logs for support investigations.
+
 Copy local verification, recovery and invitation messages after they are generated. Stop the app stack with its named volumes retained.
 
 ```powershell

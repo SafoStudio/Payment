@@ -178,8 +178,19 @@
   </form>
 }
 @if (selected(); as row) {
-  <h2>{{ 'Selected' | uiText }} {{ row.kind | uiText }}</h2>
+  <h2 id="treasury-selected-record">{{ 'Selected' | uiText }} {{ row.kind | uiText }}</h2>
   <p>{{ row.id }} · {{ row.reference }} · {{ row.amount }} {{ row.currency }}</p>
+  @if (
+    platform &&
+    auth.hasPermission('platform:reconciliation:read') &&
+    (row.kind === 'OPERATIONAL' || row.kind === 'SETTLEMENT')
+  ) {
+    <app-sandbox-diagnostics
+      [recordId]="row.id"
+      recordSubject="RECONCILIATION_CASE"
+      detailsLink="#treasury-selected-record"
+    />
+  }
   @if (
     !platform &&
     row.kind === 'PAYOUT' &&

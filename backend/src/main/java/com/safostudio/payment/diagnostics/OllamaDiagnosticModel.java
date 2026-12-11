@@ -68,6 +68,10 @@ final class OllamaDiagnosticModel implements DiagnosticModel {
             "system",
             """
             Recommend one human investigation step from the supplied options.
+            Use the latest state and the recorded observations. A timeout is ambiguous; prefer
+            checking the existing attempt when the provider outcome remains unknown.
+            Prefer accounting review when a successful payment has no capture journal.
+            An expired checkout is final; prefer reviewing its evidence.
             CHECK_EXISTING_ATTEMPT means inspect the existing provider attempt.
             REVIEW_ACCOUNTING means investigate ledger or settlement evidence.
             WAIT_FOR_CUSTOMER means verify any outstanding customer action.

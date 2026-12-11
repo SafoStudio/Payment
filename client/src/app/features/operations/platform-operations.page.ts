@@ -48,24 +48,29 @@ import { SandboxDiagnosticsComponent } from './sandbox-diagnostics.component';
           @if (payment.reviewRequired) {
             <p role="status">{{ 'Review required' | uiText }}</p>
           }
-          @for (attempt of payment.attempts; track attempt.number) {
-            <h3>
-              {{ 'Attempt' | uiText }} {{ attempt.number }} · {{ attempt.adapter }} ·
-              {{ attempt.state | uiText }}
-            </h3>
-            <ul>
-              @for (observation of attempt.observations; track $index) {
-                <li>
-                  {{ observation.at }} · {{ observation.outcome }} ·
-                  {{ (observation.accepted ? 'Accepted' : 'Quarantined') | uiText }}
-                </li>
-              }
-            </ul>
-          }
+          <div id="payment-provider-attempts">
+            @for (attempt of payment.attempts; track attempt.number) {
+              <h3>
+                {{ 'Attempt' | uiText }} {{ attempt.number }} · {{ attempt.adapter }} ·
+                {{ attempt.state | uiText }}
+              </h3>
+              <ul>
+                @for (observation of attempt.observations; track $index) {
+                  <li>
+                    {{ observation.at }} · {{ observation.outcome }} ·
+                    {{ (observation.accepted ? 'Accepted' : 'Quarantined') | uiText }}
+                  </li>
+                }
+              </ul>
+            }
+          </div>
         }
       }
       @if (auth.hasPermission('platform:reconciliation:read')) {
-        <app-sandbox-diagnostics />
+        <app-sandbox-diagnostics
+          [recordId]="timeline()?.paymentId"
+          detailsLink="#payment-provider-attempts"
+        />
       }
       @if (auth.hasPermission('platform:provider_account:manage')) {
         <h2>{{ 'Organization sales' | uiText }}</h2>

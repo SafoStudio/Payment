@@ -39,6 +39,7 @@ services:
 
   api:
     image: payment-api:${RELEASE_TAG:-local}
+    logging: { driver: local }
     build:
       context: ..
       target: api
@@ -73,6 +74,7 @@ services:
 
   web:
     image: payment-web:${RELEASE_TAG:-local}
+    logging: { driver: local }
     build:
       context: ..
       target: web
@@ -85,6 +87,7 @@ services:
   simulator:
     profiles: [simulator]
     image: payment-simulator:${RELEASE_TAG:-local}
+    logging: { driver: local }
     build:
       context: ..
       target: simulator

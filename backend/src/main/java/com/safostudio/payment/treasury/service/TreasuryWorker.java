@@ -42,17 +42,17 @@ public class TreasuryWorker {
       try (var statement =
           connection.prepareStatement(
               """
-          SELECT item_id,
-                 action,
-                 permissions,
-                 platform_entity_id,
-                 grant_version,
-                 service_grant_id,
-                 account_id,
-                 period_from,
-                 period_until
-            FROM treasury_next(?, ?)
-          """)) {
+              SELECT item_id,
+                     action,
+                     permissions,
+                     platform_entity_id,
+                     grant_version,
+                     service_grant_id,
+                     account_id,
+                     period_from,
+                     period_until
+                FROM treasury_next(?, ?)
+              """)) {
         statement.setObject(1, service);
         statement.setObject(2, grant);
         Work work = null;
@@ -174,7 +174,9 @@ public class TreasuryWorker {
               var work = next(queue, service, grant);
               if (work != null) perform(work, treasury);
             } catch (Exception failure) {
-              LOG.warn("Sandbox treasury cycle deferred; durable state retained", failure);
+              LOG.atWarn()
+                  .addKeyValue("errorType", failure.getClass().getSimpleName())
+                  .log("Sandbox treasury cycle deferred; durable state retained");
             }
           },
           0,

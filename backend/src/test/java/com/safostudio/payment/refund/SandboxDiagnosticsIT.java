@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.safostudio.payment.shared.security.ExecutionContext;
 import java.util.Set;
@@ -51,11 +52,14 @@ class SandboxDiagnosticsIT extends RefundFixture {
   void checksCurrentScopeAndOnlyExposesNormalizedFacts() {
     var paymentFacts = JSON.readTree(start(finance, UUID.randomUUID(), "PAYMENT", payment));
     assertEquals("SUCCEEDED", paymentFacts.path("state").asString());
+    assertTrue(paymentFacts.path("capturePosted").asBoolean());
+    assertTrue(paymentFacts.path("attempts").get(0).path("observations").size() > 0);
     assertFalse(paymentFacts.has("paymentId"));
     assertFalse(paymentFacts.has("organizationId"));
     var caseFacts =
         JSON.readTree(start(finance, UUID.randomUUID(), "RECONCILIATION_CASE", reconciliationCase));
     assertEquals("FUNDING_MISSING", caseFacts.path("code").asString());
+    assertEquals("IMPORTING", caseFacts.path("settlement").path("reportState").asString());
     assertFalse(caseFacts.has("reason"));
     assertNull(
         start(
@@ -89,16 +93,20 @@ class SandboxDiagnosticsIT extends RefundFixture {
         .update(
             "UPDATE reconciliation_cases SET state='REVIEWED',version=version+1 WHERE id=?",
             reconciliationCase);
-    assertEquals("STALE_EVIDENCE", finish(stale, "PROPOSED", "REVIEW_ACCOUNTING"));
+    assertEquals("STALE_EVIDENCE", finishWithFallback(stale, "REVIEW_ACCOUNTING"));
     assertNull(auditField(stale, "proposal"));
+    assertNull(auditField(stale, "fallback_proposal"));
+    assertNull(auditField(stale, "finding"));
   }
 
   @Test
   void recordsModelFailureAndRechecksRevokedRoleBeforePublishingResults() {
     var unavailable = UUID.randomUUID();
     start(finance, unavailable, "PAYMENT", payment);
-    assertEquals("MODEL_UNAVAILABLE", finish(unavailable, "MODEL_UNAVAILABLE", null));
+    assertEquals("MODEL_UNAVAILABLE", finishWithFallback(unavailable, "REVIEW_EVIDENCE"));
     assertEquals("MODEL_UNAVAILABLE", auditField(unavailable, "outcome"));
+    assertEquals("REVIEW_REQUIRED", auditField(unavailable, "finding"));
+    assertEquals("REVIEW_EVIDENCE", auditField(unavailable, "fallback_proposal"));
 
     var revoked = UUID.randomUUID();
     start(finance, revoked, "PAYMENT", payment);
@@ -127,6 +135,20 @@ class SandboxDiagnosticsIT extends RefundFixture {
         () ->
             runtime.queryForObject(
                 "SELECT finish_sandbox_diagnostic(?,?,?)", String.class, id, outcome, proposal));
+  }
+
+  private String finishWithFallback(UUID id, String fallback) {
+    return tx.write(
+        finance,
+        () ->
+            runtime.queryForObject(
+                "SELECT finish_sandbox_diagnostic(?,?,?,?,?)",
+                String.class,
+                id,
+                "MODEL_UNAVAILABLE",
+                null,
+                "REVIEW_REQUIRED",
+                fallback));
   }
 
   private String auditField(UUID id, String field) {

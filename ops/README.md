@@ -32,9 +32,38 @@ The migration role owns the schema and has `BYPASSRLS` for existing `SECURITY DE
 
 The organization owner issues a time-limited support grant under **Payment support** and can revoke it there. A successful read with that grant appears in both the platform and tenant audit. Check that the operator role, grant, tenant, payment, environment and expiry match. Do not paste tokens, provider payloads or secrets into the case. The `SYSTEM_RULE` and `AI` audit sources require a server-created, scoped service context and a run ID. Live automation is a separate release decision and uses the same financial approval checks.
 
+## Centralized support logs
+
+The API assigns `X-Request-Id` to an HTTP request. Worker and diagnostics events record their scoped `correlationId`. The proxy records the matching request ID, route category, status and duration. Its access record omits URLs, query strings, network addresses, request bodies and credentials. The packaged and staging API, web and simulator services retain rotating container logs by default. Use `docker compose logs --since 30m api web simulator` with the selected Compose files.
+
+For the packaged SANDBOX app, set `APP_GRAFANA_PASSWORD` in `.env.app` and add the optional logging overlay from the repository root.
+
+```powershell
+docker compose --env-file .env.app -f docker-compose.app.yml -f ops/logging-compose.yml up -d --build
+```
+
+Open `http://localhost:3001` and select **Explore → Payment logs**. Default container names include the project name. Use the container label picker for renamed projects.
+
+```logql
+{project="payment-app",container=~".*-(api|web|simulator)-[0-9]+"} | json
+{project="payment-app"} | json | requestId="<X-Request-Id>" or correlationId="<X-Request-Id>"
+{project="payment-app"} | json | diagnosticRunId="<run UUID>"
+```
+
+Docker forwards application stdout/stderr to Fluent Bit. The collector excludes the proxy error stream from the central index and keeps the sanitized access stream. Loki retains ingested logs for seven days. Forwarding and buffering are bounded, and the optional collector can be restarted independently. On Docker Desktop, check that the daemon can reach the loopback-published forward port during acceptance. Grafana and the forward receiver bind to loopback. PostgreSQL audit and the ledger remain the durable business records.
+
 ## SANDBOX diagnosis
 
-Platform Finance can request an AI diagnosis in **Payment operations** using a payment ID or reconciliation case ID. The application sends normalized status and outcome codes to the local Qwen2.5 1.5B model. It validates the proposed investigation step against the record and checks that the evidence is current before showing the result. Operators use the existing controls for any follow-up.
+Platform Finance can request a diagnosis from the payment timeline in **Payment operations** or a selected case in **Treasury**. The API sends a bounded set of status codes and recent observations to local Qwen2.5 1.5B. The card shows the finding, supporting facts and a suggested step. When the model returns an invalid action or is unavailable, a rule-based recommendation uses the same verified facts. Compare the displayed recommendation source across the scenarios below. Operators use the existing controls for any follow-up.
+
+| SANDBOX case | Expected finding and suggested step |
+| --- | --- |
+| `TIMEOUT_AFTER_ACCEPT` while the result is still unknown | Unconfirmed provider timeout. Inspect the existing attempt. |
+| Hosted checkout expired and final decline was observed | Confirmed checkout expiry. Review the recorded evidence. |
+| Provider success while capture posting is pending or in exception | Missing capture journal. Review accounting evidence. |
+| Open reconciliation case for missing funding, posting, or fee mismatch | Reconciliation gap. Compare accounting and settlement evidence. |
+
+For a model-versus-rules comparison, keep the same SANDBOX record stable for two requests. Record the finding, action, source and run ID with Ollama running. Stop Ollama and repeat against the same record to capture the rule-based result. Compare both actions against the expected step and check latency under `payment.diagnostics.duration`. The unit tests exercise the rule baseline using synthetic payment states.
 
 Set `DIAGNOSTICS_SANDBOX_ENTITY` to the configured `PLATFORM_ENTITY_ID` of the staging platform entity with synthetic data. Leave it empty to disable access. Provision the model volume before starting the optional profile. The download container uses the ordinary Docker network. The runtime model uses an internal network shared only with the API and has no published port.
 
@@ -47,7 +76,7 @@ docker compose -f ops/staging-compose.yml -f ops/diagnostics-compose.yml \
   --profile diagnostics up -d diagnostic-model api web
 ```
 
-Use the same `OLLAMA_IMAGE` for provisioning and runtime. Record the image and model digests with the staging evidence. The API allows one inference at a time per instance with a 20-second deadline. The audit table `sandbox_diagnostic_runs` records the requesting actor, correlation ID, evidence snapshot, model tag, policy version, outcome and validated proposal code. A start without a finish indicates an interrupted or no longer authorized request. Access the audit through the authorized staging database observer.
+Use the same `OLLAMA_IMAGE` for provisioning and runtime. Record the image and model digests with the staging evidence. The API allows one inference at a time per instance with a 20-second deadline. The audit table `sandbox_diagnostic_runs` records the requesting actor, correlation ID, evidence snapshot, model tag, policy version, outcome, finding and validated proposal or fallback. A start without a finish indicates an interrupted or no longer authorized request. The timer `payment.diagnostics.duration` records latency and count by outcome. Use the diagnostic run ID to find the corresponding application log. Access the audit through the authorized staging database observer.
 
 ## Measure PostgreSQL before changing indexes
 

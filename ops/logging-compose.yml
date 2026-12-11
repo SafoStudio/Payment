@@ -1,0 +1,78 @@
+x-forwarded-logs: &forwarded-logs
+  driver: fluentd
+  options: &forward-options
+    fluentd-address: '127.0.0.1:${APP_LOG_FORWARD_PORT:-24224}'
+    fluentd-async: 'true'
+    fluentd-buffer-limit: '1024'
+    cache-max-size: '10m'
+    cache-max-file: '3'
+    mode: non-blocking
+    max-buffer-size: '1m'
+
+services:
+  api:
+    logging:
+      <<: *forwarded-logs
+      options:
+        <<: *forward-options
+        tag: payment.api
+    environment:
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+  simulator:
+    logging:
+      <<: *forwarded-logs
+      options:
+        <<: *forward-options
+        tag: payment.simulator
+    environment:
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+  web:
+    logging:
+      <<: *forwarded-logs
+      options:
+        <<: *forward-options
+        tag: payment.web
+
+  log-collector:
+    image: ${APP_LOG_COLLECTOR_IMAGE:-cr.fluentbit.io/fluent/fluent-bit:5.1.4}
+    command: [-c, /fluent-bit/etc/payment.conf]
+    ports:
+      - '127.0.0.1:${APP_LOG_FORWARD_PORT:-24224}:24224'
+    volumes:
+      - ./ops/logging/fluent-bit.conf:/fluent-bit/etc/payment.conf:ro
+      - log-buffer:/buffers
+    networks: [logging-ingest, logging-data]
+    restart: unless-stopped
+
+  loki:
+    image: ${APP_LOKI_IMAGE:-grafana/loki:3.7.0}
+    command: [-config.file=/etc/loki/payment.yaml]
+    volumes:
+      - ./ops/logging/loki.yaml:/etc/loki/payment.yaml:ro
+      - log-store:/loki
+    networks: [logging-data]
+    restart: unless-stopped
+
+  log-viewer:
+    image: ${APP_LOG_VIEWER_IMAGE:-grafana/grafana:12.3.0}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${APP_GRAFANA_PASSWORD:?Set APP_GRAFANA_PASSWORD in .env.app}
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    ports:
+      - '127.0.0.1:${APP_LOG_VIEWER_PORT:-3001}:3000'
+    volumes:
+      - ./ops/logging/grafana-loki.yaml:/etc/grafana/provisioning/datasources/payment.yaml:ro
+      - log-viewer-data:/var/lib/grafana
+    networks: [logging-ingest, logging-data]
+    restart: unless-stopped
+
+volumes:
+  log-buffer:
+  log-store:
+  log-viewer-data:
+
+networks:
+  logging-ingest:
+  logging-data:
+    internal: true

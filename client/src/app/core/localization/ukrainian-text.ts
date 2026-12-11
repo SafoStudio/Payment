@@ -334,6 +334,28 @@ export const UKRAINIAN_TEXT: Readonly<Record<string, string>> = {
   'Open webhooks': 'Відкрити вебхуки',
   Operation: 'Операція',
   'AI diagnosis': 'Діагностика за допомогою ШІ',
+  'Diagnose this record': 'Діагностувати цей запис',
+  'Open record details': 'Відкрити відомості про запис',
+  'Recommendation based on verified facts and rules.':
+    'Рекомендація на основі перевірених даних і правил.',
+  'Recommendation selected by the local model.': 'Рекомендацію вибрала локальна модель.',
+  'Capture journal posted.': 'Проводку списання внесено в облік.',
+  'Capture journal absent.': 'Проводка списання відсутня.',
+  'Local operation amount': 'Сума локальної операції',
+  'Amount in the provider report': 'Сума у звіті провайдера',
+  'A provider call timed out and the payment outcome remains unconfirmed.':
+    'Час очікування відповіді провайдера минув, а результат платежу ще не підтверджено.',
+  'The provider confirmed that the checkout expired.':
+    'Провайдер підтвердив, що строк дії сторінки оплати минув.',
+  'The payment succeeded at the provider. Its capture journal is missing.':
+    'Провайдер підтвердив успішний платіж. Проводка списання відсутня.',
+  'The reconciliation case is open for review.': 'Випадок звірки відкрито для перевірки.',
+  'Review the recorded state and provider evidence.':
+    'Перевірте зафіксований стан і дані провайдера.',
+  PROVIDER_HTTP_TIMEOUT: 'Час очікування відповіді провайдера минув',
+  MOCK_RESPONSE_LOST: 'Втрачено відповідь тестового провайдера',
+  MOCK_CHECKOUT_EXPIRED: 'Строк дії сторінки оплати минув',
+  CAPTURE_POSTING_FAILED: 'Помилка проведення списання',
   'Review a suggested investigation step for a SANDBOX record.':
     'Перегляньте запропонований крок перевірки запису в SANDBOX.',
   'Record type': 'Тип запису',

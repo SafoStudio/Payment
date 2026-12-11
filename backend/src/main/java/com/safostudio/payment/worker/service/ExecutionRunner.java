@@ -13,11 +13,14 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Explicit construction only; no bean, scheduler or automatic financial dispatch. */
 public final class ExecutionRunner {
+  private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(ExecutionRunner.class);
+
   public enum Boundary {
     AFTER_PREPARE,
     AFTER_PROVIDER,
@@ -66,6 +69,12 @@ public final class ExecutionRunner {
             transactions.write(
                 context, () -> store.recordResult(lease, plan, result, elapsedMillis))))
           throw new IllegalStateException("Stale provider result");
+        LOG.atInfo()
+            .addKeyValue("correlationId", context.correlationId())
+            .addKeyValue("operation", plan.action())
+            .addKeyValue("outcome", result.outcome())
+            .addKeyValue("durationMs", elapsedMillis)
+            .log("Provider operation observation recorded");
         boundary.accept(Boundary.AFTER_RESULT);
       }
       case ACCOUNTING -> {
