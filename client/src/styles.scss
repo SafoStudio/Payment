@@ -3,6 +3,7 @@
 
 :root,
 html.light {
+  color-scheme: light;
   --color-bg: #f5efe0;
   --color-bg-subtle: #efe7d4;
   --color-surface: #fbf6e9;
@@ -65,6 +66,7 @@ html.light {
 }
 
 html.dark {
+  color-scheme: dark;
   --color-bg: #1a1d21;
   --color-bg-subtle: #20242a;
   --color-surface: #242830;

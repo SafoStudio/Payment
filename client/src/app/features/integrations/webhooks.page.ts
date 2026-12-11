@@ -75,8 +75,9 @@ import { toErrorMessage } from '@shared/utils/error';
         <fieldset [disabled]="busy()">
           <legend>{{ 'Event subscriptions' | uiText }}</legend>
           @for (event of eventTypes; track event) {
-            <label
+            <label class="ui-field ui-field--checkbox"
               ><input
+                class="ui-checkbox"
                 type="checkbox"
                 [name]="event"
                 [ngModel]="subscriptions.includes(event)"

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
 
 class MockStoreTest {
   private static final String KEY = "local-demo-api-key-123456";
@@ -63,7 +64,7 @@ class MockStoreTest {
         assertEquals("CONFIRMED_SUCCESS", result.reply().outcome());
         assertTrue(result.reply().reference().startsWith(provider.key + "-sale-"));
       }
-      assertEquals(provider.methods.size(), store.operations(account).size());
+      assertEquals(provider.methods.size(), store.operations(account, NOW).size());
     }
     assertThrows(
         Rejected.class,
@@ -94,7 +95,7 @@ class MockStoreTest {
             Scenario.SUCCESS);
     assertEquals(
         409, assertThrows(Rejected.class, () -> store.submit(account, changed, NOW)).status);
-    assertEquals(1, store.operations(account).size());
+    assertEquals(1, store.operations(account, NOW).size());
     assertFalse(Files.readString(directory.resolve("state.json")).contains(KEY));
   }
 
@@ -102,14 +103,14 @@ class MockStoreTest {
   void statusDistinguishesAnAbsentKeyFromPermanentNonExecutionAcrossRestart() throws Exception {
     var account = accounts.get("atlas-card");
     var command = request("SALE", null, "100", "CARD", Scenario.FENCED_NON_EXECUTION);
-    assertEquals("UNKNOWN", store.status(account, command.operationId()).outcome());
+    assertEquals("UNKNOWN", store.status(account, command.operationId(), NOW).outcome());
     var rejected = store.submit(account, command, NOW).reply();
     assertEquals("NOT_EXECUTED", rejected.outcome());
     assertNull(rejected.reference());
 
     store.close();
     store = new MockStore(directory.resolve("state.json"), "http://127.0.0.1:18090");
-    assertEquals(rejected, store.status(account, command.operationId()));
+    assertEquals(rejected, store.status(account, command.operationId(), NOW));
     assertEquals(rejected, store.submit(account, command, NOW + 1000).reply());
     var delayed =
         new Request(
@@ -161,7 +162,7 @@ class MockStoreTest {
                         request("REFUND", sale.reference(), "0.01", "CARD", Scenario.SUCCESS),
                         NOW))
             .code);
-    assertEquals(4, store.operations(account).size());
+    assertEquals(4, store.operations(account, NOW).size());
   }
 
   @Test
@@ -191,7 +192,7 @@ class MockStoreTest {
       gate.countDown();
       assertNotEquals(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS));
     }
-    assertEquals(2, store.operations(account).size());
+    assertEquals(2, store.operations(account, NOW).size());
   }
 
   @Test
@@ -217,7 +218,7 @@ class MockStoreTest {
                 account, request("REFUND", sale.reference(), "100", "CARD", Scenario.SUCCESS), NOW)
             .reply()
             .outcome());
-    assertEquals("CONFIRMED_SUCCESS", store.status(account, sale.operationId()).outcome());
+    assertEquals("CONFIRMED_SUCCESS", store.status(account, sale.operationId(), NOW).outcome());
     assertThrows(
         Rejected.class, () -> store.complete(account, refund.operationId(), true, NOW + 1000));
   }
@@ -271,7 +272,7 @@ class MockStoreTest {
                     Map.of("bindingId", "merchant-B"),
                     Scenario.SUCCESS),
                 NOW));
-    assertEquals(1, store.operations(account).size());
+    assertEquals(1, store.operations(account, NOW).size());
   }
 
   @Test
@@ -280,16 +281,16 @@ class MockStoreTest {
     var command = request("SALE", null, "100", "CARD", Scenario.TIMEOUT_AFTER_ACCEPT);
     var result = store.submit(account, command, NOW);
     assertTrue(result.lostResponse());
-    assertEquals("CONFIRMED_SUCCESS", store.status(account, command.operationId()).outcome());
+    assertEquals("CONFIRMED_SUCCESS", store.status(account, command.operationId(), NOW).outcome());
     assertFalse(store.submit(account, command, NOW + 1000).lostResponse());
     assertEquals(
-        result.reply().reference(), store.status(account, command.operationId()).reference());
+        result.reply().reference(), store.status(account, command.operationId(), NOW).reference());
     var wallet = accounts.get("orbit-wallet");
     var lost =
         store
             .submit(wallet, request("SALE", null, "5", "WALLET", Scenario.LOST_CALLBACK), NOW)
             .reply();
-    assertEquals("CONFIRMED_SUCCESS", store.status(wallet, lost.operationId()).outcome());
+    assertEquals("CONFIRMED_SUCCESS", store.status(wallet, lost.operationId(), NOW).outcome());
     assertTrue(store.deliveries(wallet).isEmpty());
   }
 
@@ -298,9 +299,10 @@ class MockStoreTest {
     var account = accounts.get("atlas-card");
     var command = request("SALE", null, "100", "CARD", Scenario.TRANSIENT_BEFORE_ACCEPT);
     assertTrue(store.submit(account, command, NOW).transientFailure());
-    assertTrue(store.operations(account).isEmpty());
-    assertEquals("UNKNOWN", store.status(account, command.operationId()).outcome());
-    assertEquals("MOCK_OPERATION_NOT_FOUND", store.status(account, command.operationId()).code());
+    assertTrue(store.operations(account, NOW).isEmpty());
+    assertEquals("UNKNOWN", store.status(account, command.operationId(), NOW).outcome());
+    assertEquals(
+        "MOCK_OPERATION_NOT_FOUND", store.status(account, command.operationId(), NOW).code());
   }
 
   @Test
@@ -321,6 +323,53 @@ class MockStoreTest {
   }
 
   @Test
+  void checkoutExpirySurvivesRestartAndPreventsLateApproval() throws Exception {
+    var account = accounts.get("atlas-card");
+    var command = request("SALE", null, "100", "CARD", Scenario.CUSTOMER_ACTION);
+    var initial = store.submit(account, command, NOW).reply();
+    UUID token =
+        UUID.fromString(initial.actionUrl().substring(initial.actionUrl().lastIndexOf('/') + 1));
+    var original = store.claimDelivery(NOW);
+    store.deliveryResult(original, true, NOW);
+    long expires = NOW + 900_000;
+    assertEquals(
+        "CUSTOMER_ACTION", store.status(account, command.operationId(), expires - 1).outcome());
+
+    store.close();
+    store = new MockStore(directory.resolve("state.json"), "http://127.0.0.1:18090");
+    store.advance(expires);
+    var expired = store.status(account, command.operationId(), expires);
+    assertEquals("FINAL_DECLINE", expired.outcome());
+    assertEquals("MOCK_CHECKOUT_EXPIRED", expired.code());
+    assertEquals(initial.reference(), expired.reference());
+    assertNull(expired.actionUrl());
+    assertThrows(Rejected.class, () -> store.completeCheckout(token, true, expires));
+    assertThrows(
+        Rejected.class, () -> store.complete(account, command.operationId(), true, expires));
+    assertEquals(expired, store.submit(account, command, expires + 1).reply());
+
+    var callback = store.claimDelivery(expires);
+    var event = new ObjectMapper().readValue(callback.body(), Contracts.Event.class);
+    assertEquals(command.operationId(), event.operationId());
+    assertEquals("FINAL_DECLINE", event.outcome());
+    assertEquals("MOCK_CHECKOUT_EXPIRED", event.code());
+    store.deliveryResult(callback, true, expires);
+    store.advance(expires + 1000);
+    assertEquals(2, store.deliveries(account).size());
+  }
+
+  @Test
+  void queryingAtTheCheckoutDeadlineExpiresItWithoutWaitingForTheScheduler() {
+    var account = accounts.get("atlas-card");
+    var command = request("SALE", null, "100", "CARD", Scenario.CUSTOMER_ACTION);
+    store.submit(account, command, NOW);
+    var result = store.status(account, command.operationId(), NOW + 900_000);
+    assertEquals("MOCK_CHECKOUT_EXPIRED", result.code());
+    assertNull(result.actionUrl());
+    assertEquals(result, store.operations(account, NOW + 900_000).getFirst());
+  }
+
+  @Test
   void duplicateDeliveryHasOneProviderEventIdAndPreservesOriginalBody() {
     var account = accounts.get("atlas-card");
     store.submit(account, request("SALE", null, "100", "CARD", Scenario.DUPLICATE_CALLBACK), NOW);
@@ -333,6 +382,22 @@ class MockStoreTest {
     store.deliveryResult(first, true, NOW + 1000);
     store.deliveryResult(second, true, NOW + 1000);
     assertEquals(2, store.deliveries(account).size());
+  }
+
+  @Test
+  void duplicateOutcomeCanArriveWithDifferentProviderEventIds() {
+    var account = accounts.get("atlas-card");
+    var command = request("SALE", null, "100", "CARD", Scenario.DUPLICATE_CALLBACK_NEW_EVENT_ID);
+    store.submit(account, command, NOW);
+    var json = new ObjectMapper();
+    var first = json.readValue(store.claimDelivery(NOW).body(), Contracts.Event.class);
+    var second = json.readValue(store.claimDelivery(NOW + 1000).body(), Contracts.Event.class);
+    assertNotEquals(first.eventId(), second.eventId());
+    assertEquals(command.operationId(), second.operationId());
+    assertEquals(first.reference(), second.reference());
+    assertEquals(first.outcome(), second.outcome());
+    assertEquals(first.amount(), second.amount());
+    assertEquals(first.currency(), second.currency());
   }
 
   @Test
@@ -350,7 +415,7 @@ class MockStoreTest {
     store.deliveryResult(success, true, NOW + 2000);
     var stale = store.claimDelivery(NOW + 4000);
     assertTrue(stale.body().contains("PENDING"));
-    assertEquals("CONFIRMED_SUCCESS", store.status(account, result.operationId()).outcome());
+    assertEquals("CONFIRMED_SUCCESS", store.status(account, result.operationId(), NOW).outcome());
   }
 
   @Test
@@ -447,12 +512,12 @@ class MockStoreTest {
             .submit(account, request("SALE", null, "100", "CARD", Scenario.STATUS_LAG), NOW)
             .reply();
     assertEquals("PENDING", accepted.outcome());
-    assertEquals("PENDING", store.status(account, accepted.operationId()).outcome());
+    assertEquals("PENDING", store.status(account, accepted.operationId(), NOW).outcome());
     store.close();
     store = new MockStore(directory.resolve("state.json"), "http://127.0.0.1:18090");
-    assertEquals("PENDING", store.status(account, accepted.operationId()).outcome());
-    assertEquals("CONFIRMED_SUCCESS", store.status(account, accepted.operationId()).outcome());
-    assertEquals(1, store.operations(account).size());
+    assertEquals("PENDING", store.status(account, accepted.operationId(), NOW).outcome());
+    assertEquals("CONFIRMED_SUCCESS", store.status(account, accepted.operationId(), NOW).outcome());
+    assertEquals(1, store.operations(account, NOW).size());
   }
 
   @Test
@@ -468,7 +533,7 @@ class MockStoreTest {
                 NOW)
             .reply();
     store.advance(NOW + 86400000);
-    assertEquals("PENDING", store.status(account, held.operationId()).outcome());
+    assertEquals("PENDING", store.status(account, held.operationId(), NOW).outcome());
     assertThrows(
         Rejected.class,
         () ->
@@ -499,7 +564,7 @@ class MockStoreTest {
         Rejected.class,
         () -> store.submit(old, request("SALE", null, "100", "CARD", Scenario.SUCCESS), NOW));
     var current = store.authenticate("atlas-card", old.id(), "rotated-local-api-key-123456");
-    assertTrue(store.operations(current).isEmpty());
+    assertTrue(store.operations(current, NOW).isEmpty());
     assertEquals(
         "CONFIRMED_SUCCESS",
         store

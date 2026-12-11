@@ -83,15 +83,21 @@ UNKNOWN, because an old submit may still be in flight. It never invents authorit
 | TIMEOUT_AFTER_ACCEPT | Persist success, delay the response for 12 seconds by default, then return HTTP 504; the client may time out earlier and recover by the same key |
 | LOST_CALLBACK | Persist success without queuing a callback; recover by status |
 | DUPLICATE_CALLBACK | Two deliveries of the same event ID and original payload |
+| DUPLICATE_CALLBACK_NEW_EVENT_ID | Two separately signed events with distinct IDs for the same operation and outcome |
 | OUT_OF_ORDER | Success callback precedes the earlier pending callback |
 | TRANSIENT_BEFORE_ACCEPT | HTTP 503 with explicit non-acceptance; no operation is stored |
 | RATE_LIMIT | HTTP 429 with Retry-After and explicit non-acceptance; no operation is stored |
 | PENDING_MANUAL | Pending until an explicit completion; elapsed time never invents failure or releases refund capacity |
 | STATUS_LAG | Accepted success and webhook, but the first two status queries still report pending; the lag survives restart |
+| FENCED_NON_EXECUTION | Persist authoritative non-execution for that SALE key; any delayed retry with the same key cannot charge |
 
 `POST /v1/{provider}/operations/{operationId}/complete?success=true` completes a pending operation.
-Conflicting final outcomes are rejected. Checkout tokens expire after 15 minutes. Browser checkout
-completion changes only simulator state; the hub still confirms through status or a signed callback.
+Conflicting final outcomes are rejected. Checkout tokens expire after 15 minutes by default. At
+the deadline, an unfinished checkout becomes `FINAL_DECLINE` with `MOCK_CHECKOUT_EXPIRED`.
+The callback and status response expose that outcome, and the original operation key stays final
+across restarts and retries. For a shorter local test, set `MOCK_PSP_CHECKOUT_TTL_MS` directly
+or `APP_MOCK_PSP_CHECKOUT_TTL_MS` in the packaged application's `.env.app`.
+Browser completion changes simulator state. The hub confirms the outcome through its status query.
 `mock-psp.lost-response-delay-ms` configures the accepted-operation response delay (0–30000 ms).
 
 ## Callback protocol and hub connection
@@ -100,6 +106,8 @@ The sender persists delivery before network I/O, uses a fresh signing timestamp 
 retains the original event ID/body across retries, and acknowledges only HTTP 2xx. Failed deliveries
 back off, survive restart, and stop after 12 attempts. `GET /v1/{provider}/deliveries` lists delivery
 metadata. `POST /v1/{provider}/deliveries/{deliveryId}/redeliver` explicitly queues the same event again.
+Callbacks cover SALE and REFUND. Payout status and settlement evidence come from the operation and
+report APIs. Pending payout callbacks from older snapshots are marked dead on startup.
 
 Headers are `X-Mock-Provider`, `X-Mock-Account`, `X-Mock-Timestamp` (Unix seconds) and
 `X-Mock-Signature` (`v1=` followed by lowercase hex HMAC-SHA256). The signed bytes are
@@ -141,7 +149,8 @@ simulator retries the original event; repeated delivery reuses that receipt. The
 The simulator exposes hosted URLs in operation responses and its operation listing. The hub persists
 an accepted hosted instruction atomically with the fenced provider result and exposes it as
 `customerActionUrl` in the tenant-scoped internal payment status while customer action is required.
-Final outcomes hide that URL. The merchant API/UI will consume this contract in its separate stage.
+The merchant status endpoint returns this URL while customer action is required. Final outcomes
+clear it. See the [Merchant API](../backend/MERCHANT_API.md) for the status contract.
 
 ## Tests
 

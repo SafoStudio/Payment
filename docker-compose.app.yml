@@ -137,6 +137,7 @@ services:
       MOCK_PSP_PUBLIC_URL: http://127.0.0.1:${APP_SIMULATOR_PORT:-18091}
       MOCK_PSP_DATA_FILE: /app/state/provider.json
       MOCK_PSP_ADMIN_KEY: ${APP_MOCK_PSP_ADMIN_KEY:?Set APP_MOCK_PSP_ADMIN_KEY}
+      MOCK_PSP_CHECKOUT_TTL_MS: ${APP_MOCK_PSP_CHECKOUT_TTL_MS:-900000}
     volumes:
       - simulator_data:/app/state
     depends_on:

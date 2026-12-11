@@ -40,8 +40,49 @@ type Entry = TreasuryEntriesQuery['treasuryEntries']['items'][number];
   imports: [UiTextPipe, FormsModule],
   templateUrl: './treasury.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles:
-    ':host {display:block;overflow-wrap:anywhere} table{width:100%;border-collapse:collapse} td,th{padding:.5rem;text-align:left;border-bottom:1px solid var(--border-color,#7775)} form{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0} label{display:grid;gap:.25rem} .records{overflow-x:auto} button{margin:.2rem}',
+  styles: `
+    :host {
+      display: block;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: collapse;
+    }
+
+    td,
+    th {
+      padding: var(--space-sm);
+      text-align: start;
+      border-block-end: 1px solid var(--color-border);
+    }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: var(--space-md);
+      margin-block: var(--space-md);
+    }
+
+    form .ui-field {
+      flex: 1 1 12rem;
+    }
+
+    :host > .ui-field {
+      max-inline-size: 32rem;
+    }
+
+    .records {
+      overflow-x: auto;
+    }
+
+    button {
+      margin: var(--space-xs);
+    }
+  `,
 })
 export class TreasuryPage {
   protected readonly context = inject(OrganizationContext);

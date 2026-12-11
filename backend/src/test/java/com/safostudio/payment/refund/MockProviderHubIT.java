@@ -2,6 +2,7 @@ package com.safostudio.payment.refund;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -97,6 +98,10 @@ class MockProviderHubIT extends RefundFixture {
   }
 
   private static void start() throws Exception {
+    start(900_000);
+  }
+
+  private static void start(long checkoutTtlMs) throws Exception {
     var jar =
         Path.of("..", "mock-providers", "target", "mock-providers-0.0.1-SNAPSHOT.jar")
             .toAbsolutePath()
@@ -118,6 +123,7 @@ class MockProviderHubIT extends RefundFixture {
                 "--server.port=" + port,
                 "--mock-psp.data-file=" + storage,
                 "--mock-psp.public-url=" + origin,
+                "--mock-psp.checkout-ttl-ms=" + checkoutTtlMs,
                 "--mock-psp.lost-response-delay-ms=3000",
                 "--logging.level.root=WARN")
             .redirectErrorStream(true)
@@ -162,7 +168,10 @@ class MockProviderHubIT extends RefundFixture {
     UUID intakeService = UUID.randomUUID();
     ownerJdbc()
         .update(
-            "INSERT INTO service_grants(id,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at) VALUES(?,'PLATFORM',?,?,'SANDBOX',?,ARRAY['platform:provider_event:ingest','platform:provider_event:process'],clock_timestamp()+interval '1 hour')",
+            "INSERT INTO"
+                + " service_grants(id,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at)"
+                + " VALUES(?,'PLATFORM',?,?,'SANDBOX',?,ARRAY['platform:provider_event:ingest','platform:provider_event:process'],clock_timestamp()+interval"
+                + " '1 hour')",
             intakeGrant,
             entity,
             entity,
@@ -334,8 +343,62 @@ class MockProviderHubIT extends RefundFixture {
   }
 
   @Test
+  void expiredHostedCheckoutClearsThePaymentActionLinkWithoutCapturing() throws Exception {
+    stop();
+    try {
+      start(8_000);
+      configure("orbit-wallet", "WALLET", "13", "CUSTOMER_ACTION");
+      create("WALLET", 5000);
+      runPayment();
+      assertEquals("CUSTOMER_ACTION", status());
+      var url =
+          ExecutionContexts.call(
+              tenant, () -> payments.status(payment).orElseThrow().customerActionUrl());
+      assertNotNull(url);
+      await(
+          () ->
+              ownerJdbc()
+                      .queryForObject(
+                          """
+                          SELECT count(*) FROM provider_event_inbox
+                          WHERE provider_account_id=?
+                            AND diagnostic_code='MOCK_CHECKOUT_EXPIRED' AND status='ROUTED'
+                          """,
+                          Integer.class,
+                          root)
+                  == 1,
+          15,
+          "Checkout expiry callback did not schedule a query");
+      runPayment();
+      assertEquals("FAILED", status());
+      assertNull(
+          ExecutionContexts.call(
+              tenant, () -> payments.status(payment).orElseThrow().customerActionUrl()));
+      assertEquals(
+          404,
+          HTTP.send(
+                  HttpRequest.newBuilder(URI.create(url)).GET().build(),
+                  HttpResponse.BodyHandlers.discarding())
+              .statusCode());
+      assertEquals(
+          0L,
+          ownerJdbc()
+              .queryForObject(
+                  "SELECT count(*) FROM ledger_journals WHERE payment_id=? AND effect='CAPTURE'",
+                  Long.class,
+                  payment));
+    } finally {
+      stop();
+      start();
+    }
+  }
+
+  @Test
   void duplicateAndOutOfOrderCallbacksAndStaleStatusNeverDuplicateCapture() throws Exception {
-    for (String scenario : new String[] {"DUPLICATE_CALLBACK", "OUT_OF_ORDER", "STATUS_LAG"}) {
+    for (String scenario :
+        new String[] {
+          "DUPLICATE_CALLBACK", "DUPLICATE_CALLBACK_NEW_EVENT_ID", "OUT_OF_ORDER", "STATUS_LAG"
+        }) {
       configure("atlas-card", "CARD", "11", scenario);
       create("CARD", 5000);
       finishPayment();
@@ -344,12 +407,28 @@ class MockProviderHubIT extends RefundFixture {
             () ->
                 ownerJdbc()
                         .queryForObject(
-                            "SELECT COALESCE(max(delivery_count),0) FROM provider_event_inbox WHERE provider_account_id=?",
+                            "SELECT COALESCE(max(delivery_count),0) FROM provider_event_inbox WHERE"
+                                + " provider_account_id=?",
                             Long.class,
                             root)
                     >= 2,
             12,
             "Duplicate callback missing");
+      if (scenario.equals("DUPLICATE_CALLBACK_NEW_EVENT_ID"))
+        await(
+            () ->
+                ownerJdbc()
+                        .queryForObject(
+                            """
+                            SELECT count(DISTINCT provider_event_id) FROM provider_event_inbox
+                            WHERE provider_account_id=? AND status='ROUTED'
+                              AND outcome='CONFIRMED_SUCCESS'
+                            """,
+                            Integer.class,
+                            root)
+                    == 2,
+            12,
+            "Both distinct callbacks for the same successful operation must be routed");
       if (scenario.equals("OUT_OF_ORDER"))
         await(
             () ->
@@ -713,7 +792,8 @@ class MockProviderHubIT extends RefundFixture {
   private UUID attemptKey(int number) {
     return ownerJdbc()
         .queryForObject(
-            "SELECT provider_operation_id FROM provider_attempts WHERE operation_id=? AND attempt_number=?",
+            "SELECT provider_operation_id FROM provider_attempts WHERE operation_id=? AND"
+                + " attempt_number=?",
             UUID.class,
             operation,
             number);
@@ -738,7 +818,8 @@ class MockProviderHubIT extends RefundFixture {
         for (int i = 0; i < 5 && !status().equals("FAILED"); i++) {
           ownerJdbc()
               .update(
-                  "UPDATE provider_execution_circuits SET open_until=clock_timestamp()-interval '1 second' WHERE provider_account_id=? AND open_until IS NOT NULL",
+                  "UPDATE provider_execution_circuits SET open_until=clock_timestamp()-interval '1"
+                      + " second' WHERE provider_account_id=? AND open_until IS NOT NULL",
                   root);
           runPayment();
         }
@@ -763,26 +844,32 @@ class MockProviderHubIT extends RefundFixture {
     binding = UUID.randomUUID();
     ownerJdbc()
         .update(
-            "INSERT INTO provider_accounts(id,platform_entity_id,environment,provider_id,sandbox_only,region,status,sales_enabled,refunds_enabled) VALUES(?,?,'SANDBOX',?::uuid,true,'LOCAL','ACTIVE',true,true)",
+            "INSERT INTO"
+                + " provider_accounts(id,platform_entity_id,environment,provider_id,sandbox_only,region,status,sales_enabled,refunds_enabled)"
+                + " VALUES(?,?,'SANDBOX',?::uuid,true,'LOCAL','ACTIVE',true,true)",
             root,
             entity,
             "10000000-0000-0000-0000-0000000000" + suffix);
     ownerJdbc()
         .update(
-            "INSERT INTO merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id,verification_status,sales_enabled,refunds_enabled) VALUES(?,?,'SANDBOX',?,?,'VERIFIED',true,true)",
+            "INSERT INTO"
+                + " merchant_provider_accounts(id,organization_id,environment,platform_entity_id,provider_account_id,verification_status,sales_enabled,refunds_enabled)"
+                + " VALUES(?,?,'SANDBOX',?,?,'VERIFIED',true,true)",
             binding,
             org,
             entity,
             root);
     ownerJdbc()
         .update(
-            "INSERT INTO provider_account_capabilities VALUES(?,'SANDBOX',?,?,'USD',true,true,true,0.01,1000000)",
+            "INSERT INTO provider_account_capabilities"
+                + " VALUES(?,'SANDBOX',?,?,'USD',true,true,true,0.01,1000000)",
             entity,
             root,
             method);
     ownerJdbc()
         .update(
-            "INSERT INTO merchant_provider_capabilities VALUES(?,'SANDBOX',?,?,'USD',true,true,true)",
+            "INSERT INTO merchant_provider_capabilities"
+                + " VALUES(?,'SANDBOX',?,?,'USD',true,true,true)",
             org,
             binding,
             method);
@@ -793,7 +880,9 @@ class MockProviderHubIT extends RefundFixture {
           crypto.encrypt(secret.getValue(), entity + "/SANDBOX/" + root + "/" + secret.getKey());
       ownerJdbc()
           .update(
-              "INSERT INTO provider_credentials(platform_entity_id,environment,provider_account_id,credential_key,ciphertext,key_version) VALUES(?,'SANDBOX',?,?,?,?)",
+              "INSERT INTO"
+                  + " provider_credentials(platform_entity_id,environment,provider_account_id,credential_key,ciphertext,key_version)"
+                  + " VALUES(?,'SANDBOX',?,?,?,?)",
               entity,
               root,
               secret.getKey(),
@@ -863,7 +952,8 @@ class MockProviderHubIT extends RefundFixture {
   private void due(UUID aggregate) {
     ownerJdbc()
         .update(
-            "UPDATE worker_tasks SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE aggregate_id=? AND status='PENDING'",
+            "UPDATE worker_tasks SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE"
+                + " aggregate_id=? AND status='PENDING'",
             aggregate);
   }
 

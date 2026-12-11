@@ -91,16 +91,29 @@ import { toErrorMessage } from '@shared/utils/error';
             required
             [disabled]="busy()"
         /></label>
-        <label
-          ><input type="checkbox" name="refunds" [(ngModel)]="refunds" [disabled]="busy()" />
+        <label class="ui-field ui-field--checkbox"
+          ><input
+            class="ui-checkbox"
+            type="checkbox"
+            name="refunds"
+            [(ngModel)]="refunds"
+            [disabled]="busy()"
+          />
           {{ 'Include refund status' | uiText }}</label
         >
-        <label
-          ><input type="checkbox" name="payments" [(ngModel)]="payments" [disabled]="busy()" />
+        <label class="ui-field ui-field--checkbox"
+          ><input
+            class="ui-checkbox"
+            type="checkbox"
+            name="payments"
+            [(ngModel)]="payments"
+            [disabled]="busy()"
+          />
           {{ 'Create payments' | uiText }}</label
         >
-        <label
+        <label class="ui-field ui-field--checkbox"
           ><input
+            class="ui-checkbox"
             type="checkbox"
             name="requestRefunds"
             [(ngModel)]="requestRefunds"

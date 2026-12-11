@@ -8,7 +8,7 @@ import { UiLanguageService } from './ui-language.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <select
-      class="language"
+      class="ui-control language"
       [value]="locale.language()"
       [attr.aria-label]="locale.translate('Interface language') | uiText"
       (change)="select($event)"
@@ -19,13 +19,9 @@ import { UiLanguageService } from './ui-language.service';
   `,
   styles: `
     .language {
-      min-height: 36px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      padding: 0 var(--space-sm);
-      color: var(--color-text);
-      background: var(--color-surface);
-      font: inherit;
+      --control-height: 36px;
+      inline-size: auto;
+      padding-inline-start: var(--space-sm);
       cursor: pointer;
     }
   `,

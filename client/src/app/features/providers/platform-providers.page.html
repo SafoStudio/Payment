@@ -16,7 +16,9 @@
         >{{ 'Adapter' | uiText }} <input class="ui-control" [(ngModel)]="catalogAdapter"
       /></label>
       <label class="ui-field ui-field--checkbox"
-        ><input type="checkbox" [(ngModel)]="sandboxOnly" />{{ 'Sandbox only' | uiText }}</label
+        ><input class="ui-checkbox" type="checkbox" [(ngModel)]="sandboxOnly" />{{
+          'Sandbox only' | uiText
+        }}</label
       >
       <button
         class="ui-button ui-button--secondary"
@@ -127,13 +129,19 @@
         </select></label
       >
       <label class="ui-field ui-field--checkbox"
-        ><input type="checkbox" [(ngModel)]="capSales" />{{ 'Sales capability' | uiText }}</label
+        ><input class="ui-checkbox" type="checkbox" [(ngModel)]="capSales" />{{
+          'Sales capability' | uiText
+        }}</label
       >
       <label class="ui-field ui-field--checkbox"
-        ><input type="checkbox" [(ngModel)]="capRefunds" />{{ 'Refund capability' | uiText }}</label
+        ><input class="ui-checkbox" type="checkbox" [(ngModel)]="capRefunds" />{{
+          'Refund capability' | uiText
+        }}</label
       >
       <label class="ui-field ui-field--checkbox"
-        ><input type="checkbox" [(ngModel)]="capStatus" />{{ 'Status capability' | uiText }}</label
+        ><input class="ui-checkbox" type="checkbox" [(ngModel)]="capStatus" />{{
+          'Status capability' | uiText
+        }}</label
       >
       @if (auth.hasPermission('platform:provider_account:manage')) {
         <label class="ui-field"
@@ -266,13 +274,17 @@
           <input class="ui-control" [(ngModel)]="balanceRef"
         /></label>
         <label class="ui-field ui-field--checkbox"
-          ><input type="checkbox" [(ngModel)]="bindingSales" />{{ 'New sales' | uiText }}</label
+          ><input class="ui-checkbox" type="checkbox" [(ngModel)]="bindingSales" />{{
+            'New sales' | uiText
+          }}</label
         >
         <label class="ui-field ui-field--checkbox"
-          ><input type="checkbox" [(ngModel)]="bindingRefunds" />{{ 'Refunds' | uiText }}</label
+          ><input class="ui-checkbox" type="checkbox" [(ngModel)]="bindingRefunds" />{{
+            'Refunds' | uiText
+          }}</label
         >
         <label class="ui-field ui-field--checkbox"
-          ><input type="checkbox" [(ngModel)]="bindingStatus" />{{
+          ><input class="ui-checkbox" type="checkbox" [(ngModel)]="bindingStatus" />{{
             'Status queries' | uiText
           }}</label
         >

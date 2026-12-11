@@ -1,19 +1,21 @@
 <h1>{{ (platform ? 'Treasury & reconciliation' : 'Payouts & recovery') | uiText }}</h1>
 @if (platform && auth.hasPermission('platform:ledger:approve')) {
   <form (ngSubmit)="act('import')">
-    <label
-      >{{ 'PSP account ID' | uiText }} <input name="report-account" [(ngModel)]="account" required
+    <label class="ui-field"
+      >{{ 'PSP account ID' | uiText }}
+      <input class="ui-control" name="report-account" [(ngModel)]="account" required
     /></label>
-    <label
+    <label class="ui-field"
       >{{ 'From (UTC ISO, inclusive)' | uiText }}
-      <input name="from" [(ngModel)]="periodFrom" required
+      <input class="ui-control" name="from" [(ngModel)]="periodFrom" required
     /></label>
-    <label
+    <label class="ui-field"
       >{{ 'Until (UTC ISO, exclusive)' | uiText }}
-      <input name="until" [(ngModel)]="periodUntil" required
+      <input class="ui-control" name="until" [(ngModel)]="periodUntil" required
     /></label>
-    <label
-      >{{ 'Report request ID' | uiText }} <input name="report-key" [(ngModel)]="key" required
+    <label class="ui-field"
+      >{{ 'Report request ID' | uiText }}
+      <input class="ui-control" name="report-key" [(ngModel)]="key" required
     /></label>
     <button type="submit" [disabled]="busy()">
       {{ 'Request authenticated PSP report' | uiText }}
@@ -32,9 +34,14 @@
 @if (message()) {
   <p role="status">{{ message() | uiText }}</p>
 }
-<label
+<label class="ui-field"
   >{{ 'Records' | uiText }}
-  <select [(ngModel)]="resource" (ngModelChange)="load(false)" [disabled]="busy()">
+  <select
+    class="ui-control"
+    [(ngModel)]="resource"
+    (ngModelChange)="load(false)"
+    [disabled]="busy()"
+  >
     @for (item of resources; track item) {
       <option [value]="item">{{ item }}</option>
     }
@@ -78,38 +85,41 @@
 }
 @if (!platform && context.can('org:payout:request')) {
   <form (ngSubmit)="act('request')">
-    <label
-      >{{ 'Connection ID' | uiText }} <input name="binding" [(ngModel)]="binding" required
+    <label class="ui-field"
+      >{{ 'Connection ID' | uiText }}
+      <input class="ui-control" name="binding" [(ngModel)]="binding" required
     /></label>
-    <label
+    <label class="ui-field"
       >{{ 'Verified destination ID' | uiText }}
-      <input name="destination" [(ngModel)]="destination" required
+      <input class="ui-control" name="destination" [(ngModel)]="destination" required
     /></label>
-    <label
+    <label class="ui-field"
       >{{ 'Amount' | uiText }}
-      <input name="amount" [(ngModel)]="amount" inputmode="decimal" required
+      <input class="ui-control" name="amount" [(ngModel)]="amount" inputmode="decimal" required
     /></label>
-    <label
+    <label class="ui-field"
       >{{ 'Currency' | uiText }}
-      <select name="currency" [(ngModel)]="currency">
+      <select class="ui-control" name="currency" [(ngModel)]="currency">
         <option>USD</option>
         <option>EUR</option>
       </select></label
     >
-    <label
+    <label class="ui-field"
       >{{ 'Request reference' | uiText }}
-      <input name="key" [(ngModel)]="key" required maxlength="100"
+      <input class="ui-control" name="key" [(ngModel)]="key" required maxlength="100"
     /></label>
-    <label
-      >{{ 'Reason' | uiText }} <input name="reason" [(ngModel)]="reason" required maxlength="500"
+    <label class="ui-field"
+      >{{ 'Reason' | uiText }}
+      <input class="ui-control" name="reason" [(ngModel)]="reason" required maxlength="500"
     /></label>
     <button type="submit" [disabled]="busy()">{{ 'Request payout' | uiText }}</button>
   </form>
   @if (context.can('org:payout_destination:request_change')) {
     <form (ngSubmit)="act('destination')">
-      <label
+      <label class="ui-field"
         >{{ 'New mock bank beneficiary' | uiText }}
         <input
+          class="ui-control"
           name="beneficiary"
           [(ngModel)]="beneficiary"
           placeholder="mock-bank:merchant-usd"
@@ -122,9 +132,9 @@
     </form>
   }
   <form (ngSubmit)="act('recovery')">
-    <label
+    <label class="ui-field"
       >{{ 'Post-payout refund ID (empty for debt repayment)' | uiText }}
-      <input name="refund" [(ngModel)]="refund"
+      <input class="ui-control" name="refund" [(ngModel)]="refund"
     /></label>
     <button type="submit" [disabled]="busy() || !reason">
       {{ 'Request refund advance / repayment' | uiText }}
@@ -137,20 +147,33 @@
     auth.hasPermission('platform:verification:review'))
 ) {
   <form (ngSubmit)="act('hold')">
-    <label
-      >{{ 'Organization ID' | uiText }} <input name="org" [(ngModel)]="organization" required
+    <label class="ui-field"
+      >{{ 'Organization ID' | uiText }}
+      <input class="ui-control" name="org" [(ngModel)]="organization" required
     /></label>
-    <label
-      >{{ 'Connection ID' | uiText }} <input name="binding" [(ngModel)]="binding" required /></label
-    ><label
-      >{{ 'Hold amount' | uiText }} <input name="amount" [(ngModel)]="amount" required
+    <label class="ui-field"
+      >{{ 'Connection ID' | uiText }}
+      <input class="ui-control" name="binding" [(ngModel)]="binding" required /></label
+    ><label class="ui-field"
+      >{{ 'Hold amount' | uiText }}
+      <input class="ui-control" name="amount" [(ngModel)]="amount" required
     /></label>
-    <label
+    <label class="ui-field"
       >{{ 'Currency' | uiText }}
-      <input name="currency" [(ngModel)]="currency" required maxlength="3" /></label
-    ><label
+      <input
+        class="ui-control"
+        name="currency"
+        [(ngModel)]="currency"
+        required
+        maxlength="3" /></label
+    ><label class="ui-field"
       >{{ 'Reason' | uiText }}
-      <input name="reason" [(ngModel)]="reason" required maxlength="500" /></label
+      <input
+        class="ui-control"
+        name="reason"
+        [(ngModel)]="reason"
+        required
+        maxlength="500" /></label
     ><button type="submit" [disabled]="busy()">{{ 'Place hold' | uiText }}</button>
   </form>
 }
@@ -169,9 +192,9 @@
   }
   @if (platform && auth.hasPermission('platform:ledger:approve')) {
     @if (row.kind === 'DESTINATION') {
-      <label
+      <label class="ui-field"
         >{{ 'Independent verification reference' | uiText }}
-        <input [(ngModel)]="verification" maxlength="200"
+        <input class="ui-control" [(ngModel)]="verification" maxlength="200"
       /></label>
       @if (row.state === 'REQUESTED') {
         <button type="button" (click)="act('verify')" [disabled]="busy() || !verification">
@@ -185,9 +208,9 @@
       }
     }
     @if (row.kind === 'PAYOUT' && row.state === 'REQUESTED') {
-      <label
+      <label class="ui-field"
         >{{ 'Approval hash from reviewed payout details' | uiText }}
-        <input [(ngModel)]="hash" maxlength="64" /></label
+        <input class="ui-control" [(ngModel)]="hash" maxlength="64" /></label
       ><button type="button" (click)="act('approve')" [disabled]="busy() || hash.length !== 64">
         {{ 'Approve exact payout' | uiText }}
       </button>
@@ -200,9 +223,11 @@
       </button>
     }
     @if (row.kind === 'OPERATIONAL' || row.kind === 'SETTLEMENT') {
-      <label>{{ 'Review reason' | uiText }} <input [(ngModel)]="reason" maxlength="500" /></label
-      ><label
-        ><input type="checkbox" [(ngModel)]="repair" />{{
+      <label class="ui-field"
+        >{{ 'Review reason' | uiText }}
+        <input class="ui-control" [(ngModel)]="reason" maxlength="500" /></label
+      ><label class="ui-field ui-field--checkbox"
+        ><input class="ui-checkbox" type="checkbox" [(ngModel)]="repair" />{{
           'Request permitted repair' | uiText
         }}</label
       ><button type="button" (click)="act('review')" [disabled]="busy() || !reason">
@@ -210,7 +235,9 @@
       </button>
     }
     @if (row.kind === 'HOLD' && row.state === 'ACTIVE') {
-      <label>{{ 'Release reason' | uiText }} <input [(ngModel)]="reason" maxlength="500" /></label
+      <label class="ui-field"
+        >{{ 'Release reason' | uiText }}
+        <input class="ui-control" [(ngModel)]="reason" maxlength="500" /></label
       ><button type="button" (click)="act('release')" [disabled]="busy() || !reason">
         {{ 'Release hold independently' | uiText }}
       </button>

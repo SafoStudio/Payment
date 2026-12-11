@@ -117,12 +117,12 @@ public class MockApi {
   @GetMapping("/v1/{provider}/operations/{operation}")
   public Reply status(
       @PathVariable String provider, @PathVariable UUID operation, HttpServletRequest request) {
-    return store.status(account(provider, request), operation);
+    return store.status(account(provider, request), operation, System.currentTimeMillis());
   }
 
   @GetMapping("/v1/{provider}/operations")
   public List<Reply> operations(@PathVariable String provider, HttpServletRequest request) {
-    return store.operations(account(provider, request));
+    return store.operations(account(provider, request), System.currentTimeMillis());
   }
 
   @GetMapping("/v1/{provider}/reports/{reportId}")
@@ -163,23 +163,26 @@ public class MockApi {
   @GetMapping(value = "/checkout/{token}", produces = MediaType.TEXT_HTML_VALUE)
   public String checkout(@PathVariable UUID token) {
     var operation = store.checkout(token, System.currentTimeMillis());
-    return "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
-        + "<title>Mock checkout</title><body><h1>"
+    return "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport'"
+               + " content='width=device-width'><title>Mock checkout</title><body><h1>"
         + Provider.find(store.deliveryAccount(operation.accountId()).provider()).label
         + " — demo checkout</h1><p>"
         + operation.request().amount()
         + " "
         + operation.request().currency()
-        + "</p><p>Simulation only. No card details are collected.</p><form method='post'><button name='success' value='true'>Approve</button> "
-        + "<button name='success' value='false'>Decline</button></form></body></html>";
+        + "</p><p>Simulation only. No card details are collected.</p><form method='post'><button"
+        + " name='success' value='true'>Approve</button> <button name='success'"
+        + " value='false'>Decline</button></form></body></html>";
   }
 
   @PostMapping(value = "/checkout/{token}", produces = MediaType.TEXT_HTML_VALUE)
   public String checkoutComplete(@PathVariable UUID token, @RequestParam boolean success) {
     var result = store.completeCheckout(token, success, System.currentTimeMillis());
-    return "<!doctype html><html lang='en'><meta charset='utf-8'><title>Mock checkout result</title><body><h1>"
+    return "<!doctype html><html lang='en'><meta charset='utf-8'><title>Mock checkout"
+               + " result</title><body><h1>"
         + (result.outcome().equals("CONFIRMED_SUCCESS") ? "Approved" : "Declined")
-        + "</h1><p>Return to the hub. It will confirm the result through the provider API or webhook.</p></body></html>";
+        + "</h1><p>Return to the hub. It will confirm the result through the provider API or"
+        + " webhook.</p></body></html>";
   }
 
   @ExceptionHandler(Rejected.class)

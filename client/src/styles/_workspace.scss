@@ -100,6 +100,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  min-block-size: var(--control-height);
+  cursor: pointer;
+
+  &:has(.ui-checkbox:disabled) {
+    cursor: not-allowed;
+  }
 }
 
 .ui-field,
@@ -141,6 +147,56 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  &[readonly] {
+    background-color: var(--color-bg-subtle);
+  }
+}
+
+.ui-checkbox {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  color: var(--color-primary-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  cursor: inherit;
+
+  &:is(:checked, :indeterminate) {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  .ui-field--checkbox:hover &:not(:disabled) {
+    border-color: var(--color-primary-hover);
+  }
+
+  &:checked::before {
+    content: '';
+    inline-size: 0.34rem;
+    block-size: 0.62rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+
+  &:indeterminate::before {
+    content: '';
+    inline-size: 0.62rem;
+    block-size: 0;
+    border: 0;
+    border-block-start: 2px solid currentColor;
+    transform: none;
+  }
 }
 
 select.ui-control:not([multiple]):not([size]) {
@@ -163,6 +219,14 @@ select.ui-control:not([multiple]):not([size]) {
 }
 
 @media (forced-colors: active) {
+  .ui-checkbox {
+    appearance: auto;
+
+    &::before {
+      display: none;
+    }
+  }
+
   select.ui-control:not([multiple]):not([size]) {
     appearance: auto;
     background-image: none;
@@ -225,6 +289,7 @@ textarea.ui-control {
 }
 
 .ui-control:disabled,
+.ui-checkbox:disabled,
 .ui-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -236,6 +301,7 @@ textarea.ui-control {
 }
 
 .ui-control:focus-visible,
+.ui-checkbox:focus-visible,
 .ui-button:focus-visible,
 .ui-table-scroll:focus-visible {
   outline: 2px solid var(--color-border-focus);

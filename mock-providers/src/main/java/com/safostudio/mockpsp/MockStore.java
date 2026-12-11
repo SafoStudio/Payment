@@ -39,6 +39,9 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class MockStore implements AutoCloseable {
   private static final String NOT_EXECUTED = "NOT_EXECUTED";
+  private static final String CUSTOMER_ACTION = "CUSTOMER_ACTION";
+  private static final String FINAL_DECLINE = "FINAL_DECLINE";
+  private static final long DEFAULT_CHECKOUT_TTL_MS = 900_000L;
 
   public record State(
       Map<UUID, Account> accounts,
@@ -56,6 +59,7 @@ public class MockStore implements AutoCloseable {
   private final ObjectMapper json = new ObjectMapper();
   private final Path file;
   private final String publicUrl;
+  private final long checkoutTtlMs;
   private final FileChannel lockChannel;
   private final FileLock lock;
   private State state;
@@ -63,14 +67,22 @@ public class MockStore implements AutoCloseable {
   @Autowired
   public MockStore(
       @Value("${mock-psp.data-file}") String file,
-      @Value("${mock-psp.public-url}") String publicUrl)
+      @Value("${mock-psp.public-url}") String publicUrl,
+      @Value("${mock-psp.checkout-ttl-ms:900000}") long checkoutTtlMs)
       throws IOException {
-    this(Path.of(file), publicUrl);
+    this(Path.of(file), publicUrl, checkoutTtlMs);
   }
 
   public MockStore(Path file, String publicUrl) throws IOException {
+    this(file, publicUrl, DEFAULT_CHECKOUT_TTL_MS);
+  }
+
+  private MockStore(Path file, String publicUrl, long checkoutTtlMs) throws IOException {
+    if (checkoutTtlMs <= 0 || checkoutTtlMs > DEFAULT_CHECKOUT_TTL_MS)
+      throw new IllegalArgumentException("Checkout lifetime must be between 1 and 900000 ms");
     this.file = file.toAbsolutePath().normalize();
     this.publicUrl = localUrl(publicUrl).toString().replaceAll("/$", "");
+    this.checkoutTtlMs = checkoutTtlMs;
     Files.createDirectories(this.file.getParent());
     lockChannel =
         FileChannel.open(
@@ -91,6 +103,7 @@ public class MockStore implements AutoCloseable {
           || state.operations() == null
           || state.deliveries() == null)
         throw new IllegalStateException("Invalid simulator snapshot");
+      retirePayoutDeliveries();
     } catch (RuntimeException | IOException failure) {
       lockChannel.close();
       throw new IllegalStateException("Cannot open simulator snapshot or process lock");
@@ -155,7 +168,7 @@ public class MockStore implements AutoCloseable {
     var existing = state.operations().get(key);
     if (existing != null) {
       if (!existing.request().equals(request)) throw new Rejected(409, "IDEMPOTENCY_CONFLICT");
-      return new Submission(reply(existing), false, false);
+      return new Submission(reply(expireCheckout(account, existing, now)), false, false);
     }
     if (request.scenario() == Scenario.TRANSIENT_BEFORE_ACCEPT
         || request.scenario() == Scenario.RATE_LIMIT) return new Submission(null, false, true);
@@ -190,9 +203,9 @@ public class MockStore implements AutoCloseable {
     }
     String outcome =
         switch (request.scenario()) {
-          case DECLINE -> "FINAL_DECLINE";
+          case DECLINE -> FINAL_DECLINE;
           case PENDING, PENDING_MANUAL, OUT_OF_ORDER -> "PENDING";
-          case CUSTOMER_ACTION -> "CUSTOMER_ACTION";
+          case CUSTOMER_ACTION -> CUSTOMER_ACTION;
           default -> "CONFIRMED_SUCCESS";
         };
     String reference =
@@ -201,18 +214,22 @@ public class MockStore implements AutoCloseable {
             + request.kind().toLowerCase(java.util.Locale.ROOT)
             + "-"
             + UUID.randomUUID();
+    long completeAt =
+        switch (outcome) {
+          case CUSTOMER_ACTION -> now + checkoutTtlMs;
+          case "PENDING" -> request.scenario() == Scenario.PENDING_MANUAL ? 0 : now + 2000;
+          default -> 0;
+        };
     var operation =
         new Operation(
             account.id(),
             request,
             reference,
             outcome,
-            outcome.equals("FINAL_DECLINE") ? "MOCK_DECLINED" : null,
-            outcome.equals("CUSTOMER_ACTION") ? UUID.randomUUID() : null,
+            outcome.equals(FINAL_DECLINE) ? "MOCK_DECLINED" : null,
+            outcome.equals(CUSTOMER_ACTION) ? UUID.randomUUID() : null,
             now,
-            outcome.equals("PENDING") && request.scenario() != Scenario.PENDING_MANUAL
-                ? now + 2000
-                : 0,
+            completeAt,
             request.scenario() == Scenario.STATUS_LAG ? 2 : 0);
     var operations = new HashMap<>(state.operations());
     operations.put(key, operation);
@@ -225,9 +242,10 @@ public class MockStore implements AutoCloseable {
         false);
   }
 
-  public synchronized Reply status(Account account, UUID operationId) {
+  public synchronized Reply status(Account account, UUID operationId, long now) {
     requireCurrent(account);
     var operation = state.operations().get(key(account.id(), operationId));
+    if (operation != null) operation = expireCheckout(account, operation, now);
     if (operation != null && operation.staleReadsRemaining() > 0) {
       var operations = new HashMap<>(state.operations());
       operations.put(
@@ -314,11 +332,16 @@ public class MockStore implements AutoCloseable {
   }
 
   public synchronized Operation checkout(UUID token, long now) {
-    return state.operations().values().stream()
-        .filter(o -> token.equals(o.checkoutToken()))
-        .filter(o -> o.createdAt() + 900000 >= now)
-        .findFirst()
-        .orElseThrow(() -> new Rejected(404, "CHECKOUT_UNAVAILABLE"));
+    var operation =
+        state.operations().values().stream()
+            .filter(o -> token.equals(o.checkoutToken()))
+            .findFirst()
+            .orElseThrow(() -> new Rejected(404, "CHECKOUT_UNAVAILABLE"));
+    if (now >= checkoutDeadline(operation)) {
+      expireCheckout(state.accounts().get(operation.accountId()), operation, now);
+      throw new Rejected(404, "CHECKOUT_UNAVAILABLE");
+    }
+    return operation;
   }
 
   public synchronized Reply completeCheckout(UUID token, boolean success, long now) {
@@ -327,38 +350,68 @@ public class MockStore implements AutoCloseable {
   }
 
   private Reply completeOperation(Account account, Operation old, boolean success, long now) {
+    old = expireCheckout(account, old, now);
     if (old.outcome().equals(NOT_EXECUTED)) throw new Rejected(409, "FINAL_OUTCOME_IMMUTABLE");
-    String outcome = success ? "CONFIRMED_SUCCESS" : "FINAL_DECLINE";
-    if (Set.of("CONFIRMED_SUCCESS", "FINAL_DECLINE").contains(old.outcome())) {
+    String outcome = success ? "CONFIRMED_SUCCESS" : FINAL_DECLINE;
+    if (Set.of("CONFIRMED_SUCCESS", FINAL_DECLINE).contains(old.outcome())) {
       if (!old.outcome().equals(outcome)) throw new Rejected(409, "FINAL_OUTCOME_IMMUTABLE");
       return reply(old);
     }
+    return reply(recordOutcome(account, old, outcome, success ? null : "MOCK_DECLINED", now));
+  }
+
+  private static long checkoutDeadline(Operation operation) {
+    return operation.completeAt() > 0
+        ? operation.completeAt()
+        : operation.createdAt() + DEFAULT_CHECKOUT_TTL_MS;
+  }
+
+  private static boolean checkoutExpired(Operation operation, long now) {
+    return CUSTOMER_ACTION.equals(operation.outcome()) && now >= checkoutDeadline(operation);
+  }
+
+  private Operation expireCheckout(Account account, Operation operation, long now) {
+    return checkoutExpired(operation, now)
+        ? recordOutcome(account, operation, FINAL_DECLINE, "MOCK_CHECKOUT_EXPIRED", now)
+        : operation;
+  }
+
+  private Operation recordOutcome(
+      Account account, Operation old, String outcome, String code, long now) {
     var operation =
         new Operation(
             old.accountId(),
             old.request(),
             old.reference(),
             outcome,
-            success ? null : "MOCK_DECLINED",
+            code,
             old.checkoutToken(),
             old.createdAt(),
-            0,
+            old.checkoutToken() == null ? 0 : checkoutDeadline(old),
             0);
     var operations = new HashMap<>(state.operations());
     operations.put(key(old.accountId(), old.request().operationId()), operation);
     var deliveries = new HashMap<>(state.deliveries());
     enqueue(account, operation, deliveries, now);
     save(new State(state.accounts(), operations, deliveries));
-    return reply(operation);
+    return operation;
   }
 
   public synchronized void advance(long now) {
     var due =
         state.operations().values().stream()
-            .filter(o -> o.completeAt() > 0 && o.completeAt() <= now)
+            .filter(
+                o ->
+                    checkoutExpired(o, now)
+                        || ("PENDING".equals(o.outcome())
+                            && o.completeAt() > 0
+                            && o.completeAt() <= now))
             .toList();
-    for (var operation : due)
-      completeOperation(state.accounts().get(operation.accountId()), operation, true, now);
+    for (var operation : due) {
+      var account = state.accounts().get(operation.accountId());
+      if (CUSTOMER_ACTION.equals(operation.outcome())) expireCheckout(account, operation, now);
+      else completeOperation(account, operation, true, now);
+    }
   }
 
   public synchronized Delivery claimDelivery(long now) {
@@ -419,12 +472,13 @@ public class MockStore implements AutoCloseable {
     return state.accounts().get(account);
   }
 
-  public synchronized List<Reply> operations(Account account) {
+  public synchronized List<Reply> operations(Account account, long now) {
     requireCurrent(account);
-    return state.operations().values().stream()
-        .filter(o -> o.accountId().equals(account.id()))
-        .map(this::reply)
-        .toList();
+    var operations =
+        state.operations().values().stream()
+            .filter(o -> o.accountId().equals(account.id()))
+            .toList();
+    return operations.stream().map(o -> reply(expireCheckout(account, o, now))).toList();
   }
 
   public synchronized List<Map<String, Object>> deliveries(Account account) {
@@ -450,6 +504,7 @@ public class MockStore implements AutoCloseable {
     var old = state.deliveries().get(deliveryId);
     if (old == null || !old.accountId().equals(account.id()))
       throw new Rejected(404, "UNKNOWN_DELIVERY");
+    if (isPayoutDelivery(old)) throw new Rejected(409, "PAYOUT_QUERY_ONLY");
     var deliveries = new HashMap<>(state.deliveries());
     // Same provider event ID and exact original body, a new delivery attempt identity.
     var next = new Delivery(UUID.randomUUID(), old.accountId(), old.body(), 0, now, false, false);
@@ -490,8 +545,29 @@ public class MockStore implements AutoCloseable {
 
   private void enqueue(
       Account account, Operation operation, Map<UUID, Delivery> deliveries, long now) {
-    if (account.webhookUrl() == null) return;
-    var event =
+    if (account.webhookUrl() == null || "PAYOUT".equals(operation.request().kind())) return;
+    String body = eventBody(account, operation);
+    long due = now;
+    if (operation.request().scenario() == Scenario.OUT_OF_ORDER
+        && operation.outcome().equals("CONFIRMED_SUCCESS"))
+      due = Math.min(now, operation.createdAt() + 2000);
+    if (operation.request().scenario() == Scenario.OUT_OF_ORDER
+        && operation.outcome().equals("PENDING")) due = now + 4000;
+    var delivery = new Delivery(UUID.randomUUID(), account.id(), body, 0, due, false, false);
+    deliveries.put(delivery.id(), delivery);
+    var scenario = operation.request().scenario();
+    if (scenario == Scenario.DUPLICATE_CALLBACK
+        || scenario == Scenario.DUPLICATE_CALLBACK_NEW_EVENT_ID) {
+      String duplicateBody =
+          scenario == Scenario.DUPLICATE_CALLBACK ? body : eventBody(account, operation);
+      var duplicate =
+          new Delivery(UUID.randomUUID(), account.id(), duplicateBody, 0, due + 1000, false, false);
+      deliveries.put(duplicate.id(), duplicate);
+    }
+  }
+
+  private String eventBody(Account account, Operation operation) {
+    return json.writeValueAsString(
         new Event(
             UUID.randomUUID().toString(),
             account.id(),
@@ -502,21 +578,33 @@ public class MockStore implements AutoCloseable {
             operation.outcome(),
             operation.code(),
             operation.request().amount(),
-            operation.request().currency());
-    String body = json.writeValueAsString(event);
-    long due = now;
-    if (operation.request().scenario() == Scenario.OUT_OF_ORDER
-        && operation.outcome().equals("CONFIRMED_SUCCESS"))
-      due = Math.min(now, operation.createdAt() + 2000);
-    if (operation.request().scenario() == Scenario.OUT_OF_ORDER
-        && operation.outcome().equals("PENDING")) due = now + 4000;
-    var delivery = new Delivery(UUID.randomUUID(), account.id(), body, 0, due, false, false);
-    deliveries.put(delivery.id(), delivery);
-    if (operation.request().scenario() == Scenario.DUPLICATE_CALLBACK) {
-      var duplicate =
-          new Delivery(UUID.randomUUID(), account.id(), body, 0, due + 1000, false, false);
-      deliveries.put(duplicate.id(), duplicate);
+            operation.request().currency()));
+  }
+
+  private boolean isPayoutDelivery(Delivery delivery) {
+    return "PAYOUT".equals(json.readTree(delivery.body()).path("kind").asString());
+  }
+
+  private void retirePayoutDeliveries() {
+    var pending =
+        state.deliveries().values().stream()
+            .filter(d -> !d.delivered() && !d.dead() && isPayoutDelivery(d))
+            .toList();
+    if (pending.isEmpty()) return;
+    var deliveries = new HashMap<>(state.deliveries());
+    for (var delivery : pending) {
+      deliveries.put(
+          delivery.id(),
+          new Delivery(
+              delivery.id(),
+              delivery.accountId(),
+              delivery.body(),
+              delivery.attempts(),
+              delivery.nextAttemptAt(),
+              false,
+              true));
     }
+    save(new State(state.accounts(), state.operations(), deliveries));
   }
 
   private Reply reply(Operation o) {
@@ -528,9 +616,7 @@ public class MockStore implements AutoCloseable {
         o.request().amount(),
         o.request().currency(),
         o.request().kind(),
-        o.outcome().equals("CUSTOMER_ACTION")
-            ? publicUrl + "/checkout/" + o.checkoutToken()
-            : null);
+        o.outcome().equals(CUSTOMER_ACTION) ? publicUrl + "/checkout/" + o.checkoutToken() : null);
   }
 
   private Reply pendingReply(Operation o) {

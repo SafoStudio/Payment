@@ -34,6 +34,7 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
           "TIMEOUT_AFTER_ACCEPT",
           "LOST_CALLBACK",
           "DUPLICATE_CALLBACK",
+          "DUPLICATE_CALLBACK_NEW_EVENT_ID",
           "OUT_OF_ORDER",
           "RATE_LIMIT",
           "PENDING_MANUAL",

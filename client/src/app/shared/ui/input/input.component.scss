@@ -2,10 +2,6 @@
   display: block;
 }
 
-.ui-control::placeholder {
-  color: var(--color-text-muted);
-}
-
 .input--invalid {
   border-color: var(--color-danger);
 }
