@@ -333,6 +333,46 @@ export const UKRAINIAN_TEXT: Readonly<Record<string, string>> = {
   'Open PSP connections': 'Відкрити підключення PSP',
   'Open webhooks': 'Відкрити вебхуки',
   Operation: 'Операція',
+  'AI diagnosis': 'Діагностика за допомогою ШІ',
+  'Review a suggested investigation step for a SANDBOX record.':
+    'Перегляньте запропонований крок перевірки запису в SANDBOX.',
+  'Record type': 'Тип запису',
+  Payment: 'Платіж',
+  'Reconciliation case': 'Випадок звірки',
+  'Reconciliation case ID': 'Ідентифікатор випадку звірки',
+  'Analyzing…': 'Аналіз триває…',
+  'Request diagnosis': 'Запросити діагностику',
+  'Recorded evidence': 'Зафіксовані дані',
+  'Diagnostic run ID': 'Ідентифікатор запуску діагностики',
+  'The payment is awaiting a provider outcome. Inspect the existing provider attempt before taking action.':
+    'Платіж очікує результату від провайдера. Перш ніж діяти, перевірте наявну спробу в провайдера.',
+  'The evidence indicates a posting or settlement issue. Compare the ledger and the settlement evidence.':
+    'Дані вказують на проблему з проводкою або розрахунком. Зіставте записи обліку з даними розрахунку.',
+  'The provider requires a customer step. Check whether the customer completed it.':
+    'Провайдер очікує дії клієнта. Перевірте, чи виконав її клієнт.',
+  'Review the recorded evidence and the current state before deciding what to do.':
+    'Перш ніж діяти, перегляньте зафіксовані дані й поточний стан.',
+  'Another diagnosis is running. Try again shortly.':
+    'Триває інша діагностика. Спробуйте ще раз за мить.',
+  'The selected record is unavailable.': 'Вибраний запис недоступний.',
+  'The local model is unavailable.': 'Локальна модель недоступна.',
+  'The local model returned an invalid recommendation.':
+    'Локальна модель повернула некоректну рекомендацію.',
+  'The evidence changed during diagnosis. Request a fresh diagnosis.':
+    'Дані змінилися під час діагностики. Запросіть діагностику повторно.',
+  'Diagnosis unavailable.': 'Діагностика недоступна.',
+  UNEXPECTED_REFUND: 'Неочікуване повернення',
+  UNEXPECTED_DISPUTE: 'Неочікуване оскарження',
+  MISSING_LOCAL: 'Немає локального запису',
+  AMOUNT_CURRENCY_KIND_MISMATCH: 'Розбіжність суми, валюти або типу операції',
+  REFERENCE_MISMATCH: 'Розбіжність ідентифікаторів операції',
+  STATUS_MISMATCH: 'Розбіжність статусів',
+  UNPOSTED_SUCCESS: 'Успішну операцію не проведено в обліку',
+  DUPLICATE_REMOTE: 'Повторний запис у звіті провайдера',
+  MISSING_REMOTE: 'Немає запису у звіті провайдера',
+  FUNDING_MISSING: 'Відсутнє зарахування коштів',
+  FEE_NET_MISMATCH: 'Розбіжність комісії або чистої суми',
+  CUSTOMER_ACTION: 'Очікує дії клієнта',
   'Operation unavailable': 'Операція недоступна',
   'or sign in with password': 'або ввійдіть за допомогою пароля',
   Organization: 'Організація',

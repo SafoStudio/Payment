@@ -117,6 +117,13 @@ logging:
       file-name-pattern: '${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz'
 
 payment:
+  diagnostics:
+    sandbox-entity: ${PAYMENT_DIAGNOSTICS_SANDBOX_ENTITY:}
+  identity:
+    delivery: ${PAYMENT_IDENTITY_DELIVERY:smtp}
+    public-base-url: ${PAYMENT_IDENTITY_PUBLIC_BASE_URL:http://localhost:4200}
+  mock-providers:
+    base-url: ${PAYMENT_MOCK_PROVIDERS_BASE_URL:http://127.0.0.1:18090}
   operations:
     metrics-enabled: ${PAYMENT_OPERATIONS_METRICS_ENABLED:false}
   security:

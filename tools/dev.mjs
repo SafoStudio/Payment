@@ -44,11 +44,11 @@ const tasks = {
   'test:tenancy': [
     mockProviders('package'),
     backend(
-      '-Dtest=BoundedRequestBodyFilterTest,BrowserRequestLimitsFilterTest,IdentityRequestLimiterTest,RecentPasskeyAuthenticationTest',
+      '-Dtest=BoundedRequestBodyFilterTest,BrowserRequestLimitsFilterTest,IdentityRequestLimiterTest,RecentPasskeyAuthenticationTest,LogoutControllerTest,SandboxDiagnosticsTest',
       'test',
     ),
     backend(
-      '-Dtest=ModuleBoundariesTest,TreasuryIT,TreasuryHttpIT,ApiKeyTokenTest,ApiKeyFilterTest,WebhookSecurityTest,MerchantApiKeyIT,MerchantCommandIT,MerchantWebhookIT,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,ProviderInboxIT,ProviderEventTest,ProviderEventRoutingIT,HttpMockProviderAdapterTest,MockWebhookVerifierTest,MockWebhookEndpointIT,MockProviderHubIT,CryptoServiceTest,MockProviderAdapterTest,ProviderAdapterRegistryTest,ProviderAttemptTest,AccountingProgressTest,PaymentRequestFingerprintTest,PaymentExecutionIT,RefundCapacityTest,RefundRequestIT,RefundExecutionIT,MoneyTest,FeeCalculatorTest,PostingTemplatesTest,JournalPostingIT,LedgerContractIT',
+      '-Dtest=ModuleBoundariesTest,TreasuryIT,TreasuryHttpIT,SandboxDiagnosticsIT,ApiKeyTokenTest,ApiKeyFilterTest,WebhookSecurityTest,MerchantApiKeyIT,MerchantCommandIT,MerchantWebhookIT,ExecutionContextsTest,RlsConnectionTest,OrganizationAccessIT,FinancialIsolationIT,ProviderLifecycleIT,ProviderInboxIT,ProviderEventTest,ProviderEventRoutingIT,HttpMockProviderAdapterTest,MockWebhookVerifierTest,MockWebhookEndpointIT,MockProviderHubIT,CryptoServiceTest,MockProviderAdapterTest,ProviderAdapterRegistryTest,ProviderAttemptTest,AccountingProgressTest,PaymentRequestFingerprintTest,PaymentExecutionIT,RefundCapacityTest,RefundRequestIT,RefundExecutionIT,MoneyTest,FeeCalculatorTest,PostingTemplatesTest,JournalPostingIT,LedgerContractIT',
       'clean',
       'test',
     ),

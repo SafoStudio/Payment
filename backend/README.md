@@ -1,53 +1,36 @@
 # PSP Hub backend
 
-Java 21, Spring Boot, Spring GraphQL, Spring Data JDBC, PostgreSQL 17 and Flyway. The active API provides identity, organization workspaces, provider configuration and a SANDBOX merchant REST API. See the [merchant API contract and setup](MERCHANT_API.md). Merchant workers require explicit configuration and scoped grants.
+The Java 21 and Spring Boot backend serves organization workspaces and platform operations through GraphQL. Spring Security handles browser sign-in and passkeys over HTTP. Stores use the scoped SANDBOX Merchant API. PostgreSQL persists the operation state, canonical ledger, queue and audit.
 
-## Database baseline
+- [Architecture and data flows](ARCHITECTURE.md) covers ownership, execution, settlement, webhooks and diagnostics with diagrams.
+- [Merchant API](MERCHANT_API.md) and [OpenAPI](merchant-api.openapi.yaml) cover API keys, idempotency, payments, refunds and outgoing webhooks.
+- [Operations guide](../ops/README.md) covers staging, metrics, key rotation and recovery.
+- [Root setup](../README.md) covers manual development and the independent Docker application.
 
-Migrations define an incompatible baseline for an **empty database**. An existing V1–V42 database cannot be upgraded with these files. `baseline-on-migrate` is disabled; validation and `clean-disabled` remain enabled. Do not run this baseline against an existing development or production database.
+## Capabilities
 
-The migration owner creates schema objects, triggers and fixed-search-path authentication/RLS helpers. It must have the privileges required to create the restricted roles and execute these helpers across forced RLS (the local/test migration owner is `postgres`). Runtime uses `app_user` with NOSUPERUSER, NOCREATEROLE, NOCREATEDB, NOINHERIT and NOBYPASSRLS. Passwords are provisioned outside migrations.
-
-The baseline seeds one sandbox platform entity, one disabled mock root account and empty USD/EUR books. It does not seed identities, platform role assignments, merchant funds, live accounts or service grants.
-
-## Ownership and persistence
-
-| Data | Partition |
+| Area | Backend behavior |
 | --- | --- |
-| Provider catalog | Global integration metadata without credentials |
-| Root provider accounts, credentials, pricing policies, books | Platform entity + environment |
-| Merchant provider bindings, payments, refunds, routing, fee agreements, applied fees, idempotency | Organization + environment |
-| Canonical ledger accounts | Platform book + currency; merchant liability/receivable accounts have organization attribution |
-| Outbox, worker tasks, audit | Explicit ORGANIZATION or PLATFORM owner + environment |
-| Notifications | Organization + environment + recipient |
+| Identity and organizations | Passwords and passkeys, email verification and recovery, memberships, invitations and separate platform roles. |
+| Provider integration | Platform accounts, encrypted credentials, tenant bindings, capability checks, routing and SANDBOX mock PSP adapters. |
+| Payments and refunds | Durable commands, provider status recovery, guarded SALE failover, partial refunds, independent approval and ledger posting. |
+| Treasury | Authenticated settlement reports, reconciliation, approved payouts, holds and accounting repair. |
+| Operations | Scoped audit, support grants, sales holds, internal metrics, signed webhook delivery and optional AI diagnostics for Platform Finance. |
 
-Composite foreign keys bind operations to the correct organization, environment, root account, merchant binding and original payment currency. There are no personal wallets or shared prefunded customer wallets. `merchant_accounts` exposes only attributed merchant account metadata; tenants cannot read pooled platform accounts. Balanced journal posting and balance projections are implemented in the later ledger stage; this foundation does not move money.
+Merchant and treasury workers require explicit enablement, a scoped service grant, a queue assignment and queue credentials. Mock PSP callbacks have their own switch. The SANDBOX seed contains a platform entity, a disabled mock root account and empty USD/EUR books. Provision users, role assignments, verified connections and service grants before running a financial scenario.
 
-Repositories require an existing transaction, derive their partition from `ExecutionContext`, and include it in SQL predicates. There is no unscoped financial `CrudRepository`. Payment, audit and notification cursors include their scope and resource. Idempotency is unique by `(organization_id, environment, operation, idempotency_key)`; completion also checks the request fingerprint.
+## Database and development
 
-`RlsConnection` installs actor, scope, environment, platform entity, permissions and authorization versions once per transaction. RLS rechecks active identity/membership versions or current service grants. Missing context returns no scoped rows. Platform user administration does not grant tenant access; platform ADMIN does not grant treasury access. Root credential table grants remain closed until the dedicated credential lifecycle is implemented.
+[Flyway migrations](src/main/resources/db/migration/) create the current PostgreSQL 17 schema or upgrade a database already using this migration history. The earlier personal-wallet schema requires a fresh database. Flyway validates applied migrations and has clean disabled.
 
-Global authentication lookups use exact email/actor functions. Verification/reset tokens have no runtime table grants and are consumed atomically by purpose and expiry. Member directory lookup returns safe metadata for the authorized organization. WebAuthn public-key repositories retain explicit authentication-store grants; they provide no financial permissions.
+The migration connection owns schema changes. The application runs as `app_user` with PostgreSQL row-level security. The `app_worker` role uses limited task claim and delivery functions. The [operations guide](../ops/README.md) covers deployment roles and credentials.
 
-## Worker contract
-
-`worker_tasks` persists SAGA and OUTBOX delivery tasks, with scope, schema version, aggregate/event reference, service grant, correlation/causation, retry time, attempts, lease token and monotonically increasing fence. Outbox events are immutable; delivery state lives in tasks.
-
-The separate `app_worker` queue role has narrow EXECUTE grants for task claims and merchant webhook claims/results. Webhook claims release only the leased recipient's immutable payload and encrypted signing key after checking the current scoped grant and assignment. It cannot read business or secret tables. A migration owner explicitly provisions `worker_assignments` and expiring `service_grants`. HTTP credentials cannot claim tasks or manage grants.
-
-After claim, business access uses the lease's SERVICE `ExecutionContext` and the normal `app_user` transaction path. RLS checks grant scope, permission, version, revocation, expiry and organization lifecycle. Local writes complete/retry with the same token and fence in a short transaction. Network calls occur outside it. The opt-in merchant execution worker runs the existing payment/refund state machines; refund requests still require independent platform FINANCE approval and monetary reservation. Merchant webhook workers maintain separate recipient queues and never acknowledge a shared outbox event for another consumer.
-
-Notification delivery uses a narrow function that checks the current service grant, event scope and active recipient, and deduplicates by event/recipient. Workers receive no inbox read permission or direct table INSERT grant.
-
-## Running and checking
-
-Configure the environment using the [root guide](../README.md). From the repository root:
+From the repository root, after preparing the development environment:
 
 ```powershell
 npm run api
-npm run fmt
-npm run check
+npm run fmt:api
 npm run test:tenancy
 ```
 
-The tests use only `payment_test` in the main PostgreSQL container (port from `POSTGRES_PORT`, default 5432) and `application-access-test.yaml`, which imports credentials from the root `.env`. Their owner connections provision fixtures; application requests and repository SQL use `app_user`. Queue tests use `app_worker`. Clean builds remove obsolete classes from the replaced financial model. GraphQL codegen runs as part of the frontend build; generated files are not edited by hand.
+The access and tenancy suites connect to `payment_test` using [application-access-test.yaml](src/test/resources/application-access-test.yaml). Fixture setup uses a migration-owner connection, business requests use `app_user`, and queue tests exercise `app_worker`. Frontend code generation reads the checked-in [GraphQL SDL](src/main/resources/graphql/).

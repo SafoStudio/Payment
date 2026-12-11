@@ -9,6 +9,9 @@
 !backend/src/
 !backend/src/main/
 !backend/src/main/**
+backend/src/main/resources/application-local.yml
+backend/src/main/resources/application-dev.yml
+backend/src/main/resources/application-*.properties
 !mock-providers/
 !mock-providers/pom.xml
 !mock-providers/src/
@@ -26,3 +29,5 @@ client/src/app/core/graphql/documents.ts
 client/src/app/core/graphql/schema-types.ts
 !ops/
 !ops/nginx.conf
+!docker/
+!docker/nginx-local.conf

@@ -64,6 +64,7 @@ pgadmin-data/
 .env
 .env.*
 !.env.example
+!.env.app.example
 **/secrets/
 **/credentials/
 
@@ -72,7 +73,7 @@ pgadmin-data/
 servers.json
 !pgadmin-servers.json
 
-### Angular (client) — на будущее ###
+### Angular ###
 client/node_modules/
 client/dist/
 client/.angular/

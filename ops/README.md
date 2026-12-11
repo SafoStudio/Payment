@@ -32,6 +32,23 @@ The migration role owns the schema and has `BYPASSRLS` for existing `SECURITY DE
 
 The organization owner issues a time-limited support grant under **Payment support** and can revoke it there. A successful read with that grant appears in both the platform and tenant audit. Check that the operator role, grant, tenant, payment, environment and expiry match. Do not paste tokens, provider payloads or secrets into the case. The `SYSTEM_RULE` and `AI` audit sources require a server-created, scoped service context and a run ID. Live automation is a separate release decision and uses the same financial approval checks.
 
+## SANDBOX diagnosis
+
+Platform Finance can request an AI diagnosis in **Payment operations** using a payment ID or reconciliation case ID. The application sends normalized status and outcome codes to the local Qwen2.5 1.5B model. It validates the proposed investigation step against the record and checks that the evidence is current before showing the result. Operators use the existing controls for any follow-up.
+
+Set `DIAGNOSTICS_SANDBOX_ENTITY` to the configured `PLATFORM_ENTITY_ID` of the staging platform entity with synthetic data. Leave it empty to disable access. Provision the model volume before starting the optional profile. The download container uses the ordinary Docker network. The runtime model uses an internal network shared only with the API and has no published port.
+
+```sh
+docker run -d --rm --name payment-model-download \
+  -v payment-staging-diagnostic-model:/root/.ollama "${OLLAMA_IMAGE:-ollama/ollama:latest}"
+docker exec payment-model-download ollama pull qwen2.5:1.5b
+docker stop payment-model-download
+docker compose -f ops/staging-compose.yml -f ops/diagnostics-compose.yml \
+  --profile diagnostics up -d diagnostic-model api web
+```
+
+Use the same `OLLAMA_IMAGE` for provisioning and runtime. Record the image and model digests with the staging evidence. The API allows one inference at a time per instance with a 20-second deadline. The audit table `sandbox_diagnostic_runs` records the requesting actor, correlation ID, evidence snapshot, model tag, policy version, outcome and validated proposal code. A start without a finish indicates an interrupted or no longer authorized request. Access the audit through the authorized staging database observer.
+
 ## Measure PostgreSQL before changing indexes
 
 Use a staging clone of approved representative volume and current statistics. Prepare the tenant session context with the same active identity, membership and permissions as the application and `SET ROLE app_user` before loading `explain.sql`. Run it through `psql` with `-v tenant=… -v cursor_at=… -v cursor_id=… -v service=… -v account=… -v entity=… -v report=…`. For the first page, pass `-v cursor_at='' -v cursor_id=''`. `RESET ROLE` returns to the separately authorized staging observer for the internal worker and settlement relations. The worker statement represents the scan and join shape without lease mutations, advisory locks or capacity functions. Also capture nested plans of the running staging workload with the approved DB observer when locking or repeated capacity checks dominate the timings.

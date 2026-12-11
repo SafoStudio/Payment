@@ -1,0 +1,26 @@
+services:
+  api:
+    environment:
+      PAYMENT_DIAGNOSTICS_SANDBOX_ENTITY: ${DIAGNOSTICS_SANDBOX_ENTITY:-}
+      PLATFORM_ENTITY_ID: ${PLATFORM_ENTITY_ID:-10000000-0000-0000-0000-000000000001}
+    networks: [default, diagnostics]
+
+  diagnostic-model:
+    profiles: [diagnostics]
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    environment:
+      OLLAMA_HOST: '0.0.0.0:11434'
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_NUM_PARALLEL: '1'
+      OLLAMA_MAX_QUEUE: '1'
+    networks: [diagnostics]
+    volumes:
+      - diagnostic-model:/root/.ollama
+
+networks:
+  diagnostics:
+    internal: true
+
+volumes:
+  diagnostic-model:
+    name: payment-staging-diagnostic-model

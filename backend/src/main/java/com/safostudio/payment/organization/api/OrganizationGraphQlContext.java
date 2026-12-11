@@ -95,6 +95,8 @@ public class OrganizationGraphQlContext implements WebGraphQlInterceptor {
       Set.of(
           "platformProviderCatalog",
           "operationalPaymentTimeline",
+          "sandboxDiagnosticsAvailable",
+          "diagnoseSandboxOperation",
           "setOrganizationSalesHold",
           "organizationSalesHold",
           "settlementBatches",

@@ -1,0 +1,12 @@
+query SandboxDiagnosticsAvailable {
+  sandboxDiagnosticsAvailable
+}
+
+mutation DiagnoseSandboxOperation($subject: SandboxDiagnosticSubject!, $subjectId: ID!) {
+  diagnoseSandboxOperation(subject: $subject, subjectId: $subjectId) {
+    runId
+    outcome
+    proposal
+    evidenceCode
+  }
+}

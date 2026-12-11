@@ -1,0 +1,38 @@
+enum SandboxDiagnosticSubject {
+  PAYMENT
+  RECONCILIATION_CASE
+}
+
+enum SandboxDiagnosticOutcome {
+  BUSY
+  UNAVAILABLE
+  PROPOSED
+  MODEL_UNAVAILABLE
+  INVALID_MODEL_RESPONSE
+  STALE_EVIDENCE
+}
+
+enum SandboxDiagnosticProposal {
+  CHECK_EXISTING_ATTEMPT
+  REVIEW_ACCOUNTING
+  WAIT_FOR_CUSTOMER
+  REVIEW_EVIDENCE
+}
+
+type SandboxDiagnosticResult {
+  runId: ID
+  outcome: SandboxDiagnosticOutcome!
+  proposal: SandboxDiagnosticProposal
+  evidenceCode: String
+}
+
+extend type Query {
+  sandboxDiagnosticsAvailable: Boolean!
+}
+
+extend type Mutation {
+  diagnoseSandboxOperation(
+    subject: SandboxDiagnosticSubject!
+    subjectId: ID!
+  ): SandboxDiagnosticResult!
+}

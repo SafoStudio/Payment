@@ -11,10 +11,11 @@ import {
   type OperationalPaymentTimelineQuery,
 } from '@core/graphql/graphql';
 import { toErrorMessage } from '@shared/utils/error';
+import { SandboxDiagnosticsComponent } from './sandbox-diagnostics.component';
 
 @Component({
   selector: 'app-platform-operations',
-  imports: [UiTextPipe, FormsModule],
+  imports: [UiTextPipe, FormsModule, SandboxDiagnosticsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="workspace">
@@ -62,6 +63,9 @@ import { toErrorMessage } from '@shared/utils/error';
             </ul>
           }
         }
+      }
+      @if (auth.hasPermission('platform:reconciliation:read')) {
+        <app-sandbox-diagnostics />
       }
       @if (auth.hasPermission('platform:provider_account:manage')) {
         <h2>{{ 'Organization sales' | uiText }}</h2>

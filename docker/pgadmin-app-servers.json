@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Payment App DB",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "payment_app",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    }
+  }
+}
