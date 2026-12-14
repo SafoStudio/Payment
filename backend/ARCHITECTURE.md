@@ -6,20 +6,20 @@ PSP Hub manages merchant-facing payments in organization workspaces while the pl
 
 ```mermaid
 flowchart LR
-    Browser["Angular workspace"] -->|"Session and CSRF"| Web["GraphQL and browser HTTP"]
-    Store["Merchant server"] -->|"Scoped bearer key"| API["Merchant REST API"]
-    PSP["Mock PSP or bank adapter endpoint"] -->|"Signed callback"| Inbox["Provider inbox"]
-    Web --> Services["Domain services and scoped SQL"]
+    Browser[Angular workspace] -->|Session and CSRF| Web[GraphQL and browser HTTP]
+    Store[Merchant server] -->|Scoped bearer key| API[Merchant REST API]
+    PSP[Mock PSP or bank adapter endpoint] -->|Signed callback| Inbox[Provider inbox]
+    Web --> Services[Domain services and scoped SQL]
     API --> Services
     Inbox --> Services
-    Services --> PG[("PostgreSQL")]
-    Queue["Worker dispatch"] -->|"Claims as app_worker"| PG
-    Queue -->|"Scoped business writes as app_user"| Services
-    Queue -->|"SALE, REFUND, QUERY, payout and reports"| PSP
-    Queue -->|"Signed delivery and retries"| Receiver["Merchant webhook receiver"]
-    Web --> Diagnostics["SANDBOX diagnostics"]
-    Diagnostics -->|"Normalized statuses"| Model["Private Ollama process"]
-    Diagnostics -->|"Run and recommendation audit"| PG
+    Services --> PG[(PostgreSQL)]
+    Queue[Worker dispatch] -->|Claims as app_worker| PG
+    Queue -->|Scoped business writes as app_user| Services
+    Queue -->|SALE, REFUND, QUERY, payout and reports| PSP
+    Queue -->|Signed delivery and retries| Receiver[Merchant webhook receiver]
+    Web --> Diagnostics[SANDBOX diagnostics]
+    Diagnostics -->|Normalized statuses| Model[Private Ollama process]
+    Diagnostics -->|Run and recommendation audit| PG
 ```
 
 | Module | Responsibility |
@@ -103,19 +103,19 @@ The queue persists a lease token, a monotonically increasing fence and a retry s
 
 ```mermaid
 flowchart TD
-    Sale["Captured SALE"] --> Refund["Partial refund request"]
+    Sale[Captured SALE] --> Refund[Partial refund request]
     Refund --> Approval["Independent approval and reserve"]
     Approval --> PSPRefund["Refund against original PSP operation"]
-    PSPRefund --> RefundResult["Confirm outcome and post or release reserve"]
-    Report["Authenticated PSP report"] --> Import["Persist and reconcile report lines"]
-    Import --> Case["Open cases for mismatches"]
-    Import --> Funding["Approved funding against eligible lines"]
-    Funding --> Available["Merchant available funds"]
-    Available --> Payout["Payout with verified destination"]
-    Payout --> PayoutReserve["Independent approval and liquidity reservation"]
-    PayoutReserve --> Bank["Submit or recover bank operation"]
-    Bank --> PayoutResult["Post disbursement or release reserve"]
-    Case --> Review["Review evidence and request supported repair"]
+    PSPRefund --> RefundResult[Confirm outcome and post or release reserve]
+    Report[Authenticated PSP report] --> Import[Persist and reconcile report lines]
+    Import --> Case[Open cases for mismatches]
+    Import --> Funding[Approved funding against eligible lines]
+    Funding --> Available[Merchant available funds]
+    Available --> Payout[Payout with verified destination]
+    Payout --> PayoutReserve[Independent approval and liquidity reservation]
+    PayoutReserve --> Bank[Submit or recover bank operation]
+    Bank --> PayoutResult[Post disbursement or release reserve]
+    Case --> Review[Review evidence and request supported repair]
 ```
 
 Refund capacity is checked against the captured amount and existing requests. A refund also requires eligible merchant funds and the applicable platform approval. Provider references, binding and currency come from the original capture. Settlement import retains report provenance and line fingerprints. Reconciliation compares local outcomes and postings with report evidence and tracks exceptions. Payouts reserve liquidity and bind approvals to a verified destination snapshot before dispatch. An approved payout can resume status recovery after a lost response. Posting and reservation release are guarded independently of provider calls.
