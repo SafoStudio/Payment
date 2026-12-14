@@ -468,6 +468,31 @@ class LedgerContractIT {
   }
 
   @Test
+  void reversedCaptureCannotFundEvenWhenAnotherPaymentHasPendingFunds() {
+    var second = payment(a, bindingA, rootA);
+    var capture =
+        call(
+            () ->
+                postings.capture(receipt(a, second, "PAYMENT_CAPTURE_CONFIRMED", "PAYMENT", "{}")));
+    var approval = approved(repair(capture), financeB);
+    call(() -> contracts.reverse(approval));
+    var pending = payment(a, bindingA, rootA);
+    call(() -> postings.capture(receipt(a, pending, "PAYMENT_CAPTURE_CONFIRMED", "PAYMENT", "{}")));
+    var event = receipt(a, second, "PAYMENT_FUNDING_CONFIRMED", "PAYMENT", "{}");
+    state("23514", () -> call(() -> postings.funding(event, usd("3"))));
+    amount("100", balance(tenantA, "MERCHANT_PENDING"));
+  }
+
+  @Test
+  void pendingBalanceOfAnotherPaymentCannotAuthorizeOutOfOrderReversal() {
+    var pending = payment(a, bindingA, rootA);
+    call(() -> postings.capture(receipt(a, pending, "PAYMENT_CAPTURE_CONFIRMED", "PAYMENT", "{}")));
+    var approval = approved(repair(captureA), financeB);
+    state("23514", () -> call(() -> contracts.reverse(approval)));
+    amount("100", balance(tenantA, "MERCHANT_PENDING"));
+  }
+
+  @Test
   void repairCannotConsumeUnknownOrOpenFundingReservations() {
     var id = approved(request(a, bindingA, "PAYOUT", "60", alice), financeB);
     call(() -> contracts.reserve(id));

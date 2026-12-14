@@ -550,6 +550,13 @@ class TreasuryIT extends RefundFixture {
     importPage(page);
     tx.write(executor, () -> treasuryStore.finish(page.reportId()));
     ExecutionContexts.call(finance, () -> treasury.approveReport(page.reportId()));
+    var missing = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            "INSERT INTO reconciliation_cases(id,report_id,platform_entity_id,environment,category,code,severity,remote_operation_id) SELECT ?,report_id,?,'SANDBOX','SETTLEMENT','FUNDING_MISSING','WARNING',operation_id FROM settlement_lines WHERE report_id=?",
+            missing,
+            entity,
+            page.reportId());
     var first = ExecutionContexts.call(executor, () -> treasury.fund(page.reportId(), 0));
     assertEquals(first, ExecutionContexts.call(executor, () -> treasury.fund(page.reportId(), 0)));
     assertEquals(
@@ -559,11 +566,87 @@ class TreasuryIT extends RefundFixture {
                 "SELECT count(*) FROM ledger_journals WHERE payment_id=? AND effect='FUNDING'",
                 Integer.class,
                 payment));
+    assertEquals(
+        "RESOLVED",
+        ownerJdbc()
+            .queryForObject(
+                "SELECT state FROM reconciliation_cases WHERE id=? AND version=1",
+                String.class,
+                missing));
+    assertEquals(
+        1,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT count(*) FROM audit_log WHERE subject_id=? AND action='SETTLEMENT_FUNDED'",
+                Integer.class,
+                page.reportId()));
     var batch = ExecutionContexts.call(finance, () -> treasury.batches(page.reportId())).getFirst();
     var position =
         ExecutionContexts.call(finance, () -> treasury.positions(page.reportId())).getFirst();
     assertEquals(0, new BigDecimal(position.balanceGap()).signum());
     assertEquals(0, new BigDecimal(batch.net()).compareTo(new BigDecimal("100")));
+  }
+
+  @Test
+  void settlementCannotLinkReversedFunding() {
+    var journal =
+        ownerJdbc()
+            .queryForObject(
+                "SELECT id FROM ledger_journals WHERE payment_id=? AND effect='FUNDING'",
+                UUID.class,
+                payment);
+    ownerJdbc()
+        .update(
+            "INSERT INTO platform_user_roles(user_id,role) VALUES(?,'PLATFORM_FINANCE')", alice);
+    var permissions = new HashSet<>(executor.permissions());
+    permissions.add("platform:ledger:repair");
+    ownerJdbc()
+        .update(
+            "UPDATE service_grants SET permissions=?::text[] WHERE id=?",
+            "{" + String.join(",", permissions) + "}",
+            grant);
+    executor = permissions(executor, permissions);
+    var evidence = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            """
+        INSERT INTO outbox_events(id,scope_kind,scope_id,platform_entity_id,environment,event_type,schema_version,
+          aggregate_type,aggregate_id,aggregate_version,actor_kind,actor_id,correlation_id,payload)
+        VALUES(?,'PLATFORM',?,?,'SANDBOX','LEDGER_REPAIR_REQUESTED',1,'JOURNAL',?,1,'USER',?,'repair',
+          '{"requestReference":"repair","reason":"Incorrect funding","authenticationVersion":0}')
+        """,
+            evidence,
+            entity,
+            entity,
+            journal,
+            alice);
+    var approval = ExecutionContexts.call(executor, () -> contracts.prepare(evidence));
+    var hash = tx.read(executor, () -> ledger.approval(approval).payloadHash());
+    ExecutionContexts.call(finance, () -> contracts.approve(approval, hash));
+    ExecutionContexts.call(executor, () -> contracts.reverse(approval));
+
+    var page = reportPage(UUID.randomUUID(), "100", "0", false);
+    importPage(page);
+    tx.write(executor, () -> treasuryStore.finish(page.reportId()));
+    ExecutionContexts.call(finance, () -> treasury.approveReport(page.reportId()));
+    var failure =
+        assertThrows(
+            DataAccessException.class,
+            () -> ExecutionContexts.call(executor, () -> treasury.fund(page.reportId(), 0)));
+    assertEquals("23514", ((java.sql.SQLException) failure.getMostSpecificCause()).getSQLState());
+    assertNull(
+        ownerJdbc()
+            .queryForObject(
+                "SELECT funding_journal_id FROM settlement_lines WHERE report_id=?",
+                UUID.class,
+                page.reportId()));
+    assertEquals(
+        "OPEN",
+        ownerJdbc()
+            .queryForObject(
+                "SELECT state FROM reconciliation_cases WHERE report_id=? AND code='FUNDING_MISSING'",
+                String.class,
+                page.reportId()));
   }
 
   @Test
