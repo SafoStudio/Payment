@@ -39,7 +39,6 @@ public class OperationsMetrics implements MeterBinder {
   private Map<String, Double> values = Map.of();
   private long refreshedAt;
   private boolean initialized;
-  private boolean snapshotUp;
 
   OperationsMetrics(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
     this.jdbc = jdbc;
@@ -58,30 +57,37 @@ public class OperationsMetrics implements MeterBinder {
   private synchronized double value(String metric) {
     var now = System.nanoTime();
     if (!initialized || now - refreshedAt >= CACHE_NANOS) refresh();
-    if ("snapshot_up".equals(metric)) return snapshotUp ? 1 : 0;
     return values.getOrDefault(metric, Double.NaN);
   }
 
   private void refresh() {
+    var snapshot = new HashMap<String, Double>();
+    collect("SELECT * FROM operations_health_snapshot()", snapshot);
+    collect("SELECT * FROM notification_health_snapshot()", snapshot);
+    boolean complete =
+        METRICS.stream().allMatch(name -> "snapshot_up".equals(name) || snapshot.containsKey(name));
+    snapshot.put("snapshot_up", complete ? 1.0 : 0.0);
+    values = Map.copyOf(snapshot);
+    refreshedAt = System.nanoTime();
+    initialized = true;
+  }
+
+  private void collect(String query, Map<String, Double> snapshot) {
     try {
-      values =
+      var rows =
           transaction.execute(
               status ->
                   jdbc.query(
-                      "SELECT * FROM operations_health_snapshot() UNION ALL SELECT * FROM notification_health_snapshot()",
-                      rows -> {
-                        var snapshot = new HashMap<String, Double>();
-                        while (rows.next())
-                          snapshot.put(rows.getString("metric"), rows.getDouble("value"));
-                        return Map.copyOf(snapshot);
+                      query,
+                      result -> {
+                        var samples = new HashMap<String, Double>();
+                        while (result.next())
+                          samples.put(result.getString("metric"), result.getDouble("value"));
+                        return samples;
                       }));
-      snapshotUp = true;
+      if (rows != null) snapshot.putAll(rows);
     } catch (DataAccessException | TransactionException unavailable) {
-      values = Map.of();
-      snapshotUp = false;
-    } finally {
-      refreshedAt = System.nanoTime();
-      initialized = true;
+      // Missing samples report NaN and lower snapshot_up for this cache interval.
     }
   }
 }

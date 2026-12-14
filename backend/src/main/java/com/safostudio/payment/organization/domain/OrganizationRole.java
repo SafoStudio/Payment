@@ -71,13 +71,13 @@ public enum OrganizationRole {
               Permissions.Organization.ORGANIZATION_UPDATE,
               Permissions.Organization.MEMBER_READ,
               Permissions.Organization.MEMBER_INVITE,
-              Permissions.Organization.MEMBER_MANAGE,
-              Permissions.Organization.SUPPORT_ACCESS_READ));
+              Permissions.Organization.MEMBER_MANAGE));
     if (this == OWNER)
       result.addAll(
           Set.of(
               Permissions.Organization.ORGANIZATION_CLOSE,
               Permissions.Organization.OWNERSHIP_TRANSFER,
+              Permissions.Organization.SUPPORT_ACCESS_READ,
               Permissions.Organization.SUPPORT_ACCESS_GRANT,
               Permissions.Organization.PAYOUT_DESTINATION_REQUEST_CHANGE));
     return Set.copyOf(result);

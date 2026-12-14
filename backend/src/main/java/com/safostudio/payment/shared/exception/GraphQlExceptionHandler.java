@@ -29,12 +29,11 @@ public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter
               .errorType(ErrorType.INTERNAL_ERROR)
               .extensions(Map.of("code", "DELIVERY_UNAVAILABLE"))
               .build();
-      case org.springframework.security.access.AccessDeniedException denied ->
-          GraphqlErrorBuilder.newError(env)
-              .message("Access denied")
-              .errorType(ErrorType.FORBIDDEN)
-              .extensions(Map.of("code", "ACCESS_DENIED"))
-              .build();
+      case org.springframework.security.access.AccessDeniedException denied -> accessDenied(env);
+      case org.springframework.dao.DataAccessException denied
+          when denied.getMostSpecificCause() instanceof java.sql.SQLException sql
+              && "42501".equals(sql.getSQLState()) ->
+          accessDenied(env);
       case org.springframework.validation.BindException validation -> validationError(env);
       case jakarta.validation.ConstraintViolationException validation -> validationError(env);
       case IllegalArgumentException validation -> validationError(env);
@@ -46,6 +45,14 @@ public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter
               .build();
       default -> null;
     };
+  }
+
+  private GraphQLError accessDenied(DataFetchingEnvironment env) {
+    return GraphqlErrorBuilder.newError(env)
+        .message("Access denied")
+        .errorType(ErrorType.FORBIDDEN)
+        .extensions(Map.of("code", "ACCESS_DENIED"))
+        .build();
   }
 
   private GraphQLError validationError(DataFetchingEnvironment env) {
