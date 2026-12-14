@@ -219,7 +219,7 @@ abstract class RefundFixture {
   }
 
   protected List<RefundRepository.Refund> rows() {
-    return ExecutionContexts.call(tenant, () -> refunds.forPayment(payment));
+    return ExecutionContexts.call(tenant, () -> refunds.forPayment(payment, null, 50).items());
   }
 
   protected void amounts(String refunded, String reserved, String available) {

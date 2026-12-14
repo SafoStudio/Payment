@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.json.JsonFactory;
@@ -204,23 +205,30 @@ public class MerchantApi {
 
   @GetMapping("/api/v1/payments/{id}/refunds")
   @PreAuthorize("hasAuthority('" + Permissions.Organization.REFUND_READ + "')")
-  public List<RefundView> refunds(
-      @PathVariable UUID id, @AuthenticationPrincipal ExecutionContext context) {
+  public ResponseEntity<List<RefundView>> refunds(
+      @PathVariable UUID id,
+      @RequestParam(required = false) String after,
+      @RequestParam(defaultValue = "50") int limit,
+      @AuthenticationPrincipal ExecutionContext context) {
     return ExecutionContexts.call(
         context,
         () -> {
           payments.status(id).orElseThrow(MissingResource::new);
-          return refunds.forPayment(id).stream()
-              .map(
-                  r ->
-                      new RefundView(
-                          r.id(),
-                          r.amount().toPlainString(),
-                          r.currency(),
-                          r.status(),
-                          r.accountingStatus(),
-                          r.reviewRequired()))
-              .toList();
+          var page = refunds.forPayment(id, after, limit);
+          var response = ResponseEntity.ok();
+          if (page.nextCursor() != null) response.header("X-Next-Cursor", page.nextCursor());
+          return response.body(
+              page.items().stream()
+                  .map(
+                      r ->
+                          new RefundView(
+                              r.id(),
+                              r.amount().toPlainString(),
+                              r.currency(),
+                              r.status(),
+                              r.accountingStatus(),
+                              r.reviewRequired()))
+                  .toList());
         });
   }
 

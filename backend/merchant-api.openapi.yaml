@@ -64,9 +64,21 @@ paths:
       operationId: paymentRefunds
       summary: List an own payment's refunds
       x-required-scope: org:refund:read
+      parameters:
+        - name: after
+          in: query
+          schema: {type: string}
+          description: Cursor returned in X-Next-Cursor for this payment
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
       responses:
         '200':
-          description: Current refund states
+          description: Refund states, newest first
+          headers:
+            X-Next-Cursor:
+              description: Present when another page is available
+              schema: {type: string}
           content:
             application/json:
               schema:

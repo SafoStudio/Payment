@@ -70,6 +70,25 @@ class MerchantCommandIT extends RefundFixture {
   }
 
   @Test
+  void refundListUsesPaymentScopedCursorAndKeepsArrayResponse() throws Exception {
+    var key = issue("org:payment:read", "org:refund:read");
+    var older = request("older", "10");
+    var newer = request("newer", "10");
+    String path = "/payments/" + payment + "/refunds?limit=1";
+    var first = get(path, key.secret());
+    assertEquals(200, first.statusCode(), first.body());
+    assertEquals(newer.toString(), json.readTree(first.body()).get(0).path("id").asString());
+    var cursor = first.headers().firstValue("X-Next-Cursor").orElseThrow();
+    var second = get(path + "&after=" + cursor, key.secret());
+    assertEquals(older.toString(), json.readTree(second.body()).get(0).path("id").asString());
+    assertTrue(second.headers().firstValue("X-Next-Cursor").isEmpty());
+    var other = newPayment("other-cursor");
+    assertEquals(
+        400, get("/payments/" + other + "/refunds?after=" + cursor, key.secret()).statusCode());
+    assertEquals(400, get("/payments/" + payment + "/refunds?limit=51", key.secret()).statusCode());
+  }
+
+  @Test
   void concurrentHttpCreationReplaysTheSamePaymentAndRoutingSnapshotWithoutRepeatingEffects()
       throws Exception {
     var key = issue("org:payment:read", "org:payment:create");

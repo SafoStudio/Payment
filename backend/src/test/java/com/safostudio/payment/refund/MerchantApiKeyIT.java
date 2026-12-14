@@ -130,7 +130,9 @@ class MerchantApiKeyIT extends RefundFixture {
             null,
             null,
             null);
-    assertTrue(ExecutionContexts.call(forged, () -> refunds.forPayment(payment)).isEmpty());
+    assertTrue(
+        ExecutionContexts.call(forged, () -> refunds.forPayment(payment, null, 50).items())
+            .isEmpty());
     assertThrows(
         AccessDeniedException.class,
         () -> ExecutionContexts.call(forged, () -> keys.revoke(key.key().id())));

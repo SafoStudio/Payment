@@ -4,6 +4,7 @@ import com.safostudio.payment.refund.domain.RefundCapacity;
 import com.safostudio.payment.refund.domain.RefundRequestCommand;
 import com.safostudio.payment.refund.domain.RefundRequestFingerprint;
 import com.safostudio.payment.refund.repository.RefundRepository;
+import com.safostudio.payment.shared.cursor.ScopedCursorCodec;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.exception.ErrorCode;
 import com.safostudio.payment.shared.security.DataScope;
@@ -43,8 +44,25 @@ public class RefundCommands {
     return transactions.read(ExecutionContexts.require(), () -> repository.capacity(paymentId));
   }
 
-  public List<RefundRepository.Refund> forPayment(UUID paymentId) {
-    return transactions.read(ExecutionContexts.require(), () -> repository.forPayment(paymentId));
+  public record Page(List<RefundRepository.Refund> items, String nextCursor) {}
+
+  public Page forPayment(UUID paymentId, String after, int limit) {
+    if (limit < 1 || limit > 50)
+      throw BusinessException.validationError("Refund page size must be between 1 and 50");
+    var resource = "refunds:" + paymentId;
+    return transactions.read(
+        ExecutionContexts.require(),
+        () -> {
+          var cursor = ScopedCursorCodec.decode(resource, after);
+          var rows = repository.forPayment(paymentId, cursor, limit + 1);
+          var shown = rows.stream().limit(limit).toList();
+          var next =
+              rows.size() > limit
+                  ? ScopedCursorCodec.encode(
+                      resource, shown.getLast().createdAt(), shown.getLast().refund().id())
+                  : null;
+          return new Page(shown.stream().map(RefundRepository.DatedRefund::refund).toList(), next);
+        });
   }
 
   public Optional<RefundRepository.Refund> find(UUID refundId) {

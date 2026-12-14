@@ -422,8 +422,8 @@ class FinancialIsolationIT {
     tx.write(
         ca,
         () -> {
-          assertTrue(refunds.forPayment(paymentA).isEmpty());
-          assertTrue(refunds.forPayment(paymentB).isEmpty());
+          assertTrue(refunds.forPayment(paymentA, null, 51).isEmpty());
+          assertTrue(refunds.forPayment(paymentB, null, 51).isEmpty());
           return null;
         });
   }

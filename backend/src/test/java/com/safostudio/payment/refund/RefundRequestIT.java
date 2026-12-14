@@ -243,7 +243,9 @@ class RefundRequestIT extends RefundFixture {
             tenant(alice, otherOrg, OrganizationRole.OWNER, Environment.SANDBOX),
             tenant(alice, org, OrganizationRole.OWNER, Environment.LIVE))) {
       assertTrue(ExecutionContexts.call(context, () -> refunds.capacity(payment)).isEmpty());
-      assertTrue(ExecutionContexts.call(context, () -> refunds.forPayment(payment)).isEmpty());
+      assertTrue(
+          ExecutionContexts.call(context, () -> refunds.forPayment(payment, null, 50).items())
+              .isEmpty());
       assertThrows(
           DataAccessException.class,
           () -> ExecutionContexts.call(context, () -> refunds.request(command("foreign", "10"))));

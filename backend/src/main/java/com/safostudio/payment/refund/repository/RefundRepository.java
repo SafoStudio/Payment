@@ -7,11 +7,14 @@ import com.safostudio.payment.shared.security.DataScope;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,14 +35,32 @@ public class RefundRepository {
       boolean reviewRequired,
       String lastErrorCode) {}
 
-  public List<Refund> forPayment(UUID payment) {
+  public record DatedRefund(Refund refund, Instant createdAt) {}
+
+  public List<DatedRefund> forPayment(UUID payment, DataScope.Cursor cursor, int limit) {
     var s = DataScope.tenant();
+    var query =
+        """
+        SELECT r.id,r.payment_id,r.amount,r.currency,r.status,r.accounting_status,
+               COALESCE(o.review_required,false),o.last_error_code,r.created_at
+        FROM refunds r LEFT JOIN refund_operations o ON o.refund_id=r.id
+        WHERE r.organization_id=? AND r.environment=? AND r.payment_id=?
+        """;
+    var order = " ORDER BY r.created_at DESC,r.id DESC LIMIT ?";
+    RowMapper<DatedRefund> mapper =
+        (r, n) -> new DatedRefund(refund(r, n), r.getTimestamp(9).toInstant());
+    if (cursor == null)
+      return jdbc.query(query + order, mapper, s.id(), s.environment().name(), payment, limit);
+    cursor.require("refunds:" + payment);
     return jdbc.query(
-        "SELECT r.id,r.payment_id,r.amount,r.currency,r.status,r.accounting_status,COALESCE(o.review_required,false) AS review_required,o.last_error_code FROM refunds r LEFT JOIN refund_operations o ON o.refund_id=r.id WHERE r.organization_id=? AND r.environment=? AND r.payment_id=? ORDER BY r.created_at DESC,r.id DESC",
-        this::refund,
+        query + " AND (r.created_at,r.id)<(?,?)" + order,
+        mapper,
         s.id(),
         s.environment().name(),
-        payment);
+        payment,
+        Timestamp.from(cursor.createdAt()),
+        cursor.id(),
+        limit);
   }
 
   public Optional<Refund> find(UUID id) {
