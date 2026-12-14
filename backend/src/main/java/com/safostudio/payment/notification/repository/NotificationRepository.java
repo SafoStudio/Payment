@@ -20,6 +20,8 @@ public class NotificationRepository {
 
   public record Notification(UUID id, String message, Instant readAt, Instant createdAt) {}
 
+  public record ReadResult(boolean found, Instant readAt) {}
+
   public List<Notification> page(int limit, DataScope.Cursor after) {
     var s = DataScope.tenant();
     var actor = ExecutionContexts.require().actorId();
@@ -42,15 +44,19 @@ public class NotificationRepository {
         limit);
   }
 
-  public boolean markRead(UUID id) {
+  public ReadResult markRead(UUID id) {
     var s = DataScope.tenant();
-    return jdbc.update(
-            "UPDATE notifications SET read_at=now() WHERE organization_id=? AND environment=? AND recipient_id=? AND id=? AND read_at IS NULL",
+    return jdbc
+        .query(
+            "UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE organization_id=? AND environment=? AND recipient_id=? AND id=? RETURNING read_at",
+            (r, n) -> new ReadResult(true, r.getTimestamp(1).toInstant()),
             s.id(),
             s.environment().name(),
             ExecutionContexts.require().actorId(),
             id)
-        == 1;
+        .stream()
+        .findFirst()
+        .orElseGet(() -> new ReadResult(false, null));
   }
 
   public boolean deliver(UUID event, UUID recipient, String message) {

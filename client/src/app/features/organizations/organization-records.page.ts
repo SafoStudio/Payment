@@ -158,8 +158,13 @@ export class OrganizationRecordsPage {
     if (!scope || this.busy()) return;
     this.busy.set(true);
     try {
-      await this.api.mutate(MarkOrganizationNotificationReadDocument, { id }, scope);
-      if (this.current(scope, generation)) await this.load(false);
+      const result = await this.api.mutate(MarkOrganizationNotificationReadDocument, { id }, scope);
+      if (this.current(scope, generation) && result.markOrganizationNotificationRead.found) {
+        const readAt = result.markOrganizationNotificationRead.readAt;
+        this.notifications.update((rows) =>
+          rows.map((row) => row.id === id ? { ...row, readAt } : row),
+        );
+      }
     } catch (error) {
       if (this.current(scope, generation) && !this.context.handleFailure(scope, error))
         this.error.set(error instanceof Error ? error.message : 'Unable to mark notification read');

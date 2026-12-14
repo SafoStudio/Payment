@@ -177,8 +177,8 @@ class FinancialIsolationIT {
     }
     var inbox = ExecutionContexts.call(ca, () -> notificationQueries.page(null));
     assertEquals(List.of(own), inbox.items().stream().map(row -> row.id()).toList());
-    assertFalse(ExecutionContexts.call(ca, () -> notificationQueries.markRead(other)));
-    assertTrue(ExecutionContexts.call(ca, () -> notificationQueries.markRead(own)));
+    assertFalse(ExecutionContexts.call(ca, () -> notificationQueries.markRead(other).found()));
+    assertTrue(ExecutionContexts.call(ca, () -> notificationQueries.markRead(own).found()));
     var bobInA = context(bob, a, Environment.SANDBOX, OrganizationRole.VIEWER);
     assertEquals(
         List.of(other),
@@ -753,7 +753,7 @@ class FinancialIsolationIT {
         () -> {
           var rows = notifications.page(20, null);
           assertEquals(1, rows.size());
-          assertTrue(notifications.markRead(rows.getFirst().id()));
+          assertTrue(notifications.markRead(rows.getFirst().id()).found());
           return null;
         });
     tx.read(

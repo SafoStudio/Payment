@@ -78,5 +78,5 @@ query OrganizationNotifications($after: String) {
   }
 }
 mutation MarkOrganizationNotificationRead($id: ID!) {
-  markOrganizationNotificationRead(id: $id)
+  markOrganizationNotificationRead(id: $id) { found readAt }
 }

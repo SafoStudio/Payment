@@ -52,7 +52,7 @@ public class TenantNotificationQuery {
         });
   }
 
-  public boolean markRead(UUID id) {
+  public NotificationRepository.ReadResult markRead(UUID id) {
     var context = ExecutionContexts.require();
     return transactions.write(
         context,

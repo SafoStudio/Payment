@@ -77,5 +77,7 @@ extend type Query {
   organizationNotifications(after: String): OrganizationNotificationPage!
 }
 extend type Mutation {
-  markOrganizationNotificationRead(id: ID!): Boolean!
+  markOrganizationNotificationRead(id: ID!): NotificationReadResult!
 }
+
+type NotificationReadResult { found: Boolean!, readAt: String }
