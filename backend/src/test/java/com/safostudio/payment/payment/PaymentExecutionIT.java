@@ -32,6 +32,7 @@ import com.safostudio.payment.worker.domain.WorkerLease;
 import com.safostudio.payment.worker.repository.WorkerClaims;
 import com.safostudio.payment.worker.service.ExecutionRunner;
 import com.safostudio.payment.worker.service.ExecutionRunner.Boundary;
+import com.safostudio.payment.worker.service.ExecutionStore;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -57,9 +58,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.AdditionalAnswers;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -586,6 +590,25 @@ class PaymentExecutionIT {
         ownerJdbc()
             .queryForObject(
                 "SELECT status FROM worker_tasks WHERE id=?", String.class, accounting.taskId()));
+  }
+
+  @Test
+  void temporaryPostingLockRecoversWithoutFlaggingAnAccountingException() throws Exception {
+    var payment = create(command("posting-lock", "100"));
+    runner().run(claim());
+    due();
+    var accounting = claim();
+    assertFalse(accounting.toString().contains(accounting.token().toString()));
+    var store = Mockito.mock(ExecutionStore.class, AdditionalAnswers.delegatesTo(repository));
+    Mockito.doThrow(new CannotAcquireLockException("Book busy")).when(store).post(accounting);
+    var before = status(payment).accountingStatus();
+    assertThrows(
+        CannotAcquireLockException.class,
+        () -> new ExecutionRunner(store, tx, external).run(accounting));
+    assertEquals(before, status(payment).accountingStatus());
+    expire(accounting);
+    finishAccounting(payment);
+    assertEquals(1, external.submissions.get());
   }
 
   @Test

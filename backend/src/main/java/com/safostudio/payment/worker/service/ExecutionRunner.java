@@ -15,6 +15,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Explicit construction only; no bean, scheduler or automatic financial dispatch. */
@@ -80,6 +83,11 @@ public final class ExecutionRunner {
       case ACCOUNTING -> {
         try {
           transactions.write(context, () -> store.post(lease));
+        } catch (TransientDataAccessException
+            | RecoverableDataAccessException
+            | DataAccessResourceFailureException unavailable) {
+          // A fresh claim retries the same accounting step after the database recovers.
+          throw unavailable;
         } catch (DataAccessException failure) {
           transactions.write(
               context,

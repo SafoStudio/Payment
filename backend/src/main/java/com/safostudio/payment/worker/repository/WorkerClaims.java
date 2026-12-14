@@ -78,7 +78,11 @@ public final class WorkerClaims {
         connection.commit();
         return Optional.ofNullable(result);
       } catch (SQLException | RuntimeException error) {
-        connection.rollback();
+        try {
+          connection.rollback();
+        } catch (SQLException rollbackFailure) {
+          error.addSuppressed(rollbackFailure);
+        }
         throw error;
       }
     }

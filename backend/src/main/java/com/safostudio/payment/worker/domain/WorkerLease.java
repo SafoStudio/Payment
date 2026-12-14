@@ -5,6 +5,7 @@ import com.safostudio.payment.shared.security.ExecutionContext;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /** A persisted claim, not an HTTP principal or a grant to read arbitrary tenants. */
 public record WorkerLease(
@@ -31,6 +32,11 @@ public record WorkerLease(
         || token == null
         || until == null
         || fence < 1) throw new IllegalArgumentException("Incomplete worker claim");
+  }
+
+  @Override
+  public @NonNull String toString() {
+    return "WorkerLease[taskId=" + taskId + ", fence=" + fence + "]";
   }
 
   /** DB policies recheck this grant's version, revocation and expiry on every statement. */

@@ -9,6 +9,7 @@ import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.worker.service.ExecutionQueue;
 import com.safostudio.payment.worker.service.ExecutionRunner;
 import com.safostudio.payment.worker.service.ExecutionStore;
+import com.zaxxer.hikari.HikariDataSource;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,8 @@ public class MerchantWorkers {
       ProviderExecution providers) {
     if (service == null)
       throw new IllegalArgumentException("Explicit execution service ID required");
-    var queue = new ExecutionQueue(queue(url, password));
+    var connections = queue(url, password, EXECUTION_LANES);
+    var queue = new ExecutionQueue(connections);
     Map<String, ExecutionRunner> runners =
         stores.stream()
             .collect(
@@ -48,7 +50,7 @@ public class MerchantWorkers {
                     s -> new ExecutionRunner(s, transactions, providers)));
     return new Poller(
         "merchant-execution",
-        EXECUTION_LANES,
+        connections,
         () -> {
           var next = queue.claim(service, 60);
           if (next.isPresent()) {
@@ -68,9 +70,9 @@ public class MerchantWorkers {
       WebhookTransport transport,
       CryptoService crypto) {
     if (service == null) throw new IllegalArgumentException("Explicit webhook service ID required");
-    var dispatcher =
-        new WebhookDispatcher(new WebhookQueue(queue(url, password)), transport, crypto);
-    return new Poller("merchant-webhooks", () -> dispatcher.runOnce(service));
+    var connections = queue(url, password, 1);
+    var dispatcher = new WebhookDispatcher(new WebhookQueue(connections), transport, crypto);
+    return new Poller("merchant-webhooks", connections, () -> dispatcher.runOnce(service));
   }
 
   @Bean(initMethod = "start", destroyMethod = "close")
@@ -79,16 +81,22 @@ public class MerchantWorkers {
       @Value("${spring.datasource.url}") String url,
       @Value("${payment.merchant.worker-password:}") String password,
       @Value("${payment.notifications.service-id}") UUID service) {
-    var jdbc = new org.springframework.jdbc.core.JdbcTemplate(queue(url, password));
+    var connections = queue(url, password, 1);
+    var jdbc = new org.springframework.jdbc.core.JdbcTemplate(connections);
     return new Poller(
         "organization-notifications",
+        connections,
         () -> jdbc.queryForObject("SELECT process_notification(?)", String.class, service));
   }
 
-  private static DriverManagerDataSource queue(String url, String password) {
+  private static HikariDataSource queue(String url, String password, int lanes) {
     if (password.isBlank())
       throw new IllegalArgumentException("Explicit merchant worker password required");
-    return new DriverManagerDataSource(url, "app_worker", password);
+    var connections = new HikariDataSource();
+    connections.setDataSource(new DriverManagerDataSource(url, "app_worker", password));
+    connections.setMaximumPoolSize(lanes);
+    connections.setMinimumIdle(1);
+    return connections;
   }
 
   @FunctionalInterface
@@ -99,23 +107,20 @@ public class MerchantWorkers {
   public static final class Poller implements AutoCloseable {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Poller.class);
     private final ScheduledExecutorService executor;
-    private final int lanes;
+    private final HikariDataSource connections;
     private final Work work;
 
-    Poller(String name, Work work) {
-      this(name, 1, work);
-    }
-
-    Poller(String name, int lanes, Work work) {
-      this.lanes = lanes;
+    Poller(String name, HikariDataSource connections, Work work) {
+      this.connections = connections;
       this.work = work;
       executor =
           Executors.newScheduledThreadPool(
-              lanes, Thread.ofPlatform().daemon().name(name + "-", 1).factory());
+              connections.getMaximumPoolSize(),
+              Thread.ofPlatform().daemon().name(name + "-", 1).factory());
     }
 
     public void start() {
-      for (int lane = 0; lane < lanes; lane++)
+      for (int lane = 0; lane < connections.getMaximumPoolSize(); lane++)
         executor.scheduleWithFixedDelay(new Cycle(), 0, 250, TimeUnit.MILLISECONDS);
     }
 
@@ -141,6 +146,7 @@ public class MerchantWorkers {
     @Override
     public void close() {
       executor.shutdownNow();
+      connections.close();
     }
   }
 }
