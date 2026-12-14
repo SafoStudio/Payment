@@ -17,6 +17,7 @@ import com.safostudio.payment.refund.repository.RefundRepository;
 import com.safostudio.payment.refund.service.RefundExecutionService;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.rls.RlsDataSource;
+import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContext.Environment;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.shared.security.ExecutionTransactions;
@@ -548,6 +549,50 @@ class RefundExecutionIT extends RefundFixture {
     finish(refund);
     assertEquals(operation, operation(refund));
     assertEquals(1, remote.submissions.get());
+  }
+
+  @Test
+  void replacementGrantResumesAccountingWithoutResubmitting() throws Exception {
+    var refund = scheduled("rotate-grant", "30");
+    runner().run(claim());
+    var operation = operation(refund);
+    ownerJdbc()
+        .update(
+            "UPDATE worker_tasks SET status='DEAD' WHERE task_type='REFUND_EXECUTE' AND aggregate_id=? AND current_step='ACCOUNTING'",
+            operation);
+    var replacement = UUID.randomUUID();
+    ownerJdbc()
+        .update(
+            "INSERT INTO service_grants(id,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at) SELECT ?,scope_kind,scope_id,platform_entity_id,environment,service_id,permissions,expires_at FROM service_grants WHERE id=?",
+            replacement,
+            grant);
+    var context =
+        new ExecutionContext(
+            executor.scope(),
+            executor.actor(),
+            service,
+            null,
+            0,
+            null,
+            entity,
+            executor.environment(),
+            executor.permissions(),
+            0,
+            "refund-recovery",
+            null,
+            replacement,
+            null,
+            null,
+            null);
+    assertThrows(
+        DataAccessException.class,
+        () -> ExecutionContexts.call(context, () -> execution.resume(operation)));
+    ownerJdbc().update("UPDATE service_grants SET revoked_at=now() WHERE id=?", grant);
+    assertTrue(ExecutionContexts.call(context, () -> execution.resume(operation)));
+    finish(refund);
+    assertEquals(1, remote.submissions.get());
+    assertEquals(0, remote.queries.get());
+    assertFalse(ExecutionContexts.call(context, () -> execution.resume(operation)));
   }
 
   @Test

@@ -136,6 +136,30 @@ class RefundRequestIT extends RefundFixture {
   }
 
   @Test
+  void ownerReclaimsUnreservedQuotaOnlyAfterMakerLosesAuthority() {
+    var maker = tenant(bob, org, OrganizationRole.FINANCE, Environment.SANDBOX);
+    var id = ExecutionContexts.call(maker, () -> refunds.request(command("orphan", "100")));
+    assertThrows(
+        DataAccessException.class,
+        () -> ExecutionContexts.call(tenant, () -> refunds.cancelRequest(id)));
+    ownerJdbc()
+        .update(
+            "UPDATE organization_memberships SET status='REMOVED' WHERE organization_id=? AND user_id=?",
+            org,
+            bob);
+    assertTrue(ExecutionContexts.call(tenant, () -> refunds.cancelRequest(id)));
+    assertFalse(ExecutionContexts.call(tenant, () -> refunds.cancelRequest(id)));
+    amounts("0", "0", "100");
+    assertEquals(
+        alice,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT actor_id FROM audit_log WHERE subject_id=? AND action='ORPHANED_REFUND_CANCELLED'",
+                UUID.class,
+                id));
+  }
+
+  @Test
   void cancelledEvidenceCannotLaterBecomeAnApprovalOrMoneyReservation() {
     var id = request("cancelled-evidence", "100");
     var approval = prepare(id);

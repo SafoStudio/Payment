@@ -588,16 +588,34 @@ class TreasuryIT extends RefundFixture {
   }
 
   @Test
-  void settlementCannotLinkReversedFunding() {
+  void captureReversalWaitsForUnreservedRequestToBeCancelled() {
+    var funding = prepareJournalReversal("FUNDING");
+    ExecutionContexts.call(executor, () -> contracts.reverse(funding));
+    var refund = request("pending", "30");
+    var capture = prepareJournalReversal("CAPTURE");
+    var failure =
+        assertThrows(
+            DataAccessException.class,
+            () -> ExecutionContexts.call(executor, () -> contracts.reverse(capture)));
+    assertEquals("23514", ((java.sql.SQLException) failure.getMostSpecificCause()).getSQLState());
+    amounts("0", "30", "70");
+    ExecutionContexts.call(tenant, () -> refunds.cancelRequest(refund));
+    ExecutionContexts.call(executor, () -> contracts.reverse(capture));
+    amounts("0", "0", "0");
+  }
+
+  private UUID prepareJournalReversal(String effect) {
     var journal =
         ownerJdbc()
             .queryForObject(
-                "SELECT id FROM ledger_journals WHERE payment_id=? AND effect='FUNDING'",
+                "SELECT id FROM ledger_journals WHERE payment_id=? AND effect=?",
                 UUID.class,
-                payment);
+                payment,
+                effect);
     ownerJdbc()
         .update(
-            "INSERT INTO platform_user_roles(user_id,role) VALUES(?,'PLATFORM_FINANCE')", alice);
+            "INSERT INTO platform_user_roles(user_id,role) VALUES(?,'PLATFORM_FINANCE') ON CONFLICT DO NOTHING",
+            alice);
     var permissions = new HashSet<>(executor.permissions());
     permissions.add("platform:ledger:repair");
     ownerJdbc()
@@ -613,8 +631,9 @@ class TreasuryIT extends RefundFixture {
         INSERT INTO outbox_events(id,scope_kind,scope_id,platform_entity_id,environment,event_type,schema_version,
           aggregate_type,aggregate_id,aggregate_version,actor_kind,actor_id,correlation_id,payload)
         VALUES(?,'PLATFORM',?,?,'SANDBOX','LEDGER_REPAIR_REQUESTED',1,'JOURNAL',?,1,'USER',?,'repair',
-          '{"requestReference":"repair","reason":"Incorrect funding","authenticationVersion":0}')
-        """,
+          '{"requestReference":"%s","reason":"Correct the original posting","authenticationVersion":0}')
+        """
+                .formatted(evidence),
             evidence,
             entity,
             entity,
@@ -623,7 +642,13 @@ class TreasuryIT extends RefundFixture {
     var approval = ExecutionContexts.call(executor, () -> contracts.prepare(evidence));
     var hash = tx.read(executor, () -> ledger.approval(approval).payloadHash());
     ExecutionContexts.call(finance, () -> contracts.approve(approval, hash));
-    ExecutionContexts.call(executor, () -> contracts.reverse(approval));
+    return approval;
+  }
+
+  @Test
+  void settlementCannotLinkReversedFunding() {
+    var funding = prepareJournalReversal("FUNDING");
+    ExecutionContexts.call(executor, () -> contracts.reverse(funding));
 
     var page = reportPage(UUID.randomUUID(), "100", "0", false);
     importPage(page);

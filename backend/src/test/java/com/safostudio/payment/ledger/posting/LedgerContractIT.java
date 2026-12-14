@@ -493,6 +493,22 @@ class LedgerContractIT {
   }
 
   @Test
+  void captureWithRefundReservationOrCompletedRefundCannotBeReversed() {
+    var second = payment(a, bindingA, rootA);
+    var capture =
+        call(
+            () ->
+                postings.capture(receipt(a, second, "PAYMENT_CAPTURE_CONFIRMED", "PAYMENT", "{}")));
+    var refund = approved(request(a, second, "REFUND", "30", alice), financeB);
+    call(() -> contracts.reserve(refund));
+    var reversal = approved(repair(capture), financeB);
+    state("23514", () -> call(() -> contracts.reverse(reversal)));
+    call(() -> contracts.settle(result(a, refund, "SUCCEEDED")));
+    state("23514", () -> call(() -> contracts.reverse(reversal)));
+    amount("100", balance(tenantA, "MERCHANT_PENDING"));
+  }
+
+  @Test
   void repairCannotConsumeUnknownOrOpenFundingReservations() {
     var id = approved(request(a, bindingA, "PAYOUT", "60", alice), financeB);
     call(() -> contracts.reserve(id));
