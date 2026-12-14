@@ -3,7 +3,7 @@ package com.safostudio.payment.organization.api;
 import com.safostudio.payment.fee.service.TenantFeeQuery;
 import com.safostudio.payment.ledger.account.service.TenantAccountQuery;
 import com.safostudio.payment.ledger.audit.service.TenantAuditQuery;
-import com.safostudio.payment.notification.repository.NotificationRepository;
+import com.safostudio.payment.notification.domain.NotificationReadResult;
 import com.safostudio.payment.notification.service.TenantNotificationQuery;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
@@ -66,7 +66,7 @@ public class OrganizationWorkspaceController {
   }
 
   @MutationMapping
-  public NotificationRepository.ReadResult markOrganizationNotificationRead(
+  public NotificationReadResult markOrganizationNotificationRead(
       @Argument UUID id, @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> notifications.markRead(id));
   }

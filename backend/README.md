@@ -34,3 +34,11 @@ npm run test:tenancy
 ```
 
 The access and tenancy suites connect to `payment_test` using [application-access-test.yaml](src/test/resources/application-access-test.yaml). Fixture setup uses a migration-owner connection, business requests use `app_user`, and queue tests exercise `app_worker`. Frontend code generation reads the checked-in [GraphQL SDL](src/main/resources/graphql/).
+
+## Organization notification delivery
+
+Set `NOTIFICATION_WORKER_ENABLED=true`, `NOTIFICATION_SERVICE_ID` and `MERCHANT_WORKER_PASSWORD` on the API process. Assign the service ID to the `app_worker` login in `worker_assignments` and provision an unexpired `ORGANIZATION` service grant with `org:notification:deliver` for each intended organization and environment.
+
+Migration V47 queues existing organization outbox events and queues subsequent events in the producer transaction. The versioned matrix in `notification_templates` defines the localization key, fixed English fallback and eligible roles. Version 1 reads zero payload fields. Capture confirmations and refund requests reach owners, admins and finance members. Membership changes reach owners and admins. API key revocations reach owners. Membership and key events reference the originating audit record.
+
+With `PAYMENT_OPERATIONS_METRICS_ENABLED=true`, the operations snapshot includes `notification_lag_seconds` (age of the oldest pending event), `notification_failures`, `notification_ignored` and `notification_dead`. The migration owner can inspect `notification_dispatch` by event ID and join to `outbox_events.correlation_id`. Transient failures retry after 1, 2, 4, 8 and 16 seconds. The sixth failure or a delivery content conflict marks the job dead. After resolving the cause, the migration owner can requeue that event by setting its state to `PENDING`, failures to zero and next attempt to the current time.

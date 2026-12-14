@@ -1,5 +1,6 @@
 package com.safostudio.payment.notification.service;
 
+import com.safostudio.payment.notification.domain.NotificationReadResult;
 import com.safostudio.payment.notification.repository.NotificationRepository;
 import com.safostudio.payment.shared.cursor.ScopedCursorCodec;
 import com.safostudio.payment.shared.security.ExecutionContexts;
@@ -52,7 +53,7 @@ public class TenantNotificationQuery {
         });
   }
 
-  public NotificationRepository.ReadResult markRead(UUID id) {
+  public NotificationReadResult markRead(UUID id) {
     var context = ExecutionContexts.require();
     return transactions.write(
         context,

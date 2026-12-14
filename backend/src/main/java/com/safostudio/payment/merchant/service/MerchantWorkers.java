@@ -23,9 +23,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/**
- * Both opt-in workers use dedicated queue credentials and owner-provisioned, scoped assignments.
- */
+/** Opt-in workers use dedicated queue credentials and owner-provisioned, scoped assignments. */
 @Configuration
 public class MerchantWorkers {
   private static final int EXECUTION_LANES = 8;
@@ -73,6 +71,18 @@ public class MerchantWorkers {
     var dispatcher =
         new WebhookDispatcher(new WebhookQueue(queue(url, password)), transport, crypto);
     return new Poller("merchant-webhooks", () -> dispatcher.runOnce(service));
+  }
+
+  @Bean(initMethod = "start", destroyMethod = "close")
+  @ConditionalOnProperty(name = "payment.notifications.enabled", havingValue = "true")
+  Poller organizationNotificationWorker(
+      @Value("${spring.datasource.url}") String url,
+      @Value("${payment.merchant.worker-password:}") String password,
+      @Value("${payment.notifications.service-id}") UUID service) {
+    var jdbc = new org.springframework.jdbc.core.JdbcTemplate(queue(url, password));
+    return new Poller(
+        "organization-notifications",
+        () -> jdbc.queryForObject("SELECT process_notification(?)", String.class, service));
   }
 
   private static DriverManagerDataSource queue(String url, String password) {

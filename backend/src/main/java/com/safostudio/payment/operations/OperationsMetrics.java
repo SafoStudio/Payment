@@ -27,6 +27,10 @@ public class OperationsMetrics implements MeterBinder {
           "dead_webhook_deliveries",
           "open_reconciliation_cases",
           "saturated_provider_accounts",
+          "notification_dead",
+          "notification_ignored",
+          "notification_failures",
+          "notification_lag_seconds",
           "snapshot_up");
   private static final long CACHE_NANOS = Duration.ofSeconds(15).toNanos();
 
@@ -64,7 +68,7 @@ public class OperationsMetrics implements MeterBinder {
           transaction.execute(
               status ->
                   jdbc.query(
-                      "SELECT * FROM operations_health_snapshot()",
+                      "SELECT * FROM operations_health_snapshot() UNION ALL SELECT * FROM notification_health_snapshot()",
                       rows -> {
                         var snapshot = new HashMap<String, Double>();
                         while (rows.next())

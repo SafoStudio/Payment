@@ -1068,7 +1068,7 @@ class FinancialIsolationIT {
           assertTrue(audit.page(20, null).isEmpty());
           return null;
         });
-    UUID event = tx.write(ca, () -> outbox.append("PAYMENT", paymentA, 1, "DELIVERY", 1, "{}"));
+    UUID event = tx.write(ca, () -> outbox.append("PAYMENT", paymentA, 0, "DELIVERY", 1, "{}"));
     tx.write(
         ca, () -> tasks.enqueue("OUTBOX", "DELIVER", paymentA, event, grant, service, 1, "{}"));
     var lease =
@@ -1079,12 +1079,13 @@ class FinancialIsolationIT {
         lease.execution(),
         () -> {
           assertTrue(tasks.lock(lease));
-          assertTrue(notifications.deliver(event, alice, "Scoped message"));
-          assertFalse(notifications.deliver(event, alice, "Scoped message"));
+          outbox.append("PAYMENT", paymentA, 1, "PAYMENT_CAPTURE_CONFIRMED", 1, "{}");
           assertTrue(notifications.page(20, null).isEmpty());
           assertTrue(tasks.complete(lease));
           return null;
         });
+    assertEquals("IGNORED", processNotification());
+    assertEquals("DONE", processNotification());
     tx.read(
         ca,
         () -> {
@@ -1092,8 +1093,12 @@ class FinancialIsolationIT {
           return null;
         });
     assertSqlState(
-        "42501", () -> tx.write(ca, () -> notifications.deliver(event, alice, "Denied")));
-    assertSqlState("42501", () -> tx.write(cb, () -> notifications.deliver(event, bob, "Denied")));
+        "42501",
+        () ->
+            tx.write(
+                cb,
+                () ->
+                    jdbc.queryForObject("SELECT process_notification(?)", String.class, service)));
     assertSqlState(
         "42501",
         () ->
@@ -1159,6 +1164,144 @@ class FinancialIsolationIT {
 
   private Connection owner() throws SQLException {
     return DriverManager.getConnection(DB, ownerUser, ownerPassword);
+  }
+
+  private String processNotification() {
+    var worker = new JdbcTemplate(new DriverManagerDataSource(DB, "app_worker", workerPassword));
+    return worker.queryForObject("SELECT process_notification(?)", String.class, service);
+  }
+
+  @Test
+  void notificationReplayRejectsContentChanges() throws Exception {
+    UUID event =
+        tx.write(
+            ca,
+            () ->
+                outbox.append(
+                    "REFUND",
+                    UUID.randomUUID(),
+                    1,
+                    "REFUND_REQUESTED",
+                    1,
+                    "{\"providerMessage\":\"sensitive\"}"));
+    try (var c = owner()) {
+      assertEquals("DONE", processNotification());
+      assertEquals(
+          "A refund was requested.",
+          tx.read(ca, () -> notifications.page(20, null)).getFirst().message());
+      sql(c, "UPDATE notification_dispatch SET state='PENDING' WHERE event_id=?", event);
+      assertEquals("DONE", processNotification());
+      assertEquals(1, tx.read(ca, () -> notifications.page(20, null)).size());
+      sql(c, "UPDATE notifications SET message='Previous template' WHERE event_id=?", event);
+      sql(c, "UPDATE notification_dispatch SET state='PENDING' WHERE event_id=?", event);
+      assertEquals("DEAD", processNotification());
+    }
+  }
+
+  @Test
+  void securityAndMembershipEventsOnlyReachAuthorizedRecipientsAfterCommit() throws Exception {
+    try (var c = owner()) {
+      sql(
+          c,
+          "INSERT INTO organization_memberships(id,organization_id,user_id,role) VALUES(?,?,?,'ADMIN')",
+          UUID.randomUUID(),
+          a,
+          bob);
+      c.setAutoCommit(false);
+      for (String action : List.of("MEMBERSHIP_CHANGED", "MERCHANT_API_KEY_REVOKED")) {
+        sql(
+            c,
+            "INSERT INTO audit_log(id,scope_kind,scope_id,organization_id,environment,subject_id,action,result,actor_kind,actor_id,correlation_id) VALUES(?,'ORGANIZATION',?,?,'SANDBOX',?,?,'Sensitive audit details','USER',?,'test')",
+            UUID.randomUUID(),
+            a,
+            a,
+            UUID.randomUUID(),
+            action,
+            alice);
+      }
+      assertEquals("IDLE", processNotification());
+      c.commit();
+      assertEquals("DONE", processNotification());
+      assertEquals("DONE", processNotification());
+      assertEquals(2, tx.read(ca, () -> notifications.page(20, null)).size());
+      var admin = context(bob, a, Environment.SANDBOX, OrganizationRole.ADMIN);
+      assertEquals(
+          List.of("An organization membership changed."),
+          tx.read(admin, () -> notifications.page(20, null)).stream()
+              .map(row -> row.message())
+              .toList());
+    }
+  }
+
+  @Test
+  void notificationRetriesAfterTransientRecipientLock() throws Exception {
+    UUID event =
+        tx.write(
+            ca, () -> outbox.append("REFUND", UUID.randomUUID(), 1, "REFUND_REQUESTED", 1, "{}"));
+    try (var c = owner();
+        var worker = DriverManager.getConnection(DB, "app_worker", workerPassword)) {
+      c.setAutoCommit(false);
+      sql(c, "UPDATE organization_memberships SET updated_at=now() WHERE organization_id=?", a);
+      sql(worker, "SET lock_timeout='100ms'");
+      try (var stmt = worker.prepareStatement("SELECT process_notification(?)")) {
+        stmt.setObject(1, service);
+        try (var rows = stmt.executeQuery()) {
+          rows.next();
+          assertEquals("PENDING", rows.getString(1));
+        }
+      }
+      c.rollback();
+      assertTrue(tx.read(ca, () -> notifications.page(20, null)).isEmpty());
+      assertEquals(1, updateDueRetry(c, event));
+      c.commit();
+      assertEquals("DONE", processNotification());
+      assertEquals(1, tx.read(ca, () -> notifications.page(20, null)).size());
+    }
+  }
+
+  private int updateDueRetry(Connection c, UUID event) throws SQLException {
+    try (var stmt =
+        c.prepareStatement(
+            "UPDATE notification_dispatch SET next_attempt_at=now() WHERE event_id=? AND failures=1 AND next_attempt_at>created_at AND error_code='DELIVERY_FAILED'")) {
+      stmt.setObject(1, event);
+      return stmt.executeUpdate();
+    }
+  }
+
+  @Test
+  void notificationDeliveryRechecksMembershipAndIgnoresUnknownVersions() throws Exception {
+    try (var c = owner()) {
+      sql(
+          c,
+          "INSERT INTO organization_memberships(id,organization_id,user_id,role) VALUES(?,?,?,'FINANCE')",
+          UUID.randomUUID(),
+          a,
+          bob);
+      tx.write(
+          ca, () -> outbox.append("REFUND", UUID.randomUUID(), 1, "REFUND_REQUESTED", 1, "{}"));
+      sql(
+          c,
+          "UPDATE organization_memberships SET status='REMOVED' WHERE organization_id=? AND user_id=?",
+          a,
+          bob);
+      assertEquals("DONE", processNotification());
+      tx.write(
+          ca, () -> outbox.append("REFUND", UUID.randomUUID(), 1, "REFUND_REQUESTED", 2, "{}"));
+      assertEquals("IGNORED", processNotification());
+      tx.write(
+          cb, () -> outbox.append("REFUND", UUID.randomUUID(), 1, "REFUND_REQUESTED", 1, "{}"));
+      assertEquals("IDLE", processNotification());
+      try (var stmt =
+          c.prepareStatement(
+              "SELECT count(*) FROM notifications WHERE organization_id=? AND recipient_id=?")) {
+        stmt.setObject(1, a);
+        stmt.setObject(2, bob);
+        try (var rows = stmt.executeQuery()) {
+          rows.next();
+          assertEquals(0, rows.getInt(1));
+        }
+      }
+    }
   }
 
   private static void sql(Connection c, String sql, Object... args) throws SQLException {
