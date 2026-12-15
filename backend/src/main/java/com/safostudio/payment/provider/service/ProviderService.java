@@ -171,6 +171,13 @@ public class ProviderService {
         });
   }
 
+  public Optional<ProviderAccountRepository.Binding> connection(UUID bindingId) {
+    return tenant(
+        Permissions.Organization.PROVIDER_CONNECTION_READ,
+        false,
+        () -> accounts.binding(bindingId));
+  }
+
   public List<ProviderAccountRepository.Binding> connections() {
     return tenant(Permissions.Organization.PROVIDER_CONNECTION_READ, false, accounts::bindings);
   }

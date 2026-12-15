@@ -199,6 +199,12 @@ class ProviderLifecycleIT {
   @Test
   void routingIsDeterministicScopedAndRechecksVerificationCapabilitiesAndLimits() {
     UUID first = call(ca, () -> routing.create(bindingA, "CARD", "USD", 10));
+    assertThrows(
+        BusinessException.class, () -> call(ca, () -> routing.create(bindingA, "CARD", "USD", 20)));
+    var draft = call(ca, () -> routing.list("CARD", "USD")).getFirst();
+    assertEquals(first, draft.id());
+    assertEquals(10, draft.priority());
+    assertFalse(draft.enabled());
     call(ca, () -> routing.update(first, 0, 10, true));
     assertEquals(
         bindingA, call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN)).bindingId());
@@ -281,6 +287,22 @@ class ProviderLifecycleIT {
                     "SELECT count(*) FROM merchant_provider_capabilities WHERE merchant_provider_account_id=?",
                     Integer.class,
                     bindingB)));
+  }
+
+  @Test
+  void routingBreaksEqualPrioritiesByRuleId() {
+    UUID request = call(ca, () -> providers.request(PROVIDER));
+    UUID secondBinding = call(reviewer, () -> providers.bind(request, root));
+    verify(secondBinding);
+    UUID first = call(ca, () -> routing.create(bindingA, "CARD", "USD", 10));
+    UUID second = call(ca, () -> routing.create(secondBinding, "CARD", "USD", 10));
+    call(ca, () -> routing.update(first, 0, 10, true));
+    call(ca, () -> routing.update(second, 0, 10, true));
+
+    UUID expected = first.toString().compareTo(second.toString()) < 0 ? first : second;
+    var decision = call(ca, () -> routing.preview("CARD", "USD", BigDecimal.TEN));
+    assertEquals(expected, decision.ruleId());
+    assertEquals(expected.equals(first) ? bindingA : secondBinding, decision.bindingId());
   }
 
   @Test

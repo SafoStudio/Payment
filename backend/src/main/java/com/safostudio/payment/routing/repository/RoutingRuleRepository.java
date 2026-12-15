@@ -1,7 +1,11 @@
 package com.safostudio.payment.routing.repository;
 
 import com.safostudio.payment.shared.security.DataScope;
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,19 +32,46 @@ public class RoutingRuleRepository {
     var s = DataScope.tenant();
     return jdbc.query(
         "SELECT * FROM routing_rules WHERE organization_id=? AND environment=? AND method=? AND currency=? ORDER BY priority,id",
-        (r, n) ->
-            new Rule(
-                r.getObject("id", UUID.class),
-                r.getObject("merchant_provider_account_id", UUID.class),
-                r.getString("method"),
-                r.getString("currency"),
-                r.getInt("priority"),
-                r.getBoolean("enabled"),
-                r.getLong("version")),
+        RoutingRuleRepository::rule,
         s.id(),
         s.environment().name(),
         method,
         currency);
+  }
+
+  public Optional<Rule> firstEligibleSale(
+      String method, String currency, BigDecimal amount, List<String> adapterKeys) {
+    var scope = DataScope.tenant();
+    return jdbc
+        .query(
+            """
+        SELECT r.* FROM routing_rules r
+        CROSS JOIN LATERAL provider_binding_eligibility(
+          r.merchant_provider_account_id, 'SALE', r.method, r.currency, ?) e
+        WHERE r.organization_id=? AND r.environment=? AND r.method=? AND r.currency=?
+          AND r.enabled AND e.eligible AND e.adapter_key=ANY(?::text[])
+        ORDER BY r.priority,r.id LIMIT 1
+        """,
+            RoutingRuleRepository::rule,
+            amount,
+            scope.id(),
+            scope.environment().name(),
+            method,
+            currency,
+            adapterKeys.toArray(String[]::new))
+        .stream()
+        .findFirst();
+  }
+
+  private static Rule rule(ResultSet row, int index) throws SQLException {
+    return new Rule(
+        row.getObject("id", UUID.class),
+        row.getObject("merchant_provider_account_id", UUID.class),
+        row.getString("method"),
+        row.getString("currency"),
+        row.getInt("priority"),
+        row.getBoolean("enabled"),
+        row.getLong("version"));
   }
 
   public UUID insert(UUID binding, String method, String currency, int priority) {

@@ -2,6 +2,7 @@ package com.safostudio.payment.routing.service;
 
 import com.safostudio.payment.ledger.audit.service.AuditLogService;
 import com.safostudio.payment.organization.service.OrganizationAuthorization;
+import com.safostudio.payment.provider.adapter.ProviderAdapterRegistry;
 import com.safostudio.payment.provider.service.ProviderService;
 import com.safostudio.payment.routing.repository.RoutingReadRepository;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -23,6 +25,7 @@ public class RoutingService {
   private final RoutingRuleRepository repository;
   private final RoutingReadRepository reads;
   private final ProviderService providers;
+  private final ProviderAdapterRegistry adapters;
   private final AuditLogService audit;
   private final OrganizationAuthorization authorization;
   private final ExecutionTransactions transactions;
@@ -42,9 +45,14 @@ public class RoutingService {
           if (priority < 0) throw BusinessException.validationError("Invalid routing priority");
           // Disabled drafts may reference a pending own connection; selection always rechecks
           // eligibility.
-          if (providers.connections().stream().noneMatch(b -> b.id().equals(binding)))
+          if (providers.connection(binding).isEmpty())
             throw BusinessException.validationError("Binding unavailable");
-          UUID id = repository.insert(binding, method, currency, priority);
+          UUID id;
+          try {
+            id = repository.insert(binding, method, currency, priority);
+          } catch (DuplicateKeyException duplicate) {
+            throw BusinessException.validationError("Routing rule already exists");
+          }
           audit.recordAction(id, "ROUTING_RULE_CREATED");
           return id;
         });
@@ -92,19 +100,19 @@ public class RoutingService {
         false,
         () -> {
           ProviderService.validatePair(method, currency);
-          new Money(amount, currency).positive();
-          for (var rule : repository.list(method, currency)) {
-            if (!rule.enabled()) continue;
-            var selection =
-                providers.findEligible(rule.bindingId(), "SALE", method, currency, amount);
-            if (selection.isPresent())
-              return new Decision(
-                  rule.id(),
-                  selection.orElseThrow().bindingId(),
-                  rule.priority(),
-                  Long.toString(rule.version()));
-          }
-          throw BusinessException.validationError("No eligible organization binding");
+          var value = new Money(amount, currency).positive().amount();
+          var environment = ExecutionContexts.require().environment();
+          var supported =
+              adapters.adapterKeys().stream()
+                  .filter(key -> adapters.get(key).supports(environment, "SALE", method, currency))
+                  .toList();
+          var rule =
+              repository
+                  .firstEligibleSale(method, currency, value, supported)
+                  .orElseThrow(
+                      () -> BusinessException.validationError("No eligible organization binding"));
+          return new Decision(
+              rule.id(), rule.bindingId(), rule.priority(), Long.toString(rule.version()));
         });
   }
 
