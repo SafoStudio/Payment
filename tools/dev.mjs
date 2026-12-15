@@ -22,6 +22,13 @@ const tasks = {
   setup: [client('ci')],
   api: [backend('spring-boot:run')],
   'mock:providers': [mockProviders('spring-boot:run')],
+  'demo:routing': [
+    mockProviders('-DskipTests', 'package'),
+    backend(
+      '-Dtest=MockProviderHubIT#simulatePublishAndRollbackRoutingOnHistoricalSales+lostResponseWorkerTakeoverAndRedeliveryProduceOneCapture',
+      'test',
+    ),
+  ],
   'test:providers': [mockProviders('package')],
   web: [client('start')],
   'lint:api': [backend('checkstyle:check'), mockProviders('checkstyle:check')],
@@ -59,6 +66,7 @@ const descriptions = {
   setup: 'Install frontend dependencies from the lockfile',
   api: 'Start the backend (requires configured PostgreSQL)',
   'mock:providers': 'Start the four local HTTP mock PSPs on port 18090',
+  'demo:routing': 'Verify routing publication, rollback and worker crash recovery on payment_test',
   'test:providers': 'Run isolated mock PSP persistence, refund and delivery tests; no PostgreSQL',
   web: 'Start the Angular development server',
   lint: 'Check Java, TypeScript and Angular templates',

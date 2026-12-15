@@ -17,7 +17,9 @@ import com.safostudio.payment.provider.service.MockWebhookGateway;
 import com.safostudio.payment.refund.repository.RefundExecutionRepository;
 import com.safostudio.payment.refund.service.RefundExecutionService;
 import com.safostudio.payment.routing.repository.RoutingReadRepository.Reason;
+import com.safostudio.payment.routing.repository.RoutingRevisionRepository.Edit;
 import com.safostudio.payment.routing.service.RoutingService;
+import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.security.ExecutionContext;
 import com.safostudio.payment.shared.security.ExecutionContexts;
 import com.safostudio.payment.worker.repository.WorkerClaims;
@@ -450,6 +452,139 @@ class MockProviderHubIT extends RefundFixture {
                   payment));
       assertEquals(1, remote("GET", "/operations", null).size());
     }
+  }
+
+  @Test
+  void simulatePublishAndRollbackRoutingOnHistoricalSales() throws Exception {
+    var merchant = provisionMerchantRouting();
+    configure("atlas-card", "CARD", "11", "SUCCESS");
+    UUID firstBinding = binding;
+    UUID first = route(10);
+    configure("summit-pay", "CARD", "14", "SUCCESS");
+    UUID secondBinding = binding;
+    UUID second = route(20);
+    startRoutedPayment(merchant);
+    var edits = List.of(new Edit(second, 1, true));
+    UUID draft = ExecutionContexts.call(tenant, () -> routing.saveDraft(edits));
+    UUID stale = ExecutionContexts.call(tenant, () -> routing.saveDraft(edits));
+    var sim = ExecutionContexts.call(tenant, () -> routing.simulate(draft, 10));
+    assertEquals(1, sim.sampled());
+    assertEquals(1, sim.changed());
+    assertEquals(0, sim.lostRoute());
+    assertEquals("PRIORITY_CHANGED", sim.payments().getFirst().reason());
+    assertEquals(firstBinding, sim.payments().getFirst().beforeBinding());
+    assertEquals(secondBinding, sim.payments().getFirst().afterBinding());
+    assertEquals(first.toString(), JSON.readTree(routingSnapshot()).path("ruleId").asString());
+    assertEquals(draft, ExecutionContexts.call(tenant, () -> routing.applyRevision(draft, false)));
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(tenant, () -> routing.applyRevision(stale, false)));
+    UUID routed =
+        ExecutionContexts.call(
+            merchant,
+            () ->
+                merchantCommands.create(
+                    usd("100"), "CARD", "after-publish", "after-publish", null));
+    var route = ExecutionContexts.call(tenant, () -> routing.paymentRouting(routed));
+    assertEquals(draft.toString(), route.configurationVersion());
+    assertEquals(secondBinding, route.primary().bindingId());
+    UUID rollback = ExecutionContexts.call(tenant, () -> routing.applyRevision(draft, true));
+    assertNotEquals(draft, rollback);
+    assertEquals(
+        firstBinding,
+        ExecutionContexts.call(
+                tenant, () -> routing.preview("CARD", "USD", java.math.BigDecimal.TEN))
+            .bindingId());
+    UUID disabled =
+        ExecutionContexts.call(
+            tenant,
+            () ->
+                routing.saveDraft(
+                    List.of(new Edit(first, 10, false), new Edit(second, 20, false))));
+    var loss = ExecutionContexts.call(tenant, () -> routing.simulate(disabled, 1));
+    assertEquals(1, loss.lostRoute());
+    assertEquals(1, loss.withoutRoute());
+    assertEquals("NO_ELIGIBLE_RULE", loss.payments().getFirst().reason());
+    assertNull(loss.payments().getFirst().afterBinding());
+    var history = ExecutionContexts.call(tenant, routing::history);
+    assertTrue(history.stream().anyMatch(r -> r.id().equals(rollback) && r.active()));
+    assertEquals(
+        draft.toString(),
+        ExecutionContexts.call(tenant, () -> routing.paymentRouting(routed))
+            .configurationVersion());
+    var foreign =
+        tenant(alice, otherOrg, OrganizationRole.OWNER, ExecutionContext.Environment.SANDBOX);
+    assertTrue(ExecutionContexts.call(foreign, routing::history).isEmpty());
+    assertThrows(
+        BusinessException.class,
+        () -> ExecutionContexts.call(foreign, () -> routing.simulate(draft, 10)));
+  }
+
+  @Test
+  void lostResponseWorkerTakeoverAndRedeliveryProduceOneCapture() throws Exception {
+    configure("atlas-card", "CARD", "11", "TIMEOUT_AFTER_ACCEPT");
+    create("CARD", 1000);
+    String classpath =
+        System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+    var args = Files.createTempFile(storage.getParent(), "worker-", ".args");
+    Files.writeString(args, "-cp\n\"" + classpath.replace('\\', '/') + "\"\n");
+    var workerLog = args.resolveSibling(args.getFileName() + ".log");
+    var worker =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "@" + args,
+                InterruptedPaymentWorker.class.getName(),
+                origin,
+                service.toString(),
+                operation.toString())
+            .redirectErrorStream(true)
+            .redirectOutput(workerLog.toFile())
+            .start();
+    try {
+      assertTrue(worker.waitFor(60, TimeUnit.SECONDS), "Worker failed to finish: " + workerLog);
+      assertEquals(
+          InterruptedPaymentWorker.LOST_RESULT_EXIT, worker.exitValue(), "See " + workerLog);
+    } finally {
+      if (worker.isAlive()) worker.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
+    }
+    ownerJdbc()
+        .update(
+            "UPDATE worker_tasks SET lease_until=clock_timestamp()-interval '1 second' WHERE aggregate_id=? AND status='LEASED'",
+            operation);
+    var accepted = remote("GET", "/operations", null);
+    assertEquals(1, accepted.size());
+    assertEquals("CONFIRMED_SUCCESS", accepted.get(0).path("outcome").asString());
+    var deliveries = remote("GET", "/deliveries", null);
+    assertEquals(1, deliveries.size());
+    remote(
+        "POST", "/deliveries/" + deliveries.get(0).path("id").asString() + "/redeliver", Map.of());
+    finishPayment();
+    await(
+        () ->
+            ownerJdbc()
+                    .queryForObject(
+                        "SELECT COALESCE(max(delivery_count),0) FROM provider_event_inbox WHERE provider_account_id=?",
+                        Long.class,
+                        root)
+                >= 2,
+        12,
+        "Expected duplicate signed event");
+    assertEquals("SUCCEEDED", status());
+    assertEquals(1, remote("GET", "/operations", null).size());
+    assertEquals(
+        1,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT submission_count FROM provider_attempts WHERE operation_id=?",
+                Integer.class,
+                operation));
+    assertEquals(
+        1,
+        ownerJdbc()
+            .queryForObject(
+                "SELECT count(*) FROM ledger_journals WHERE payment_id=? AND effect='CAPTURE'",
+                Integer.class,
+                payment));
   }
 
   @Test
