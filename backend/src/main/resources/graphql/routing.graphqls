@@ -55,3 +55,55 @@ extend type Mutation {
   updateRoutingRule(id: ID!, expectedVersion: Int!, priority: Int!, enabled: Boolean!): Boolean!
   deleteRoutingRule(id: ID!, expectedVersion: Int!): Boolean!
 }
+input RoutingRuleEdit {
+  id: ID!
+  priority: Int!
+  enabled: Boolean!
+}
+type RoutingRevision {
+  id: ID!
+  baseGeneration: ID!
+  published: Boolean!
+  active: Boolean!
+  canPublish: Boolean!
+}
+enum RoutingSimulationReason {
+  UNCHANGED
+  NO_ELIGIBLE_RULE
+  RULE_ENABLED
+  RULE_DISABLED
+  PRIORITY_CHANGED
+}
+type SimulatedRoute {
+  reason: RoutingSimulationReason!
+  paymentId: ID!
+  beforeBinding: ID
+  afterBinding: ID
+  beforeAdapter: String
+  afterAdapter: String
+}
+type SimulatedProviderShare {
+  adapter: String!
+  beforeCount: Int!
+  afterCount: Int!
+}
+type RoutingSimulation {
+  sampled: Int!
+  changed: Int!
+  lostRoute: Int!
+  withoutRoute: Int!
+  providers: [SimulatedProviderShare!]!
+  payments: [SimulatedRoute!]!
+}
+extend type PaymentRouting {
+  configurationVersion: ID
+}
+extend type Query {
+  routingRevisions: [RoutingRevision!]!
+  simulateRoutingRevision(id: ID!, sampleSize: Int! = 100): RoutingSimulation!
+}
+extend type Mutation {
+  saveRoutingDraft(edits: [RoutingRuleEdit!]!): ID!
+  publishRoutingDraft(id: ID!): ID!
+  rollbackRoutingRevision(id: ID!): ID!
+}

@@ -1,6 +1,7 @@
 package com.safostudio.payment.routing.api;
 
 import com.safostudio.payment.routing.repository.RoutingReadRepository;
+import com.safostudio.payment.routing.repository.RoutingRevisionRepository;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.routing.service.RoutingService;
 import com.safostudio.payment.shared.money.Money;
@@ -81,5 +82,38 @@ public class RoutingController {
       @Argument long expectedVersion,
       @ContextValue ExecutionContext executionContext) {
     return ExecutionContexts.call(executionContext, () -> routing.delete(id, expectedVersion));
+  }
+
+  @QueryMapping
+  public List<RoutingRevisionRepository.Revision> routingRevisions(
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, routing::history);
+  }
+
+  @QueryMapping
+  public RoutingService.Simulation simulateRoutingRevision(
+      @Argument UUID id,
+      @Argument int sampleSize,
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> routing.simulate(id, sampleSize));
+  }
+
+  @MutationMapping
+  public UUID saveRoutingDraft(
+      @Argument List<RoutingRevisionRepository.Edit> edits,
+      @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> routing.saveDraft(edits));
+  }
+
+  @MutationMapping
+  public UUID publishRoutingDraft(
+      @Argument UUID id, @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> routing.applyRevision(id, false));
+  }
+
+  @MutationMapping
+  public UUID rollbackRoutingRevision(
+      @Argument UUID id, @ContextValue ExecutionContext executionContext) {
+    return ExecutionContexts.call(executionContext, () -> routing.applyRevision(id, true));
   }
 }

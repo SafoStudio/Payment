@@ -134,6 +134,12 @@ mutation ReencryptProviderSecrets($accountId: ID!) {
   reencryptProviderSecrets(accountId: $accountId)
 }
 query RoutingRules($method: String!, $currency: String!) {
+  routingRevisions {
+    id
+    published
+    active
+    canPublish
+  }
   routingRules(method: $method, currency: $currency) {
     id
     bindingId
@@ -156,6 +162,7 @@ query PaymentRouting($paymentId: ID!) {
   paymentRouting(paymentId: $paymentId) {
     paymentId
     snapshotVersion
+    configurationVersion
     reason
     activeBindingId
     primary {
@@ -204,4 +211,33 @@ mutation UpdateRoutingRule($id: ID!, $expectedVersion: Int!, $priority: Int!, $e
 }
 mutation DeleteRoutingRule($id: ID!, $expectedVersion: Int!) {
   deleteRoutingRule(id: $id, expectedVersion: $expectedVersion)
+}
+
+mutation SaveRoutingDraft($edits: [RoutingRuleEdit!]!) {
+  saveRoutingDraft(edits: $edits)
+}
+mutation PublishRoutingDraft($id: ID!) {
+  publishRoutingDraft(id: $id)
+}
+mutation RollbackRoutingRevision($id: ID!) {
+  rollbackRoutingRevision(id: $id)
+}
+query SimulateRoutingRevision($id: ID!) {
+  simulateRoutingRevision(id: $id) {
+    sampled
+    changed
+    lostRoute
+    withoutRoute
+    providers {
+      adapter
+      beforeCount
+      afterCount
+    }
+    payments {
+      paymentId
+      reason
+      beforeBinding
+      afterBinding
+    }
+  }
 }

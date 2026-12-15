@@ -34,6 +34,7 @@ public class RoutingReadRepository {
   public record Explanation(
       UUID paymentId,
       int snapshotVersion,
+      String configurationVersion,
       Reason reason,
       Route primary,
       Route fallback,
@@ -71,7 +72,13 @@ public class RoutingReadRepository {
                       ? Reason.PRIMARY_NOT_EXECUTED
                       : Reason.valueOf(snapshot.path("selection").asString());
               return new Explanation(
-                  paymentId, snapshot.path("version").asInt(), reason, primary, fallback, active);
+                  paymentId,
+                  snapshot.path("version").asInt(),
+                  snapshot.path("configurationVersion").asString(null),
+                  reason,
+                  primary,
+                  fallback,
+                  active);
             },
             scope.id(),
             scope.environment().name(),

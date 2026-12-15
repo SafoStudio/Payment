@@ -144,6 +144,102 @@
         </p>
         <p>{{ 'Eligible rules are ordered by ascending priority, then by rule ID.' | uiText }}</p>
       }
+      <h3 class="ui-section-title">{{ 'Routing revisions' | uiText }}</h3>
+      @if (can('org:routing:write') && edits.length) {
+        <form #draftForm="ngForm" (ngSubmit)="saveDraft()">
+          @for (edit of edits; track edit.id; let i = $index) {
+            <fieldset>
+              <legend>{{ rules()[i].bindingId }}</legend>
+              <label
+                >{{ 'Priority' | uiText }}
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  [name]="'priority-' + edit.id"
+                  [(ngModel)]="edit.priority"
+              /></label>
+              <label
+                ><input type="checkbox" [name]="'enabled-' + edit.id" [(ngModel)]="edit.enabled" />
+                {{ 'Enabled' | uiText }}</label
+              >
+            </fieldset>
+          }
+          <button class="ui-button" [disabled]="busy() || draftForm.invalid || !draftForm.dirty">
+            {{ 'Save routing draft' | uiText }}
+          </button>
+        </form>
+      }
+      @for (revision of revisions(); track revision.id) {
+        <p>
+          {{ revision.id }} ·
+          {{
+            (revision.active
+              ? 'Active'
+              : revision.canPublish
+                ? 'Draft'
+                : revision.published
+                  ? 'Published'
+                  : 'Stale draft'
+            ) | uiText
+          }}
+          @if (can('org:payment:read')) {
+            <button
+              class="ui-button ui-button--secondary"
+              [disabled]="busy()"
+              (click)="simulateRevision(revision.id)"
+            >
+              {{ 'Simulate' | uiText }}
+            </button>
+          }
+          @if (can('org:routing:write') && (revision.canPublish || revision.active)) {
+            <button
+              class="ui-button"
+              [disabled]="busy()"
+              (click)="applyRevision(revision.id, revision.active)"
+            >
+              {{ (revision.active ? 'Roll back' : 'Publish draft') | uiText }}
+            </button>
+          }
+        </p>
+      }
+      @if (simulation(); as result) {
+        <h4>{{ 'Simulation' | uiText }} · {{ simulatedId }}</h4>
+        <p>{{ 'Latest automatically routed payments at current provider eligibility' | uiText }}</p>
+        <p>
+          {{ 'Sampled' | uiText }} {{ result.sampled }} · {{ 'Changed' | uiText }}
+          {{ result.changed }} · {{ 'Lost route' | uiText }} {{ result.lostRoute }} ·
+          {{ 'Without route' | uiText }} {{ result.withoutRoute }}
+        </p>
+        @for (row of result.providers; track row.adapter) {
+          <p>
+            {{ row.adapter }} · {{ rate(row.beforeCount, result.sampled) }} →
+            {{ rate(row.afterCount, result.sampled) }}
+          </p>
+        }
+        @for (row of result.payments; track row.paymentId) {
+          @if (row.beforeBinding !== row.afterBinding) {
+            <p>
+              @switch (row.reason) {
+                @case ('PRIORITY_CHANGED') {
+                  {{ 'Rule priority changed' | uiText }}
+                }
+                @case ('RULE_ENABLED') {
+                  {{ 'Rule enabled' | uiText }}
+                }
+                @case ('RULE_DISABLED') {
+                  {{ 'Rule disabled' | uiText }}
+                }
+                @case ('NO_ELIGIBLE_RULE') {
+                  {{ 'No eligible rule' | uiText }}
+                }
+              }
+              · {{ row.paymentId }} · {{ row.beforeBinding ?? '—' }} → {{ row.afterBinding ?? '—' }}
+            </p>
+          }
+        }
+      }
       <h3 class="ui-section-title">{{ 'Provider metrics · Last 24 hours' | uiText }}</h3>
       <button
         class="ui-button ui-button--secondary"
@@ -218,6 +314,10 @@
       </form>
       @if (paymentRouting(); as route) {
         <dl>
+          @if (route.configurationVersion) {
+            <dt>{{ 'Routing configuration' | uiText }}</dt>
+            <dd>{{ route.configurationVersion }}</dd>
+          }
           <dt>{{ 'Routing reason' | uiText }}</dt>
           <dd>
             @switch (route.reason) {

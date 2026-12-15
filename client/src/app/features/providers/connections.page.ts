@@ -18,6 +18,12 @@ import {
   CreateRoutingRuleDocument,
   UpdateRoutingRuleDocument,
   DeleteRoutingRuleDocument,
+  SaveRoutingDraftDocument,
+  PublishRoutingDraftDocument,
+  RollbackRoutingRevisionDocument,
+  SimulateRoutingRevisionDocument,
+  type SimulateRoutingRevisionQuery,
+  type RoutingRuleEdit,
   PreviewRoutingDocument,
   PaymentRoutingDocument,
   RoutingMetricsDocument,
@@ -42,6 +48,12 @@ export class ConnectionsPage {
   private readonly api = inject(OrganizationApi);
   private readonly context = inject(OrganizationContext);
   private readonly destroy = inject(DestroyRef);
+  protected readonly revisions = signal<RoutingRulesQuery['routingRevisions']>([]);
+  protected readonly simulation = signal<
+    SimulateRoutingRevisionQuery['simulateRoutingRevision'] | null
+  >(null);
+  protected simulatedId = '';
+  protected edits: RoutingRuleEdit[] = [];
   protected readonly data = signal<TenantProviderConnectionsQuery | null>(null);
   protected readonly rules = signal<RoutingRulesQuery['routingRules']>([]);
   protected readonly capabilities = signal<
@@ -73,6 +85,9 @@ export class ConnectionsPage {
       this.org = scope?.organizationId ?? '';
       this.data.set(null);
       this.rules.set([]);
+      this.revisions.set([]);
+      this.simulation.set(null);
+      this.edits = [];
       this.capabilities.set([]);
       this.capabilityBinding = '';
       this.permissions.set([]);
@@ -147,10 +162,12 @@ export class ConnectionsPage {
       const [data, routes] = await Promise.all([
         this.api.query(TenantProviderConnectionsDocument, {}, scope),
         permissions.includes('org:routing:read')
-          ? this.api
-              .query(RoutingRulesDocument, { method: this.method, currency: this.currency }, scope)
-              .then((r) => r.routingRules)
-          : Promise.resolve([]),
+          ? this.api.query(
+              RoutingRulesDocument,
+              { method: this.method, currency: this.currency },
+              scope,
+            )
+          : Promise.resolve({ routingRules: [], routingRevisions: [] }),
       ]);
       if (
         generation !== this.generation ||
@@ -161,7 +178,14 @@ export class ConnectionsPage {
       this.organizationName.set(this.context.view()?.organization.name ?? '');
       this.permissions.set(permissions);
       this.data.set(data);
-      this.rules.set(routes);
+      this.rules.set(routes.routingRules);
+      this.revisions.set(routes.routingRevisions ?? []);
+      this.edits = routes.routingRules.map(({ id, priority, enabled }) => ({
+        id,
+        priority,
+        enabled,
+      }));
+      this.simulation.set(null);
     } catch (e) {
       if (this.context.handleFailure(scope, e)) return;
       if (generation === this.generation && this.context.isCurrent(scope))
@@ -218,6 +242,33 @@ export class ConnectionsPage {
       ),
     );
   }
+  protected async saveDraft(): Promise<void> {
+    const edits = this.edits.filter((edit, index) => {
+      const rule = this.rules()[index];
+      return rule.priority !== edit.priority || rule.enabled !== edit.enabled;
+    });
+    await this.change((scope) => this.api.mutate(SaveRoutingDraftDocument, { edits }, scope));
+  }
+
+  protected async applyRevision(id: string, undo: boolean): Promise<void> {
+    await this.change((scope) =>
+      undo
+        ? this.api.mutate(RollbackRoutingRevisionDocument, { id }, scope)
+        : this.api.mutate(PublishRoutingDraftDocument, { id }, scope),
+    );
+  }
+
+  protected async simulateRevision(id: string): Promise<void> {
+    this.simulation.set(null);
+    await this.readRouting('Unable to simulate routing', async (scope, isCurrent) => {
+      const result = await this.api.query(SimulateRoutingRevisionDocument, { id }, scope);
+      if (isCurrent()) {
+        this.simulatedId = id;
+        this.simulation.set(result.simulateRoutingRevision);
+      }
+    });
+  }
+
   protected async preview(): Promise<void> {
     const generation = this.generation;
     const scope = this.scope();

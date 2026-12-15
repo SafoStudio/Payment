@@ -5,6 +5,7 @@ import com.safostudio.payment.organization.service.OrganizationAuthorization;
 import com.safostudio.payment.provider.adapter.ProviderAdapterRegistry;
 import com.safostudio.payment.provider.service.ProviderService;
 import com.safostudio.payment.routing.repository.RoutingReadRepository;
+import com.safostudio.payment.routing.repository.RoutingRevisionRepository;
 import com.safostudio.payment.routing.repository.RoutingRuleRepository;
 import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.money.Money;
@@ -13,8 +14,10 @@ import com.safostudio.payment.shared.security.ExecutionTransactions;
 import com.safostudio.payment.shared.security.Permissions;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Service;
 public class RoutingService {
   private final RoutingRuleRepository repository;
   private final RoutingReadRepository reads;
+  private final RoutingRevisionRepository revisions;
   private final ProviderService providers;
   private final ProviderAdapterRegistry adapters;
   private final AuditLogService audit;
@@ -79,6 +83,92 @@ public class RoutingService {
             throw BusinessException.validationError("Rule unavailable or version changed");
           audit.recordAction(id, "ROUTING_RULE_DELETED");
           return true;
+        });
+  }
+
+  public UUID saveDraft(List<RoutingRevisionRepository.Edit> edits) {
+    return tenant(
+        Permissions.Organization.ROUTING_WRITE,
+        true,
+        () -> {
+          if (edits == null || edits.isEmpty() || edits.size() > 200)
+            throw BusinessException.validationError("Provide between 1 and 200 routing rule edits");
+          UUID id = revisions.save(edits);
+          if (id == null)
+            throw BusinessException.validationError("Invalid or unchanged routing draft");
+          audit.recordAction(id, "ROUTING_DRAFT_SAVED");
+          return id;
+        });
+  }
+
+  public UUID applyRevision(UUID revision, boolean undo) {
+    return tenant(
+        Permissions.Organization.ROUTING_WRITE,
+        true,
+        () -> {
+          UUID id = revisions.apply(revision, undo);
+          if (id == null)
+            throw BusinessException.validationError(
+                "Revision unavailable or configuration changed");
+          audit.recordAction(
+              id, undo ? "ROUTING_REVISION_ROLLED_BACK" : "ROUTING_REVISION_PUBLISHED");
+          return id;
+        });
+  }
+
+  public List<RoutingRevisionRepository.Revision> history() {
+    return tenant(Permissions.Organization.ROUTING_READ, false, revisions::history);
+  }
+
+  public record ProviderShare(String adapter, long beforeCount, long afterCount) {}
+
+  public record Simulation(
+      int sampled,
+      long changed,
+      long lostRoute,
+      long withoutRoute,
+      List<ProviderShare> providers,
+      List<RoutingRevisionRepository.Choice> payments) {}
+
+  public Simulation simulate(UUID revision, int size) {
+    return tenant(
+        Permissions.Organization.ROUTING_READ,
+        false,
+        () -> {
+          var context = ExecutionContexts.require();
+          authorization.require(
+              context, context.organizationId(), Permissions.Organization.PAYMENT_READ, false);
+          if (size < 1 || size > 200 || !revisions.exists(revision))
+            throw BusinessException.validationError("Invalid routing simulation");
+          var choices = revisions.simulate(revision, size);
+          var providers =
+              choices.stream()
+                  .flatMap(c -> Stream.of(c.beforeAdapter(), c.afterAdapter()))
+                  .filter(Objects::nonNull)
+                  .distinct()
+                  .sorted()
+                  .map(
+                      adapter ->
+                          new ProviderShare(
+                              adapter,
+                              choices.stream()
+                                  .filter(c -> adapter.equals(c.beforeAdapter()))
+                                  .count(),
+                              choices.stream()
+                                  .filter(c -> adapter.equals(c.afterAdapter()))
+                                  .count()))
+                  .toList();
+          return new Simulation(
+              choices.size(),
+              choices.stream()
+                  .filter(c -> !Objects.equals(c.beforeBinding(), c.afterBinding()))
+                  .count(),
+              choices.stream()
+                  .filter(c -> c.beforeBinding() != null && c.afterBinding() == null)
+                  .count(),
+              choices.stream().filter(c -> c.afterBinding() == null).count(),
+              providers,
+              choices);
         });
   }
 
