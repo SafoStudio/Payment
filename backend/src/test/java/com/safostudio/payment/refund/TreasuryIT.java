@@ -156,6 +156,19 @@ class TreasuryIT extends RefundFixture {
   }
 
   @Test
+  void reservedPayoutRequiresAnActiveLeaseToRecordAnObservation() {
+    var payout = reservePayout("await-dispatch", "10");
+    assertFalse(
+        tx.write(
+            executor,
+            () ->
+                runtime.queryForObject(
+                    "SELECT payout_record(?, NULL, 0, 'UNKNOWN', NULL)", Boolean.class, payout)));
+    assertEquals("RESERVED", state(payout));
+    assertEquals("SUBMIT", dispatch(payout).action());
+  }
+
+  @Test
   void lostResponseAndExpiredClaimQuerySameKeyAndKeepFunds() {
     var p = reservePayout("lost", "80");
     var first = dispatch(p);

@@ -38,13 +38,9 @@ public class TreasuryController {
 
   private static Instant parseInstant(String timestamp) {
     try {
-      var instant = Instant.parse(timestamp);
-      // The import protocol uses epoch milliseconds.
-      instant.toEpochMilli();
-      return instant;
-    } catch (DateTimeException | ArithmeticException invalid) {
-      throw BusinessException.validationError(
-          "Expected an ISO-8601 instant within epoch millisecond range");
+      return Instant.parse(timestamp);
+    } catch (DateTimeException invalid) {
+      throw BusinessException.validationError("Expected an ISO-8601 instant");
     }
   }
 

@@ -1,7 +1,9 @@
 package com.safostudio.payment.treasury.service;
 
+import com.safostudio.payment.provider.adapter.ProviderResult;
 import com.safostudio.payment.provider.service.TreasuryGateway;
 import com.safostudio.payment.shared.cursor.ScopedCursorCodec;
+import com.safostudio.payment.shared.exception.BusinessException;
 import com.safostudio.payment.shared.money.CurrencyPolicy;
 import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.ExecutionContexts;
@@ -33,6 +35,7 @@ public class TreasuryService {
   }
 
   public UUID requestImport(UUID account, Instant from, Instant until, UUID reference) {
+    validatePeriod(from, until);
     return write(
         () ->
             repository.requestImport(
@@ -156,14 +159,16 @@ public class TreasuryService {
   public void execute(UUID id) {
     var plan = write(() -> repository.dispatch(id));
     if (plan == null) return;
-    if (plan.action().equals("RELEASE")) {
-      write(() -> repository.releaseCancelled(id));
-      return;
+    switch (plan.action()) {
+      case "RELEASE" -> write(() -> repository.releaseCancelled(id));
+      case "ACCOUNTING" -> write(() -> repository.post(id));
+      case "SUBMIT" -> executeProvider(plan, false);
+      case "QUERY" -> executeProvider(plan, true);
+      default -> throw new IllegalStateException("Unknown payout dispatch action");
     }
-    if (plan.action().equals("ACCOUNTING")) {
-      write(() -> repository.post(id));
-      return;
-    }
+  }
+
+  private void executeProvider(TreasuryRepository.Plan plan, boolean query) {
     var result =
         gateway.payout(
             plan.accountId(),
@@ -174,28 +179,23 @@ public class TreasuryService {
                 plan.currency(),
                 plan.beneficiaryReference(),
                 plan.providerReference(),
-                plan.action().equals("QUERY")));
-    if (Boolean.FALSE.equals(
+                query));
+    boolean recorded =
         write(
             () ->
-                repository.recordPayout(
-                    plan, result.outcome().name(), result.providerReference()))))
-      throw new IllegalStateException(
-          "Payout lease expired; query will recover the same operation");
-    if (result.outcome()
-            == com.safostudio.payment.provider.adapter.ProviderResult.Outcome.CONFIRMED_SUCCESS
-        || result.outcome()
-            == com.safostudio.payment.provider.adapter.ProviderResult.Outcome.FINAL_DECLINE)
-      write(() -> repository.post(id));
+                repository.recordPayout(plan, result.outcome().name(), result.providerReference()));
+    if (recorded
+        && (result.outcome() == ProviderResult.Outcome.CONFIRMED_SUCCESS
+            || result.outcome() == ProviderResult.Outcome.FINAL_DECLINE))
+      write(() -> repository.post(plan.payoutId()));
   }
 
   /**
    * Each page commits independently. Retrying the same report checks every prior line fingerprint.
    */
   public UUID importReport(UUID account, UUID report, Instant from, Instant until) {
-    if (from == null || until == null || !until.isAfter(from) || until.isAfter(Instant.now()))
-      throw new IllegalArgumentException("Closed report interval required");
-    var source = tx.write(ExecutionContexts.require(), () -> repository.source(account));
+    validatePeriod(from, until);
+    var source = write(() -> repository.source(account));
     int offset = 0;
     while (true) {
       var page =
@@ -210,6 +210,17 @@ public class TreasuryService {
       if (offset == page.total()) break;
     }
     return write(() -> repository.finish(report));
+  }
+
+  private static void validatePeriod(Instant from, Instant until) {
+    if (from == null
+        || until == null
+        || from.isBefore(Instant.EPOCH)
+        || until.isAfter(Instant.now())
+        || !until.isAfter(from)
+        || from.toEpochMilli() == until.toEpochMilli())
+      throw BusinessException.validationError(
+          "Closed, nonempty report interval in milliseconds required");
   }
 
   private <T> T write(Supplier<T> action) {
