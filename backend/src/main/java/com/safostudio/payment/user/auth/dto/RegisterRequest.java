@@ -27,5 +27,6 @@ public class RegisterRequest {
 
   @NotBlank(message = "Password is required")
   @Size(min = 8, message = "Password must be at least 8 characters")
+  @lombok.ToString.Exclude
   private String password;
 }

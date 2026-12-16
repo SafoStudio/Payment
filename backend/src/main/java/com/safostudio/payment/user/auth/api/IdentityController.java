@@ -23,11 +23,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class IdentityController {
-  public record TokenRequest(@NotBlank String token) {}
+  public record TokenRequest(@NotBlank String token) {
+    @Override
+    public String toString() {
+      return "TokenRequest[REDACTED]";
+    }
+  }
 
   public record EmailRequest(@NotBlank @Email String email) {}
 
-  public record ResetRequest(@NotBlank String token, @NotBlank String password) {}
+  public record ResetRequest(@NotBlank String token, @NotBlank String password) {
+    @Override
+    public String toString() {
+      return "ResetRequest[REDACTED]";
+    }
+  }
 
   private final IdentityTokenService tokens;
   private final IdentityMailService mail;

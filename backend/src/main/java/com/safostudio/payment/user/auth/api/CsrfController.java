@@ -15,5 +15,10 @@ public class CsrfController {
         .body(new Token(csrf.getHeaderName(), csrf.getToken()));
   }
 
-  public record Token(String headerName, String token) {}
+  public record Token(String headerName, String token) {
+    @Override
+    public String toString() {
+      return "Token[REDACTED]";
+    }
+  }
 }

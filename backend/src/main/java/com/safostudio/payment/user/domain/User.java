@@ -20,7 +20,7 @@ public class User {
 
   private String email;
 
-  private String passwordHash;
+  @lombok.ToString.Exclude private String passwordHash;
 
   private String phone;
 
