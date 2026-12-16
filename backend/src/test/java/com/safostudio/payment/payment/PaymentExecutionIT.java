@@ -948,8 +948,9 @@ class PaymentExecutionIT {
         tx.write(recovered.execution(), () -> repository.prepare(recovered)).action());
   }
 
-  @Test
-  void staleAttemptVersionCannotPersistAnotherObservation() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void mismatchedAttemptIdOrVersionCannotPersistAnObservation(boolean wrongId) throws Exception {
     create(command("version", "100"));
     var lease = claim();
     var plan = tx.write(lease.execution(), () -> repository.prepare(lease));
@@ -958,11 +959,11 @@ class PaymentExecutionIT {
             plan.action(),
             plan.operationId(),
             plan.paymentId(),
-            plan.attemptId(),
+            wrongId ? UUID.randomUUID() : plan.attemptId(),
             plan.providerOperationId(),
             plan.accountId(),
             plan.adapter(),
-            plan.attemptVersion() - 1,
+            wrongId ? plan.attemptVersion() : plan.attemptVersion() - 1,
             plan.reference(),
             plan.amount(),
             plan.method(),

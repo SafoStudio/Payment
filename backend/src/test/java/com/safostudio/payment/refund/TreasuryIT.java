@@ -660,8 +660,14 @@ class TreasuryIT extends RefundFixture {
 
   @Test
   void settlementCannotLinkReversedFunding() {
+    assertTrue(
+        ExecutionContexts.call(tenant, () -> payments.status(payment).orElseThrow())
+            .fundingConfirmed());
     var funding = prepareJournalReversal("FUNDING");
     ExecutionContexts.call(executor, () -> contracts.reverse(funding));
+    assertFalse(
+        ExecutionContexts.call(tenant, () -> payments.status(payment).orElseThrow())
+            .fundingConfirmed());
 
     var page = reportPage(UUID.randomUUID(), "100", "0", false);
     importPage(page);

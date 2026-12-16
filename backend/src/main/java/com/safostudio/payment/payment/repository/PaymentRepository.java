@@ -1,6 +1,7 @@
 package com.safostudio.payment.payment.repository;
 
 import com.safostudio.payment.payment.domain.Payment;
+import com.safostudio.payment.shared.money.Money;
 import com.safostudio.payment.shared.security.DataScope;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -77,13 +78,14 @@ public class PaymentRepository {
 
   public UUID insert(UUID binding, BigDecimal amount, String currency) {
     var s = DataScope.tenant();
+    var money = new Money(amount, currency).positive();
     UUID id = UUID.randomUUID();
     int written =
         jdbc.update(
             "INSERT INTO payments(id,organization_id,environment,merchant_provider_account_id,platform_entity_id,provider_account_id,amount,currency) SELECT ?,organization_id,environment,id,platform_entity_id,provider_account_id,?,? FROM merchant_provider_accounts WHERE organization_id=? AND environment=? AND id=?",
             id,
-            amount,
-            currency,
+            money.amount(),
+            money.currency(),
             s.id(),
             s.environment().name(),
             binding);

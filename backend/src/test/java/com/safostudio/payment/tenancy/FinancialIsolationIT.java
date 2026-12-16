@@ -16,6 +16,7 @@ import com.safostudio.payment.ledger.idempotency.repository.IdempotencyRepositor
 import com.safostudio.payment.ledger.outbox.repository.OutboxEventRepository;
 import com.safostudio.payment.notification.repository.NotificationRepository;
 import com.safostudio.payment.organization.domain.OrganizationRole;
+import com.safostudio.payment.payment.domain.Payment;
 import com.safostudio.payment.payment.repository.PaymentRepository;
 import com.safostudio.payment.provider.repository.ProviderAccountRepository;
 import com.safostudio.payment.refund.repository.RefundRepository;
@@ -366,6 +367,36 @@ class FinancialIsolationIT {
           assertTrue(payments.page(20, null).isEmpty());
           return null;
         });
+  }
+
+  @Test
+  void paymentInsertKeepsExecutionFieldsUnderDatabaseControl() {
+    tx.read(
+        ca,
+        () -> {
+          for (String column : List.of("status", "version", "created_at", "updated_at")) {
+            assertFalse(
+                jdbc.queryForObject(
+                    "SELECT has_column_privilege(current_user, 'payments', ?, 'INSERT')",
+                    Boolean.class,
+                    column),
+                column);
+          }
+          var payment = payments.find(paymentA).orElseThrow();
+          assertEquals("CREATED", payment.status());
+          assertEquals(0, payment.version());
+          return null;
+        });
+  }
+
+  @Test
+  void paymentIntentRejectsFractionalMinorUnitsBeforePersistence() {
+    assertThrows(
+        BusinessException.class,
+        () -> tx.write(ca, () -> payments.insert(bindingA, new BigDecimal("1.001"), "USD")));
+    assertEquals(
+        List.of(paymentA),
+        tx.read(ca, () -> payments.page(10, null)).stream().map(Payment::id).toList());
   }
 
   @Test
