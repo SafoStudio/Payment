@@ -55,9 +55,7 @@ public class PasskeyRevocationService {
       return Result.LAST_METHOD;
 
     credentials.delete(credentialId);
-    user.setAuthVersion(user.getAuthVersion() + 1);
-    user.setUpdatedAt(now);
-    users.save(user);
+    users.invalidateOwnSessions();
     return Result.REVOKED;
   }
 }

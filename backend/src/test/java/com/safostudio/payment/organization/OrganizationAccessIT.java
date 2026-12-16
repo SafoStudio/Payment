@@ -174,6 +174,107 @@ class OrganizationAccessIT {
   }
 
   @Test
+  void platformDirectoryReturnsTheSamePermissionsAsIndividualProfiles() throws Exception {
+    operatorSession = login(operator);
+    var first =
+        successful(
+                gql(
+                    operatorSession,
+                    "{users(filter:{platformRole:PLATFORM_ADMIN},limit:1){items{id permissions}}}",
+                    null))
+            .at("/users/items/0");
+    var detail =
+        successful(
+            gql(
+                operatorSession,
+                "{user(id:\"" + first.path("id").asText() + "\"){permissions}}",
+                null));
+    assertTrue(first.path("permissions").toString().contains("platform:user:manage"));
+    assertEquals(detail.at("/user/permissions"), first.path("permissions"));
+  }
+
+  @Test
+  void profileEditsAndAdministrativeTransitionsRespectCredentialBoundaries() throws Exception {
+    operatorSession = login(operator);
+    var profile =
+        successful(
+            gql(
+                aliceSession,
+                "mutation{updateMe(input:{firstName:\"Edited\"}){firstName emailVerified}}",
+                null));
+    assertEquals("Edited", profile.at("/updateMe/firstName").asText());
+    assertTrue(profile.at("/updateMe/emailVerified").asBoolean());
+    var reset = identityTokens.issue(aliceEmail, Purpose.RESET_PASSWORD).orElseThrow();
+    String block = "mutation{blockUser(id:\"" + alice + "\"){status}}";
+    assertDenied(gql(bobSession, block, null));
+    assertEquals(
+        "BLOCKED", successful(gql(operatorSession, block, null)).at("/blockUser/status").asText());
+    assertEquals(
+        "ACTIVE",
+        successful(
+                gql(operatorSession, "mutation{activateUser(id:\"" + alice + "\"){status}}", null))
+            .at("/activateUser/status")
+            .asText());
+    assertDenied(gql(aliceSession, "{me{id}}", null));
+    assertThrows(
+        com.safostudio.payment.shared.exception.BusinessException.class,
+        () -> identityTokens.reset(reset.token(), "new-test-password"));
+    successful(gql(login(alice), "{me{id}}", null));
+    for (String field :
+        List.of("status", "auth_version", "password_hash", "email_verified_at", "email")) {
+      assertFalse(
+          runtime.queryForObject(
+              "SELECT has_column_privilege(current_user,'users',?,'UPDATE')", Boolean.class, field),
+          field);
+    }
+  }
+
+  @Test
+  void administratorCanCreateEditAndDeleteAnUnverifiedProfile() throws Exception {
+    operatorSession = login(operator);
+    var created =
+        successful(
+                gql(
+                    operatorSession,
+                    "mutation{createUser(input:{email:\""
+                        + UUID.randomUUID()
+                        + "@access.example\",firstName:\"Test\",lastName:\"Profile\"}){id emailVerified}}",
+                    null))
+            .path("createUser");
+    assertFalse(created.path("emailVerified").asBoolean());
+    var id = created.path("id").asText();
+    assertEquals(
+        "Updated",
+        successful(
+                gql(
+                    operatorSession,
+                    "mutation{updateUser(id:\""
+                        + id
+                        + "\",input:{lastName:\"Updated\"}){lastName}}",
+                    null))
+            .at("/updateUser/lastName")
+            .asText());
+    assertEquals(
+        "DELETED",
+        successful(gql(operatorSession, "mutation{deleteUser(id:\"" + id + "\"){status}}", null))
+            .at("/deleteUser/status")
+            .asText());
+  }
+
+  @Test
+  void removingAdminRoleTakesEffectInTheExistingBrowserSession() throws Exception {
+    operatorSession = login(operator);
+    successful(gql(operatorSession, "{users(limit:1){items{id}}}", null));
+    ownerUpdate(
+        "DELETE FROM platform_user_roles WHERE user_id=? AND role='PLATFORM_ADMIN'", operator);
+    assertDenied(gql(operatorSession, "{users(limit:1){items{id}}}", null));
+    assertDenied(gql(operatorSession, "mutation{blockUser(id:\"" + alice + "\"){status}}", null));
+    var me = successful(gql(operatorSession, "{me{platformRoles permissions}}", null)).path("me");
+    assertTrue(me.path("platformRoles").isEmpty());
+    assertTrue(me.path("permissions").isEmpty());
+  }
+
+  @Test
   void rolesAreSelectedPerOrganizationAndPlatformAdminCannotImpersonateTenant() throws Exception {
     operatorSession = login(operator);
     var own = successful(gql(aliceSession, CURRENT, a));

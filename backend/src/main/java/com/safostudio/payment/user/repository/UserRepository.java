@@ -6,12 +6,31 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jdbc.repository.query.Query;
-import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
-@Repository
-public interface UserRepository extends CrudRepository<User, UUID> {
+public interface UserRepository extends Repository<User, UUID> {
+  Optional<User> findById(UUID id);
+
+  @Query(
+      """
+      INSERT INTO users(email,first_name,last_name,phone)
+      VALUES (:email,:firstName,:lastName,:phone) RETURNING *
+      """)
+  User createProfile(String email, String firstName, String lastName, String phone);
+
+  @Query(
+      """
+      UPDATE users SET first_name=:firstName,last_name=:lastName,phone=:phone,updated_at=clock_timestamp()
+      WHERE id=:id RETURNING *
+      """)
+  User updateProfile(UUID id, String firstName, String lastName, String phone);
+
+  @Query("SELECT * FROM manage_user_status(:id,:status)")
+  User changeStatus(UUID id, String status);
+
+  @Query("SELECT invalidate_own_sessions()")
+  long invalidateOwnSessions();
 
   @Query("SELECT * FROM auth_find_user(:email)")
   Optional<User> findByEmail(@Param("email") String email);

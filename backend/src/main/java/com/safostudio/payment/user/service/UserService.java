@@ -46,7 +46,9 @@ public class UserService {
     validateName(request.getLastName());
     var user = User.create(email, request.getFirstName().strip(), request.getLastName().strip());
     updatePhone(user, request.getPhone());
-    return response(users.save(user), false);
+    return response(
+        users.createProfile(email, user.getFirstName(), user.getLastName(), user.getPhone()),
+        false);
   }
 
   @Transactional(readOnly = true)
@@ -96,40 +98,46 @@ public class UserService {
   public UserResponse updateCurrentUser(UpdateMeRequest request) {
     if (ExecutionContexts.require().scope() != Scope.IDENTITY)
       throw new AccessDeniedException("Identity scope required");
-    var user = activeActor();
+    var user =
+        requireActive(
+            users
+                .findByIdForUpdate(principal().getUserId())
+                .orElseThrow(() -> new AccessDeniedException("Identity unavailable")));
     updateProfile(user, request.getFirstName(), request.getLastName(), request.getPhone());
-    return response(users.save(user), true);
+    return response(saveProfile(user), true);
   }
 
   @Transactional
   public UserResponse updateUser(UUID id, UpdateUserRequest request) {
     platform(Permissions.Platform.USER_MANAGE);
-    var user = find(id);
+    var user = users.findByIdForUpdate(id).orElseThrow(() -> BusinessException.userNotFound(id));
     if (request.getEmail() != null && !canonicalEmail(request.getEmail()).equals(user.getEmail()))
       throw BusinessException.validationError("Email changes require a separate verification flow");
     updateProfile(user, request.getFirstName(), request.getLastName(), request.getPhone());
-    return response(users.save(user), false);
+    return response(saveProfile(user), false);
+  }
+
+  private User saveProfile(User user) {
+    return users.updateProfile(
+        user.getId(), user.getFirstName(), user.getLastName(), user.getPhone());
   }
 
   @Transactional
   public UserResponse blockUser(UUID id) {
     var user = managed(id);
-    user.block();
-    return response(users.save(user), false);
+    return response(users.changeStatus(user.getId(), "BLOCKED"), false);
   }
 
   @Transactional
   public UserResponse activateUser(UUID id) {
     var user = managed(id);
-    user.activate();
-    return response(users.save(user), false);
+    return response(users.changeStatus(user.getId(), "ACTIVE"), false);
   }
 
   @Transactional
   public UserResponse deleteUser(UUID id) {
     var user = managed(id);
-    user.delete();
-    return response(users.save(user), false);
+    return response(users.changeStatus(user.getId(), "DELETED"), false);
   }
 
   private User managed(UUID id) {
@@ -188,9 +196,11 @@ public class UserService {
   }
 
   private User activeActor() {
-    var principal = principal();
-    var user = find(principal.getUserId());
-    if (!user.isActive() || user.getAuthVersion() != principal.getAuthVersion())
+    return requireActive(find(principal().getUserId()));
+  }
+
+  private User requireActive(User user) {
+    if (!user.isActive() || user.getAuthVersion() != principal().getAuthVersion())
       throw new AccessDeniedException("Identity unavailable");
     return user;
   }
@@ -216,8 +226,7 @@ public class UserService {
     return toResponse(user, platformRoles, hasPasskey);
   }
 
-  private static UserResponse toResponse(
-      User user, List<PlatformRole> platformRoles, Boolean hasPasskey) {
+  static UserResponse toResponse(User user, List<PlatformRole> platformRoles, Boolean hasPasskey) {
     return UserResponse.fromDomain(
         user,
         platformRoles,

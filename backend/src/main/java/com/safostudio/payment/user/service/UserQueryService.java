@@ -54,8 +54,7 @@ public class UserQueryService {
         page.stream()
             .map(
                 u ->
-                    UserResponse.fromDomain(
-                        u, rolesByUser.getOrDefault(u.getId(), List.of()), List.of(), null))
+                    UserService.toResponse(u, rolesByUser.getOrDefault(u.getId(), List.of()), null))
             .toList();
 
     return new UserPageResponse(items, nextCursor, hasMore);
