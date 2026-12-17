@@ -109,7 +109,10 @@ export class TreasuryPage {
   protected amount = '';
   protected currency = 'USD';
   protected reason = '';
-  protected key = crypto.randomUUID();
+  protected key: string = crypto.randomUUID();
+  protected reportKey = crypto.randomUUID();
+  private recoveryKey = crypto.randomUUID();
+  private pendingPayoutSlot: string | null = null;
   protected verification = '';
   protected hash = '';
   protected refund = '';
@@ -146,7 +149,15 @@ export class TreasuryPage {
       this.organization = '';
       this.verification = '';
       this.hash = '';
-      this.key = crypto.randomUUID();
+      this.pendingPayoutSlot =
+        !this.platform && identity && scope
+          ? JSON.stringify(['pending-payout', identity, scope.organizationId, scope.environment])
+          : null;
+      this.key =
+        (this.pendingPayoutSlot && sessionStorage.getItem(this.pendingPayoutSlot)) ??
+        crypto.randomUUID();
+      this.reportKey = crypto.randomUUID();
+      this.recoveryKey = crypto.randomUUID();
       if (identity && (this.platform || scope)) void this.load(false);
     });
     this.destroy.onDestroy(() => this.generation++);
@@ -205,7 +216,7 @@ export class TreasuryPage {
             accountId: this.account,
             from: this.periodFrom,
             until: this.periodUntil,
-            reference: this.key,
+            reference: this.reportKey,
           });
           break;
         case 'destination':
@@ -220,6 +231,7 @@ export class TreasuryPage {
           );
           break;
         case 'request':
+          if (this.pendingPayoutSlot) sessionStorage.setItem(this.pendingPayoutSlot, this.key);
           await this.api.mutate(
             RequestPayoutDocument,
             {
@@ -242,7 +254,7 @@ export class TreasuryPage {
               refundId: this.refund || null,
               repaymentBindingId: this.refund ? null : this.binding,
               repaymentAmount: this.refund ? null : this.amount,
-              requestReference: this.key,
+              requestReference: this.recoveryKey,
               reason: this.reason,
             },
             scope,
@@ -292,7 +304,12 @@ export class TreasuryPage {
       }
       if (generation !== this.generation || this.destroy.destroyed) return;
       this.message.set('Saved.');
-      this.key = crypto.randomUUID();
+      if (action === 'request') {
+        if (this.pendingPayoutSlot) sessionStorage.removeItem(this.pendingPayoutSlot);
+        this.key = crypto.randomUUID();
+      }
+      if (action === 'import') this.reportKey = crypto.randomUUID();
+      if (action === 'recovery') this.recoveryKey = crypto.randomUUID();
       await this.load(false);
     } catch (error) {
       if (generation === this.generation && !(error instanceof StaleRequestError))

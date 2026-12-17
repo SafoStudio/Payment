@@ -15,7 +15,7 @@
     /></label>
     <label class="ui-field"
       >{{ 'Report request ID' | uiText }}
-      <input class="ui-control" name="report-key" [(ngModel)]="key" required
+      <input class="ui-control" name="report-key" [(ngModel)]="reportKey" required
     /></label>
     <button type="submit" [disabled]="busy()">
       {{ 'Request authenticated PSP report' | uiText }}

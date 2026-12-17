@@ -17,6 +17,9 @@ class Harness extends TreasuryPage {
   request() {
     return this.act('request');
   }
+  recovery() {
+    return this.act('recovery');
+  }
   intent() {
     return this.key;
   }
@@ -31,6 +34,7 @@ describe('Treasury request lifetime', () => {
   } | null>(null);
   beforeEach(() => {
     TestBed.resetTestingModule();
+    sessionStorage.clear();
     query.mockReset();
     mutate.mockReset();
     scope.set(null);
@@ -59,6 +63,40 @@ describe('Treasury request lifetime', () => {
     const key = page.intent();
     await page.request();
     expect(page.intent()).toBe(key);
+  });
+  it('restores an uncertain payout reference only for its original scope', async () => {
+    const tenant = { environment: 'SANDBOX' as const, signal: new AbortController().signal };
+    scope.set({ ...tenant, organizationId: 'A' });
+    query.mockResolvedValue({ treasuryEntries: { items: [], hasMore: false, nextCursor: null } });
+    mutate.mockRejectedValue(new Error('Timeout'));
+    const original = TestBed.runInInjectionContext(() => new Harness());
+    TestBed.tick();
+    await original.reload();
+    await original.request();
+    const retry = TestBed.runInInjectionContext(() => new Harness());
+    TestBed.tick();
+    expect(retry.intent()).toBe(original.intent());
+    const pending = retry.intent();
+    scope.set({ ...tenant, organizationId: 'B' });
+    TestBed.tick();
+    expect(retry.intent()).not.toBe(pending);
+  });
+  it('keeps the original payout reference across a successful recovery and retry', async () => {
+    scope.set({
+      organizationId: 'A',
+      environment: 'SANDBOX',
+      signal: new AbortController().signal,
+    });
+    query.mockResolvedValue({ treasuryEntries: { items: [], hasMore: false, nextCursor: null } });
+    mutate.mockRejectedValueOnce(new Error('Timeout')).mockResolvedValue({});
+    const page = TestBed.runInInjectionContext(() => new Harness());
+    await page.request();
+    await page.recovery();
+    await page.request();
+    const [first, recovery, retry] = mutate.mock.calls;
+    expect(recovery[1].requestReference).not.toBe(first[1].input.requestReference);
+    expect(retry[1].input.requestReference).toBe(first[1].input.requestReference);
+    expect(page.intent()).not.toBe(first[1].input.requestReference);
   });
   it('ignores an older list response after a newer refresh', async () => {
     scope.set({
