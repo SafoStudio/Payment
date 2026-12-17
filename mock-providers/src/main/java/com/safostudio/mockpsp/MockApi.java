@@ -94,6 +94,10 @@ public class MockApi {
           .header("Retry-After", "2")
           .body(
               Map.of(
+                  "operationId",
+                  command.operationId(),
+                  "accountId",
+                  account.id(),
                   "outcome",
                   "TRANSIENT_FAILURE",
                   "code",

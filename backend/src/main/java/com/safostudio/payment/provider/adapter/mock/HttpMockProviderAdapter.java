@@ -156,7 +156,11 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
         builder.POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(payload)));
       }
       var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
-      return interpretResponse(request, response, query, expected);
+      try {
+        return interpretResponse(request, response, query, expected);
+      } catch (IllegalArgumentException invalidResponse) {
+        return ProviderResult.unknown("MOCK_INVALID_RESPONSE");
+      }
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       return ProviderResult.unknown("MOCK_INTERRUPTED");
@@ -231,7 +235,7 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     if (bytes.length > 65536) return ProviderResult.unknown("MOCK_RESPONSE_TOO_LARGE");
 
     var node = json.readTree(bytes);
-    if (isNotSubmitted(response, node, query))
+    if (isNotSubmitted(request, response, node, query))
       return ProviderResult.notSubmitted("MOCK_NOT_SUBMITTED");
     if (response.statusCode() != 200 || node == null)
       return ProviderResult.unknown("MOCK_HTTP_UNCERTAIN");
@@ -270,12 +274,16 @@ public final class HttpMockProviderAdapter implements ProviderAdapter {
     return new ProviderResult(outcome, reference, node.path("code").asString(null), action);
   }
 
-  private static boolean isNotSubmitted(HttpResponse<?> response, JsonNode node, boolean query) {
+  private static boolean isNotSubmitted(
+      ProviderRequest request, HttpResponse<?> response, JsonNode node, boolean query) {
     return !query
         && (response.statusCode() == 503 || response.statusCode() == 429)
         && node != null
-        && Set.of("MOCK_NOT_SUBMITTED", "MOCK_RATE_LIMITED")
-            .contains(node.path("code").asString(""))
+        && request.operationId().toString().equals(node.path("operationId").asString(""))
+        && request.metadata().get("providerAccountId").equals(node.path("accountId").asString(""))
+        && "TRANSIENT_FAILURE".equals(node.path("outcome").asString(""))
+        && (response.statusCode() == 503 ? "MOCK_NOT_SUBMITTED" : "MOCK_RATE_LIMITED")
+            .equals(node.path("code").asString(""))
         && node.has(FIELD_ACCEPTED)
         && node.path(FIELD_ACCEPTED).isBoolean()
         && !node.path(FIELD_ACCEPTED).asBoolean(true);

@@ -99,13 +99,27 @@ class HttpMockProviderAdapterTest {
   @Test
   void onlyExplicitPreAcceptanceFailurePermitsRetryAndAllAmbiguousErrorsStayUnknown() {
     status.set(503);
-    response.set(
-        "{\"outcome\":\"TRANSIENT_FAILURE\",\"accepted\":false,\"code\":\"MOCK_NOT_SUBMITTED\"}");
+    var rejection =
+        new java.util.HashMap<String, Object>(
+            Map.of(
+                "operationId", key,
+                "accountId", account,
+                "outcome", "TRANSIENT_FAILURE",
+                "accepted", false,
+                "code", "MOCK_NOT_SUBMITTED"));
+    response.set(json.writeValueAsString(rejection));
     assertEquals(
         ProviderResult.Outcome.TRANSIENT_FAILURE,
         adapter
             .initiate(request(Environment.SANDBOX, ProviderRequest.Operation.SALE, null, null))
             .outcome());
+    var sale = request(Environment.SANDBOX, ProviderRequest.Operation.SALE, null, null);
+    for (String field : new String[] {"accountId", "operationId"}) {
+      var mismatched = new java.util.HashMap<>(rejection);
+      mismatched.put(field, UUID.randomUUID());
+      response.set(json.writeValueAsString(mismatched));
+      assertEquals(ProviderResult.Outcome.UNKNOWN, adapter.initiate(sale).outcome());
+    }
     for (int code : new int[] {503, 504, 409, 401, 500}) {
       status.set(code);
       response.set("{\"code\":\"UNCERTAIN\"}");
@@ -181,6 +195,11 @@ class HttpMockProviderAdapterTest {
         "{\"operationId\":\""
             + key
             + "\",\"outcome\":\"UNKNOWN\",\"code\":\"MOCK_OPERATION_NOT_FOUND\"}");
+    assertEquals(ProviderResult.Outcome.UNKNOWN, adapter.status(request).outcome());
+    reply("invalid", "USD", "SALE", "remote");
+    assertEquals(ProviderResult.Outcome.UNKNOWN, adapter.status(request).outcome());
+    reply("100", "USD", "SALE", "remote");
+    response.set(response.get().replace("CONFIRMED_SUCCESS", "UNRECOGNIZED_OUTCOME"));
     assertEquals(ProviderResult.Outcome.UNKNOWN, adapter.status(request).outcome());
   }
 
