@@ -130,6 +130,31 @@ class TreasuryStoreTest {
   }
 
   @Test
+  void payoutRequiresLiquidityInItsOwnCurrency() throws Exception {
+    try (var store = new MockStore(directory.resolve("currency.json"), "http://127.0.0.1:18090")) {
+      var id = UUID.randomUUID();
+      store.provision("atlas-card", new Provision(id, KEY, SECRET, null));
+      var account = store.authenticate("atlas-card", id, KEY);
+      store.submit(
+          account,
+          new Request(UUID.randomUUID(), "SALE", null, "100", "USD", "CARD", Map.of(), Scenario.SUCCESS),
+          NOW);
+      var payout =
+          new Request(
+              UUID.randomUUID(), "PAYOUT", null, "10", "EUR", "BANK_TRANSFER",
+              Map.of("beneficiaryReference", "mock-bank:merchant"), Scenario.SUCCESS);
+      assertEquals(
+          "INSUFFICIENT_PROVIDER_LIQUIDITY",
+          assertThrows(Contracts.Rejected.class, () -> store.submit(account, payout, NOW)).code);
+      store.submit(
+          account,
+          new Request(UUID.randomUUID(), "SALE", null, "10", "EUR", "CARD", Map.of(), Scenario.SUCCESS),
+          NOW);
+      assertEquals("CONFIRMED_SUCCESS", store.submit(account, payout, NOW).reply().outcome());
+    }
+  }
+
+  @Test
   void payoutNeedsValidBeneficiaryAndRealSourceLiquidity() throws Exception {
     try (var store = new MockStore(directory.resolve("liquidity.json"), "http://127.0.0.1:18090")) {
       var id = UUID.randomUUID();

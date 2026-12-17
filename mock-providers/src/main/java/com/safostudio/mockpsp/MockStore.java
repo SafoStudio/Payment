@@ -191,7 +191,9 @@ public class MockStore implements AutoCloseable {
     if (request.kind().equals("PAYOUT")) {
       BigDecimal available = BigDecimal.ZERO;
       for (var prior : state.operations().values()) {
-        if (!prior.accountId().equals(account.id()) || prior.outcome().equals("FINAL_DECLINE"))
+        if (!prior.accountId().equals(account.id())
+            || !prior.request().currency().equals(request.currency())
+            || prior.outcome().equals("FINAL_DECLINE"))
           continue;
         var value = new BigDecimal(prior.request().amount());
         if (prior.request().kind().equals("SALE")) {
